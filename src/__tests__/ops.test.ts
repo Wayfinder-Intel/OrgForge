@@ -1,0 +1,502 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SAMPLE_LOG_EXPORT, SEED_CATALOG } from '../data/seedData';
+import {
+  addWishlistEntry,
+  claimOrder,
+  createOrder,
+  createOrg,
+  deleteOrder,
+  getOrgBoardData,
+  getOrders,
+  getRememberedUsername,
+  getUsers,
+  getWishlist,
+  joinOrg,
+  registerMiner,
+  registerUser,
+  removeMinerBlueprint,
+  removeWishlistEntry,
+  resetLocalDemoData,
+  switchOrg,
+  syncCatalogBlueprints,
+  unclaimOrder,
+} from '../data/wixStore';
+import {
+  hashOrgPassword,
+  isAdminDiscordId,
+  signSessionToken,
+  verifyOrgPassword,
+  verifySessionToken,
+} from '../../netlify/functions/_lib/session';
+import type { CraftingOrder } from '../types/ops';
+import {
+  PATCH_EXPANSION_PACK,
+  parseCatalogImportText,
+  parseCatalogImportWithStats,
+} from '../utils/catalogSync';
+import { computeRequesterFairShare, sortOrdersByFairShare } from '../utils/fairShare';
+import { parseBlueprintLog, scanLogFiles } from '../utils/logParser';
+import { computeMiningBill, formatOreAmount, makeMiningBillKey } from '../utils/miningBill';
+
+describe('parseBlueprintLog', () => {
+  it('extracts Received Blueprint lines, ignores loadout/combat lines, and tracks unmatched entries', () => {
+    const result = parseBlueprintLog(SAMPLE_LOG_EXPORT, SEED_CATALOG, 'Game.log');
+    expect(result.matchedIds).toEqual(
+      expect.arrayContaining(['bp-fr66', 'bp-arbor-mh1', 'bp-m-series-cannons', 'bp-helix-1']),
+    );
+    expect(result.matchedIds).not.toContain('bp-vk00');
+    expect(result.unmatchedBlueprints).toContain('Greycat Pyro RYT Multi-Tool');
+    expect(result.rawBlueprintCount).toBe(5);
+    expect(result.reconciled.length).toBe(4);
+    expect(result.detectedHandle).toBe('Orion-7');
+  });
+
+  it('reconciles normalized blueprint variants (punctuation/underscore/suffixes)', () => {
+    const log = `
+<2026-12-05T14:00:00Z> [Notice] Received Blueprint: VaporBlock: reward
+<2026-12-05T14:01:00Z> [Notice] Received Blueprint: Hofstede_S1: reward
+`;
+    const result = parseBlueprintLog(log, SEED_CATALOG, 'Game.log');
+    expect(result.matchedIds).toEqual(
+      expect.arrayContaining(['bp-vapor-block', 'bp-hofstede-s1']),
+    );
+  });
+
+  it('ignores non-blueprint item mentions inside Star Citizen engine .log files', () => {
+    const engineLog = `
+<2026-12-05T14:00:00.000Z> [Notice] <Loadout> Equipped FR-66 Shield Generator
+<2026-12-05T14:05:00.000Z> [Notice] <Shop> Inspected VK-00 Quantum Drive
+`;
+    const result = parseBlueprintLog(engineLog, SEED_CATALOG, 'Game_backup_01.log');
+    expect(result.matchedIds).toEqual([]);
+    expect(result.rawBlueprintCount).toBe(0);
+  });
+
+  it('parses JSON exports with nested blueprint names', () => {
+    const jsonExport = JSON.stringify({
+      pilot: 'Valkyrie',
+      unlocked: [{ code: 'VK-00' }, { name: 'JS-300' }],
+    });
+    const result = parseBlueprintLog(jsonExport, SEED_CATALOG, 'blueprints.json');
+    expect(result.matchedIds).toEqual(
+      expect.arrayContaining(['bp-vk00', 'bp-quadracell-js300']),
+    );
+  });
+
+  it('parses CSV exports cleanly', () => {
+    const csv = 'item,category,unlocked\n"FR-66","Shield",true\n"M5A","Weapon",true';
+    const result = parseBlueprintLog(csv, SEED_CATALOG, 'export.csv');
+    expect(result.matchedIds).toEqual(
+      expect.arrayContaining(['bp-fr66', 'bp-m-series-cannons']),
+    );
+  });
+
+  it('scans multiple logbackups files and merges detected blueprints', async () => {
+    class MockFileReader {
+      result: string | null = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readAsText(blob: Blob) {
+        blob
+          .text()
+          .then((text) => {
+            this.result = text;
+            this.onload?.();
+          })
+          .catch(() => {
+            this.onerror?.();
+          });
+      }
+    }
+    vi.stubGlobal('FileReader', MockFileReader);
+
+    try {
+      const log1 = new File(
+        ['<2026-12-01T10:00:00Z> [Notice] Received Blueprint: VK-00 Quantum Drive: reward'],
+        'Game_2026_12_01.log',
+      );
+      const log2 = new File(
+        ['<2026-12-03T12:00:00Z> [Notice] Received Blueprint: QuadraCell / JS-300: reward'],
+        'Game_2026_12_03.log',
+      );
+      const ignoredPng = new File(['binary'], 'screenshot.png');
+
+      const result = await scanLogFiles([log1, log2, ignoredPng], SEED_CATALOG);
+      expect(result.filesScanned).toBe(2);
+      expect(result.matchedIds).toEqual(
+        expect.arrayContaining(['bp-vk00', 'bp-quadracell-js300']),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('computeMiningBill', () => {
+  const sampleOrders: CraftingOrder[] = [
+    {
+      id: 'o1',
+      orgId: 'org-vanguard',
+      blueprintId: 'bp-fr66',
+      itemName: 'FR-66',
+      quantity: 2,
+      requesterName: 'Alice',
+      note: '',
+      status: 'Queued',
+      createdAt: '2026-12-05T01:00:00Z',
+      updatedAt: '2026-12-05T01:00:00Z',
+    },
+    {
+      id: 'o2',
+      orgId: 'org-vanguard',
+      blueprintId: 'bp-vk00',
+      itemName: 'VK-00',
+      quantity: 1,
+      requesterName: 'Bob',
+      note: '',
+      status: 'Claimed',
+      createdAt: '2026-12-05T02:00:00Z',
+      updatedAt: '2026-12-05T02:00:00Z',
+    },
+    {
+      id: 'o3',
+      orgId: 'org-vanguard',
+      blueprintId: 'bp-arbor-mh1',
+      itemName: 'Arbor MH1',
+      quantity: 3,
+      requesterName: 'Carol',
+      note: '',
+      status: 'Delivered',
+      createdAt: '2026-12-05T00:00:00Z',
+      updatedAt: '2026-12-05T00:30:00Z',
+    },
+  ];
+
+  it('splits Low-Q (500-800q) and High-Q (800+q) buckets and ignores Delivered orders', () => {
+    const rows = computeMiningBill(sampleOrders, SEED_CATALOG, {});
+    const lowStileron = rows.find((r) => r.key === makeMiningBillKey('low', 'Stileron'));
+    const highStileron = rows.find((r) => r.key === makeMiningBillKey('high', 'Stileron'));
+    const highFeynmaline = rows.find((r) => r.key === makeMiningBillKey('high', 'Feynmaline'));
+    const lowIron = rows.find((r) => r.key === makeMiningBillKey('low', 'Iron'));
+
+    expect(lowStileron?.requiredAmount).toBe(0.3); // 2 * 0.15
+    expect(highStileron?.requiredAmount).toBe(0.62); // 2 * 0.24 + 1 * 0.14
+    expect(highFeynmaline?.requiredAmount).toBe(40); // 2 * 20 gems
+    expect(highFeynmaline?.unit).toBe('units');
+    expect(lowIron).toBeUndefined(); // Delivered order excluded
+  });
+
+  it('deducts stockpile amounts without dropping below zero and formats SCU/cSCU', () => {
+    const stockpile = {
+      [makeMiningBillKey('low', 'Stileron')]: 0.5,
+      [makeMiningBillKey('high', 'Feynmaline')]: 15,
+    };
+    const rows = computeMiningBill(sampleOrders, SEED_CATALOG, stockpile);
+    const lowStileron = rows.find((r) => r.key === makeMiningBillKey('low', 'Stileron'));
+    const highFeynmaline = rows.find((r) => r.key === makeMiningBillKey('high', 'Feynmaline'));
+
+    expect(lowStileron?.remainingAmount).toBe(0);
+    expect(highFeynmaline?.remainingAmount).toBe(25);
+    expect(formatOreAmount(0.24, false)).toBe('0.24 SCU');
+    expect(formatOreAmount(0.24, true)).toBe('24 cSCU');
+  });
+});
+
+describe('fairShare', () => {
+  beforeEach(() => {
+    // Pure functions
+  });
+
+  it('prioritizes requesters with fewer active/fulfilled orders', () => {
+    const orders: CraftingOrder[] = [
+      {
+        id: '1',
+        orgId: 'org-vanguard',
+        blueprintId: 'bp-fr66',
+        itemName: 'FR-66',
+        quantity: 1,
+        requesterName: 'RepeatPilot',
+        note: '',
+        status: 'Queued',
+        createdAt: '2026-12-05T01:00:00Z',
+        updatedAt: '2026-12-05T01:00:00Z',
+      },
+      {
+        id: '2',
+        orgId: 'org-vanguard',
+        blueprintId: 'bp-vk00',
+        itemName: 'VK-00',
+        quantity: 1,
+        requesterName: 'RepeatPilot',
+        note: '',
+        status: 'Delivered',
+        createdAt: '2026-12-05T00:30:00Z',
+        updatedAt: '2026-12-05T00:45:00Z',
+      },
+      {
+        id: '3',
+        orgId: 'org-vanguard',
+        blueprintId: 'bp-arbor-mh1',
+        itemName: 'Arbor MH1',
+        quantity: 1,
+        requesterName: 'NewPilot',
+        note: '',
+        status: 'Queued',
+        createdAt: '2026-12-05T02:00:00Z',
+        updatedAt: '2026-12-05T02:00:00Z',
+      },
+    ];
+
+    const stats = computeRequesterFairShare(orders);
+    expect(stats.get('newpilot')?.tier).toBe('first-in-line');
+    const sorted = sortOrdersByFairShare(orders, stats);
+    expect(sorted[0].requesterName).toBe('NewPilot');
+    expect(sorted[sorted.length - 1].status).toBe('Delivered');
+  });
+});
+
+describe('claimOrder blueprint enforcement', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      },
+    });
+    resetLocalDemoData();
+  });
+
+  it('prevents a crafter from claiming an order for a blueprint they do not hold', async () => {
+    // Alice holds bp-fr66, bp-vk00, bp-arbor-mh1, NOT bp-quadracell-js300 (ord-103)
+    await expect(claimOrder('ord-103', 'miner-alice')).rejects.toThrow(
+      /does not hold the QuadraCell \/ JS-300 blueprint/i,
+    );
+  });
+
+  it('allows a crafter with the matching blueprint to claim and release an order', async () => {
+    // Bob holds bp-quadracell-js300 (ord-103)
+    const claimed = await claimOrder('ord-103', 'miner-bob');
+    expect(claimed.assignedCrafter).toBe('Bob');
+    expect(claimed.status).toBe('Claimed');
+
+    const released = await unclaimOrder('ord-103');
+    expect(released.assignedCrafter).toBeUndefined();
+    expect(released.status).toBe('Queued');
+  });
+
+  it('deletes an order cleanly from the queue', async () => {
+    const before = await getOrders();
+    expect(before.some((o) => o.id === 'ord-105')).toBe(true);
+    await deleteOrder('ord-105');
+    const after = await getOrders();
+    expect(after.some((o) => o.id === 'ord-105')).toBe(false);
+  });
+
+  it('deduplicates usernames case-insensitively and remembers the current user', async () => {
+    const first = await registerUser('NovaPilot');
+    const second = await registerUser('novapilot');
+    expect(second.id).toBe(first.id);
+    expect(second.username).toBe('NovaPilot');
+    expect(getRememberedUsername()).toBe('NovaPilot');
+
+    const users = await getUsers();
+    const matches = users.filter((u) => u.username.toLowerCase() === 'novapilot');
+    expect(matches).toHaveLength(1);
+  });
+
+  it('requires an order justification note when creating an order', async () => {
+    await expect(
+      createOrder({
+        blueprintId: 'bp-fr66',
+        quantity: 1,
+        requesterName: 'NovaPilot',
+        note: '   ',
+      }),
+    ).rejects.toThrow(/explain what this order is for/i);
+  });
+
+  it('adds, deduplicates per user, and removes wishlist entries', async () => {
+    const first = await addWishlistEntry({
+      blueprintId: 'bp-mirage',
+      requesterName: 'NovaPilot',
+      note: 'Stealth build',
+    });
+    const dup = await addWishlistEntry({
+      blueprintId: 'bp-mirage',
+      requesterName: 'novapilot',
+    });
+    expect(dup.id).toBe(first.id);
+
+    const beforeRemove = await getWishlist();
+    expect(beforeRemove.some((w) => w.id === first.id)).toBe(true);
+
+    await removeWishlistEntry(first.id);
+    const afterRemove = await getWishlist();
+    expect(afterRemove.some((w) => w.id === first.id)).toBe(false);
+  });
+
+  it('parses CSV/JSON patch imports and syncs new blueprints into the master catalog', async () => {
+    const csv =
+      'name,category,size,grade,description,recommendedFor,sourceHint\n"Custom-X9","Shield Generator","Size 2","Ind A","High HP pool S2 shield","Cutlass, Freelancer","Industrial contracts"';
+    const parsed = parseCatalogImportText(csv, 'patch.csv');
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].name).toBe('Custom-X9');
+    expect(parsed[0].recommendedFor).toEqual(['Cutlass', 'Freelancer']);
+
+    const syncRes = await syncCatalogBlueprints([...parsed, ...PATCH_EXPANSION_PACK]);
+    expect(syncRes.addedCount).toBe(1);
+    expect(syncRes.updatedCount).toBe(PATCH_EXPANSION_PACK.length);
+    expect(syncRes.totalCatalog).toBe(SEED_CATALOG.length + 1);
+  });
+
+  it('keeps miner blueprint updates additive and allows removing a single mistaken BP', async () => {
+    // Alice starts with bp-fr66, bp-vk00, bp-arbor-mh1
+    const updated = await registerMiner({
+      name: 'Alice',
+      blueprintIds: ['bp-helix-1'],
+    });
+    expect(updated.blueprintIds).toEqual(
+      expect.arrayContaining(['bp-fr66', 'bp-vk00', 'bp-arbor-mh1', 'bp-helix-1']),
+    );
+
+    const afterRemove = await removeMinerBlueprint(updated.id, 'bp-helix-1');
+    expect(afterRemove.blueprintIds).not.toContain('bp-helix-1');
+    expect(afterRemove.blueprintIds).toContain('bp-fr66');
+  });
+
+  it('filters unobtainable scunpacked blueprints and parses Requirements.Children recipes', () => {
+    const mockScunpacked = JSON.stringify([
+      {
+        UUID: 'u1',
+        Output: { Name: 'Omnisky III Cannon', Type: 'WeaponGun', Subtype: 'Gun', Grade: '1' },
+        Availability: { Default: false, RewardPools: [{ Key: 'BP_REWARDS_SecurityA' }] },
+        Tiers: [
+          {
+            Requirements: {
+              Children: [
+                { Name: 'Frame', Children: [{ Name: 'Agricium', QuantityScu: 0.36 }] },
+                { Name: 'Emitter', Children: [{ Name: 'Hadanite', Quantity: 10 }] },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        UUID: 'u2',
+        Output: { Name: 'Unobtainable Dev Shield', Type: 'Shield', Subtype: 'UNDEFINED' },
+        Availability: { Default: false, RewardPools: [] },
+        Tiers: [],
+      },
+    ]);
+
+    const summary = parseCatalogImportWithStats(mockScunpacked, 'blueprints.json', {
+      onlyObtainable: true,
+    });
+    expect(summary.totalInFeed).toBe(2);
+    expect(summary.skippedUnobtainable).toBe(1);
+    expect(summary.items).toHaveLength(1);
+    expect(summary.items[0].category).toBe('Laser Cannon');
+    expect(summary.items[0].recipe[0]).toMatchObject({
+      slotName: 'Frame',
+      qualityBucket: 'low',
+      material: 'Agricium',
+      amount: 0.36,
+      unit: 'SCU',
+    });
+    expect(summary.items[0].recipe[1]).toMatchObject({
+      slotName: 'Emitter',
+      qualityBucket: 'high',
+      material: 'Hadanite',
+      amount: 10,
+      unit: 'units',
+    });
+  });
+
+  it('isolates orders and miners per org and supports multi-org password join & create', async () => {
+    const kaelen = await registerUser('Kaelen');
+    expect(kaelen.activeOrgId).toBe('org-vanguard');
+
+    // Vanguard board should NOT see Stanton Miners order ord-201
+    const vanguardBoard = await getOrgBoardData('org-vanguard');
+    expect(vanguardBoard.orders.some((o) => o.id === 'ord-101')).toBe(true);
+    expect(vanguardBoard.orders.some((o) => o.id === 'ord-201')).toBe(false);
+
+    // Wrong password rejected when joining Stanton Miners
+    await expect(joinOrg('org-stanton-miners', 'wrongpass')).rejects.toThrow(
+      /incorrect org password/i,
+    );
+
+    // Correct password joins Stanton Miners while keeping Vanguard membership
+    const joined = await joinOrg('org-stanton-miners', 'miners');
+    expect(joined.user.activeOrgId).toBe('org-stanton-miners');
+    expect(joined.user.orgIds).toEqual(
+      expect.arrayContaining(['org-vanguard', 'org-stanton-miners']),
+    );
+
+    // Stanton Miners board sees ord-201 and Bob (in both orgs), but NOT ord-101 or Alice
+    const stantonBoard = await getOrgBoardData('org-stanton-miners');
+    expect(stantonBoard.orders.some((o) => o.id === 'ord-201')).toBe(true);
+    expect(stantonBoard.orders.some((o) => o.id === 'ord-101')).toBe(false);
+    expect(stantonBoard.miners.some((m) => m.name === 'Bob')).toBe(true);
+    expect(stantonBoard.miners.some((m) => m.name === 'Alice')).toBe(false);
+
+    // Switching back to Vanguard works
+    const switched = await switchOrg('org-vanguard');
+    expect(switched.activeOrgId).toBe('org-vanguard');
+
+    // Creating a new org sets it active with an empty board and blocks duplicate names
+    const created = await createOrg('Black Flag', 'pirates');
+    expect(created.org.id).toBeTruthy();
+    expect(created.user.activeOrgId).toBe(created.org.id);
+    const newOrgBoard = await getOrgBoardData(created.org.id);
+    expect(newOrgBoard.orders).toHaveLength(0);
+    await expect(createOrg('black flag', 'otherpass')).rejects.toThrow(/already exists/i);
+  });
+});
+
+describe('Netlify session crypto & org password hashing', () => {
+  it('signs and verifies session cookies and rejects tampered tokens', () => {
+    const prev = process.env.SESSION_SECRET;
+    process.env.SESSION_SECRET = 'test-secret-key-for-unit-tests';
+    try {
+      const token = signSessionToken({
+        discordId: '999888777666555444',
+        username: 'TinyPirate',
+        avatarUrl: 'https://cdn.discordapp.com/avatars/999/abc.png',
+      });
+      const verified = verifySessionToken(token);
+      expect(verified?.discordId).toBe('999888777666555444');
+      expect(verified?.username).toBe('TinyPirate');
+
+      const tampered = `${token.slice(0, -2)}xx`;
+      expect(verifySessionToken(tampered)).toBeNull();
+    } finally {
+      if (prev === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = prev;
+    }
+  });
+
+  it('hashes and verifies org passwords with salted scrypt and checks admin IDs', () => {
+    const hash = hashOrgPassword('secret-org-pass');
+    expect(hash).toContain(':');
+    expect(verifyOrgPassword('secret-org-pass', hash)).toBe(true);
+    expect(verifyOrgPassword('wrong-pass', hash)).toBe(false);
+
+    const prevAdmin = process.env.ADMIN_DISCORD_IDS;
+    process.env.ADMIN_DISCORD_IDS = '111222333, 444555666';
+    try {
+      expect(isAdminDiscordId('111222333')).toBe(true);
+      expect(isAdminDiscordId('444555666')).toBe(true);
+      expect(isAdminDiscordId('999999999')).toBe(false);
+    } finally {
+      if (prevAdmin === undefined) delete process.env.ADMIN_DISCORD_IDS;
+      else process.env.ADMIN_DISCORD_IDS = prevAdmin;
+    }
+  });
+});

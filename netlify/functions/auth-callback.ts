@@ -1,0 +1,111 @@
+import {
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  buildCookieHeader,
+  getRequestOrigin,
+  jsonResponse,
+  parseCookies,
+  signSessionToken,
+} from './_lib/session';
+import { findOrCreateDiscordUser, getWixServerClient } from './_lib/wixServer';
+
+interface DiscordTokenResponse {
+  access_token: string;
+  token_type: string;
+}
+
+interface DiscordUserResponse {
+  id: string;
+  username: string;
+  global_name?: string | null;
+  avatar?: string | null;
+}
+
+export default async function handler(req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  const cookies = parseCookies(req);
+  const expectedState = cookies[OAUTH_STATE_COOKIE_NAME];
+
+  if (!code || !state || !expectedState || state !== expectedState) {
+    return jsonResponse({ error: 'Invalid or expired Discord OAuth state.' }, 400);
+  }
+
+  const clientId = (process.env.DISCORD_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.DISCORD_CLIENT_SECRET || '').trim();
+  if (!clientId || !clientSecret) {
+    return jsonResponse(
+      { error: 'DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET are not configured.' },
+      500,
+    );
+  }
+
+  const origin = getRequestOrigin(req);
+  const redirectUri = `${origin}/api/auth/callback`;
+
+  try {
+    const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      const detail = await tokenRes.text();
+      return jsonResponse({ error: `Discord token exchange failed: ${detail}` }, 502);
+    }
+
+    const tokenData = (await tokenRes.json()) as DiscordTokenResponse;
+
+    const userRes = await fetch('https://discord.com/api/users/@me', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+    if (!userRes.ok) {
+      return jsonResponse({ error: 'Failed to fetch Discord user profile.' }, 502);
+    }
+
+    const discordUser = (await userRes.json()) as DiscordUserResponse;
+    const displayName = (discordUser.global_name || discordUser.username || 'Pilot').trim();
+    const avatarUrl = discordUser.avatar
+      ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png?size=64`
+      : undefined;
+
+    const wixClient = getWixServerClient();
+    await findOrCreateDiscordUser(wixClient, discordUser.id, displayName, avatarUrl);
+
+    const sessionToken = signSessionToken({
+      discordId: discordUser.id,
+      username: displayName,
+      avatarUrl,
+    });
+
+    const isHttps = origin.startsWith('https://');
+    const headers = new Headers();
+    headers.set('Location', '/');
+    headers.append(
+      'Set-Cookie',
+      buildCookieHeader(SESSION_COOKIE_NAME, sessionToken, {
+        maxAge: 60 * 60 * 24 * 30,
+        isHttps,
+      }),
+    );
+    headers.append(
+      'Set-Cookie',
+      buildCookieHeader(OAUTH_STATE_COOKIE_NAME, '', { maxAge: 0, isHttps }),
+    );
+
+    return new Response(null, { status: 302, headers });
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : 'Discord login failed.' },
+      500,
+    );
+  }
+}

@@ -1,0 +1,749 @@
+import type {
+  AuthSession,
+  BlueprintItem,
+  CatalogSyncResult,
+  CraftingOrder,
+  CreateOrderInput,
+  CreateWishlistInput,
+  MinerProfile,
+  OrderStatus,
+  OrgSummary,
+  OrgUser,
+  RegisterMinerInput,
+  StockpileMap,
+  WishlistEntry,
+} from '../types/ops';
+import {
+  SEED_CATALOG,
+  SEED_MINERS,
+  SEED_ORDERS,
+  SEED_ORGS,
+  SEED_USERS,
+  SEED_WISHLIST,
+  type LocalOrgRecord,
+} from './seedData';
+
+const STORAGE_KEYS = {
+  orgs: 'orgforge_orgs_v1',
+  users: 'orgforge_users_v2',
+  currentUsername: 'orgforge_current_username_v1',
+  localIsAdmin: 'orgforge_local_is_admin_v1',
+  catalog: 'sc_ops_catalog_v4',
+  miners: 'sc_ops_miners_v2',
+  orders: 'sc_ops_orders_v3',
+  wishlist: 'orgforge_wishlist_v2',
+  stockpile: 'sc_ops_stockpile_v1',
+} as const;
+
+export type StoreBackendMode = 'netlify-wix' | 'local';
+
+export function isNetlifyApiMode(): boolean {
+  if (import.meta.env.MODE === 'test') return false;
+  return String(import.meta.env.VITE_USE_NETLIFY_API || '').toLowerCase() === 'true';
+}
+
+export function getStoreMode(): StoreBackendMode {
+  return isNetlifyApiMode() ? 'netlify-wix' : 'local';
+}
+
+function readLocal<T>(key: string, seed: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) {
+      window.localStorage.setItem(key, JSON.stringify(seed));
+      return structuredClone(seed);
+    }
+    return JSON.parse(raw) as T;
+  } catch {
+    return structuredClone(seed);
+  }
+}
+
+function writeLocal<T>(key: string, value: T): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function dedupeCatalogById(items: BlueprintItem[]): BlueprintItem[] {
+  const seen = new Map<string, BlueprintItem>();
+  for (const item of items) {
+    const existing = seen.get(item.id);
+    if (existing) {
+      seen.set(item.id, {
+        ...existing,
+        aliases: Array.from(new Set([...existing.aliases, ...item.aliases])),
+      });
+    } else {
+      seen.set(item.id, item);
+    }
+  }
+  return Array.from(seen.values());
+}
+
+async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    throw new Error(String(data.error || `Request failed (${res.status})`));
+  }
+  return data as T;
+}
+
+// ============================================================================
+// AUTH & ORG MANAGEMENT
+// ============================================================================
+
+export function getRememberedUsername(): string {
+  try {
+    return (window.localStorage.getItem(STORAGE_KEYS.currentUsername) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function setRememberedUsername(username: string): void {
+  try {
+    const clean = username.trim();
+    if (clean) {
+      window.localStorage.setItem(STORAGE_KEYS.currentUsername, clean);
+    } else {
+      window.localStorage.removeItem(STORAGE_KEYS.currentUsername);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getLocalIsAdmin(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_KEYS.localIsAdmin) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setLocalIsAdmin(isAdmin: boolean): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.localIsAdmin, isAdmin ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function toPublicOrg(org: LocalOrgRecord): OrgSummary {
+  return {
+    id: org.id,
+    name: org.name,
+    ownerDiscordId: org.ownerDiscordId,
+    createdAt: org.createdAt,
+  };
+}
+
+export async function getAuthSession(): Promise<AuthSession> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<AuthSession>('/api/auth/me');
+  }
+
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  const allOrgs = orgs.map(toPublicOrg).sort((a, b) => a.name.localeCompare(b.name));
+  const currentName = getRememberedUsername();
+  if (!currentName) {
+    return { user: null, isAdmin: false, memberOrgs: [], allOrgs };
+  }
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const user =
+    users.find((u) => u.username.trim().toLowerCase() === currentName.toLowerCase()) ?? null;
+  if (!user) {
+    return { user: null, isAdmin: false, memberOrgs: [], allOrgs };
+  }
+
+  const memberSet = new Set(user.orgIds);
+  const memberOrgs = allOrgs.filter((o) => memberSet.has(o.id));
+  const isAdmin =
+    getLocalIsAdmin() || user.discordId === 'disc-alice' || user.username.toLowerCase() === 'alice';
+
+  return { user, isAdmin, memberOrgs, allOrgs };
+}
+
+export async function logoutSession(): Promise<void> {
+  if (isNetlifyApiMode()) {
+    await apiFetch('/api/auth/logout', { method: 'POST' });
+    return;
+  }
+  setRememberedUsername('');
+  setLocalIsAdmin(false);
+}
+
+export async function getUsers(): Promise<OrgUser[]> {
+  return readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+}
+
+/**
+ * Local-preview username registration (simulated Discord user).
+ * Duplicate usernames resolve to the same user case-insensitively.
+ */
+export async function registerUser(rawUsername: string): Promise<OrgUser> {
+  const cleanUsername = rawUsername.trim();
+  if (!cleanUsername) {
+    throw new Error('Enter a username to continue.');
+  }
+
+  const normalized = cleanUsername.toLowerCase();
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const existing = users.find((u) => u.username.trim().toLowerCase() === normalized);
+  if (existing) {
+    setRememberedUsername(existing.username);
+    return existing;
+  }
+
+  const created: OrgUser = {
+    id: `usr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    discordId: `disc-${normalized.replace(/[^a-z0-9]/g, '')}-${Date.now().toString(36)}`,
+    username: cleanUsername,
+    orgIds: [],
+    activeOrgId: undefined,
+    createdAt: new Date().toISOString(),
+  };
+  writeLocal(STORAGE_KEYS.users, [...users, created]);
+  setRememberedUsername(created.username);
+  return created;
+}
+
+export async function createOrg(name: string, password: string): Promise<{ org: OrgSummary; user: OrgUser }> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<{ org: OrgSummary; user: OrgUser }>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'create', name, password }),
+    });
+  }
+
+  const cleanName = name.trim();
+  const cleanPassword = password.trim();
+  if (cleanName.length < 2) throw new Error('Org name must be at least 2 characters.');
+  if (cleanPassword.length < 4) throw new Error('Org password must be at least 4 characters.');
+
+  const currentName = getRememberedUsername();
+  if (!currentName) throw new Error('Sign in first.');
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const userIdx = users.findIndex((u) => u.username.toLowerCase() === currentName.toLowerCase());
+  if (userIdx === -1) throw new Error('Sign in first.');
+
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  if (orgs.some((o) => o.name.trim().toLowerCase() === cleanName.toLowerCase())) {
+    throw new Error(`An org named "${cleanName}" already exists. Join it with its password instead.`);
+  }
+
+  const newOrg: LocalOrgRecord = {
+    id: `org-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    name: cleanName,
+    ownerDiscordId: users[userIdx].discordId,
+    password: cleanPassword,
+    createdAt: new Date().toISOString(),
+  };
+  writeLocal(STORAGE_KEYS.orgs, [...orgs, newOrg]);
+
+  const updatedUser: OrgUser = {
+    ...users[userIdx],
+    orgIds: Array.from(new Set([...users[userIdx].orgIds, newOrg.id])),
+    activeOrgId: newOrg.id,
+  };
+  const nextUsers = [...users];
+  nextUsers[userIdx] = updatedUser;
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+
+  return { org: toPublicOrg(newOrg), user: updatedUser };
+}
+
+export async function joinOrg(orgId: string, password: string): Promise<{ org: OrgSummary; user: OrgUser }> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<{ org: OrgSummary; user: OrgUser }>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'join', orgId, password }),
+    });
+  }
+
+  const currentName = getRememberedUsername();
+  if (!currentName) throw new Error('Sign in first.');
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const userIdx = users.findIndex((u) => u.username.toLowerCase() === currentName.toLowerCase());
+  if (userIdx === -1) throw new Error('Sign in first.');
+
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  const targetOrg = orgs.find((o) => o.id === orgId);
+  if (!targetOrg) throw new Error('Selected org was not found.');
+  if (targetOrg.password !== password.trim()) {
+    throw new Error('Incorrect org password.');
+  }
+
+  const updatedUser: OrgUser = {
+    ...users[userIdx],
+    orgIds: Array.from(new Set([...users[userIdx].orgIds, targetOrg.id])),
+    activeOrgId: targetOrg.id,
+  };
+  const nextUsers = [...users];
+  nextUsers[userIdx] = updatedUser;
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+
+  return { org: toPublicOrg(targetOrg), user: updatedUser };
+}
+
+export async function switchOrg(orgId: string): Promise<OrgUser> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ user: OrgUser }>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'switch', orgId }),
+    });
+    return res.user;
+  }
+
+  const currentName = getRememberedUsername();
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const userIdx = users.findIndex((u) => u.username.toLowerCase() === currentName.toLowerCase());
+  if (userIdx === -1) throw new Error('Sign in first.');
+  if (!users[userIdx].orgIds.includes(orgId)) {
+    throw new Error('You are not a member of that org.');
+  }
+
+  const updatedUser: OrgUser = { ...users[userIdx], activeOrgId: orgId };
+  const nextUsers = [...users];
+  nextUsers[userIdx] = updatedUser;
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+  return updatedUser;
+}
+
+export async function leaveOrg(orgId: string): Promise<OrgUser> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ user: OrgUser }>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'leave', orgId }),
+    });
+    return res.user;
+  }
+
+  const currentName = getRememberedUsername();
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const userIdx = users.findIndex((u) => u.username.toLowerCase() === currentName.toLowerCase());
+  if (userIdx === -1) throw new Error('Sign in first.');
+
+  const nextOrgIds = users[userIdx].orgIds.filter((id) => id !== orgId);
+  const updatedUser: OrgUser = {
+    ...users[userIdx],
+    orgIds: nextOrgIds,
+    activeOrgId: users[userIdx].activeOrgId === orgId ? nextOrgIds[0] : users[userIdx].activeOrgId,
+  };
+  const nextUsers = [...users];
+  nextUsers[userIdx] = updatedUser;
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+  return updatedUser;
+}
+
+// ============================================================================
+// ORG-SCOPED BOARD DATA
+// ============================================================================
+
+export async function getOrgBoardData(orgId: string): Promise<{
+  catalog: BlueprintItem[];
+  miners: MinerProfile[];
+  orders: CraftingOrder[];
+  wishlist: WishlistEntry[];
+}> {
+  if (isNetlifyApiMode()) {
+    return apiFetch(`/api/ops?orgId=${encodeURIComponent(orgId)}`);
+  }
+
+  const [catalog, allMiners, allOrders, allWishlist, allUsers] = await Promise.all([
+    getCatalog(),
+    getMiners(),
+    getOrders(),
+    getWishlist(),
+    getUsers(),
+  ]);
+
+  const orgUsers = allUsers.filter((u) => u.orgIds.includes(orgId));
+  const orgDiscordIds = new Set(orgUsers.map((u) => u.discordId).filter(Boolean));
+  const orgUsernames = new Set(orgUsers.map((u) => u.username.toLowerCase()));
+
+  const miners = allMiners.filter(
+    (m) =>
+      (m.discordId && orgDiscordIds.has(m.discordId)) ||
+      orgUsernames.has(m.name.trim().toLowerCase()),
+  );
+  const orders = allOrders.filter((o) => !o.orgId || o.orgId === orgId);
+  const wishlist = allWishlist.filter((w) => !w.orgId || w.orgId === orgId);
+
+  return { catalog, miners, orders, wishlist };
+}
+
+export async function getCatalog(): Promise<BlueprintItem[]> {
+  return dedupeCatalogById(readLocal<BlueprintItem[]>(STORAGE_KEYS.catalog, SEED_CATALOG));
+}
+
+export async function syncCatalogBlueprints(
+  incoming: BlueprintItem[],
+): Promise<CatalogSyncResult> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<CatalogSyncResult>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'syncCatalog', incoming }),
+    });
+  }
+
+  const currentCatalog = await getCatalog();
+  const merged = [...currentCatalog];
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  for (const item of incoming) {
+    const idx = merged.findIndex(
+      (c) =>
+        c.id === item.id || c.name.trim().toLowerCase() === item.name.trim().toLowerCase(),
+    );
+
+    if (idx >= 0) {
+      const prev = merged[idx];
+      merged[idx] = {
+        ...prev,
+        ...item,
+        id: prev.id,
+        aliases: Array.from(new Set([...prev.aliases, ...item.aliases])),
+        description: item.description || prev.description,
+        recommendedFor:
+          item.recommendedFor.length > 0 ? item.recommendedFor : prev.recommendedFor,
+        sourceHint: item.sourceHint || prev.sourceHint,
+        recipe: item.recipe.length > 0 ? item.recipe : prev.recipe,
+      };
+      updatedCount += 1;
+    } else {
+      merged.push(item);
+      addedCount += 1;
+    }
+  }
+
+  writeLocal(STORAGE_KEYS.catalog, merged);
+  return { totalCatalog: merged.length, addedCount, updatedCount, catalog: merged };
+}
+
+export async function getMiners(): Promise<MinerProfile[]> {
+  return readLocal<MinerProfile[]>(STORAGE_KEYS.miners, SEED_MINERS);
+}
+
+export async function getOrders(): Promise<CraftingOrder[]> {
+  return readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+}
+
+export async function registerMiner(
+  input: RegisterMinerInput,
+  orgId?: string,
+): Promise<MinerProfile> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ miner: MinerProfile }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'saveMinerBlueprints',
+        orgId,
+        blueprintIds: input.blueprintIds,
+      }),
+    });
+    return res.miner;
+  }
+
+  const cleanName = input.name.trim();
+  if (!cleanName) throw new Error('Username is required.');
+
+  const user = await registerUser(cleanName);
+  const canonicalName = user.username;
+  const uniqueBlueprintIds = Array.from(new Set(input.blueprintIds));
+  const now = new Date().toISOString();
+
+  const miners = readLocal<MinerProfile[]>(STORAGE_KEYS.miners, SEED_MINERS);
+  const existingIdx = miners.findIndex(
+    (m) =>
+      (m.discordId && m.discordId === user.discordId) ||
+      m.name.trim().toLowerCase() === canonicalName.toLowerCase(),
+  );
+
+  if (existingIdx >= 0) {
+    const existing = miners[existingIdx];
+    const mergedBlueprints = Array.from(
+      new Set([...existing.blueprintIds, ...uniqueBlueprintIds]),
+    );
+    const updated: MinerProfile = {
+      ...existing,
+      discordId: user.discordId,
+      name: existing.name,
+      blueprintIds: mergedBlueprints,
+      updatedAt: now,
+    };
+    const next = [...miners];
+    next[existingIdx] = updated;
+    writeLocal(STORAGE_KEYS.miners, next);
+    return updated;
+  }
+
+  const created: MinerProfile = {
+    id: `miner-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    discordId: user.discordId,
+    name: canonicalName,
+    blueprintIds: uniqueBlueprintIds,
+    updatedAt: now,
+  };
+  writeLocal(STORAGE_KEYS.miners, [created, ...miners]);
+  return created;
+}
+
+export async function removeMinerBlueprint(
+  minerId: string,
+  blueprintId: string,
+  orgId?: string,
+): Promise<MinerProfile> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ miner: MinerProfile }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'removeMinerBlueprint', orgId, blueprintId }),
+    });
+    return res.miner;
+  }
+
+  const miners = readLocal<MinerProfile[]>(STORAGE_KEYS.miners, SEED_MINERS);
+  const idx = miners.findIndex((m) => m.id === minerId);
+  if (idx === -1) throw new Error(`Miner not found: ${minerId}`);
+  const existing = miners[idx];
+  const updated: MinerProfile = {
+    ...existing,
+    blueprintIds: existing.blueprintIds.filter((id) => id !== blueprintId),
+    updatedAt: new Date().toISOString(),
+  };
+  const next = [...miners];
+  next[idx] = updated;
+  writeLocal(STORAGE_KEYS.miners, next);
+  return updated;
+}
+
+export async function createOrder(input: CreateOrderInput): Promise<CraftingOrder> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ order: CraftingOrder }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'createOrder',
+        orgId: input.orgId,
+        blueprintId: input.blueprintId,
+        quantity: input.quantity,
+        note: input.note,
+      }),
+    });
+    return res.order;
+  }
+
+  const cleanRequester = input.requesterName.trim();
+  if (!cleanRequester) throw new Error('Register a username before placing an order.');
+  const cleanReason = input.note.trim();
+  if (!cleanReason) throw new Error('Please explain what this order is for before submitting.');
+
+  const user = await registerUser(cleanRequester);
+  const catalog = await getCatalog();
+  const blueprint = catalog.find((item) => item.id === input.blueprintId);
+  if (!blueprint) throw new Error(`Unknown blueprint ID: ${input.blueprintId}`);
+
+  const now = new Date().toISOString();
+  const created: CraftingOrder = {
+    id: `ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    orgId: input.orgId || user.activeOrgId || 'org-vanguard',
+    blueprintId: blueprint.id,
+    itemName: blueprint.name,
+    quantity: Math.max(1, Math.floor(input.quantity) || 1),
+    requesterName: user.username,
+    requesterDiscordId: user.discordId,
+    note: cleanReason,
+    status: 'Queued',
+    createdAt: now,
+    updatedAt: now,
+  };
+  const orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  writeLocal(STORAGE_KEYS.orders, [created, ...orders]);
+  return created;
+}
+
+export async function deleteOrder(orderId: string, orgId?: string): Promise<void> {
+  if (isNetlifyApiMode()) {
+    await apiFetch('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'deleteOrder', orgId, orderId }),
+    });
+    return;
+  }
+  const orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  writeLocal(
+    STORAGE_KEYS.orders,
+    orders.filter((o) => o.id !== orderId),
+  );
+}
+
+export async function claimOrder(
+  orderId: string,
+  crafterId: string,
+  orgId?: string,
+): Promise<CraftingOrder> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ order: CraftingOrder }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'claimOrder', orgId, orderId }),
+    });
+    return res.order;
+  }
+
+  const [miners, orders] = await Promise.all([getMiners(), getOrders()]);
+  const crafter = miners.find((m) => m.id === crafterId);
+  if (!crafter) {
+    throw new Error('Select a registered crafter profile before claiming an order.');
+  }
+  const order = orders.find((o) => o.id === orderId);
+  if (!order) throw new Error(`Order not found: ${orderId}`);
+  if (!crafter.blueprintIds.includes(order.blueprintId)) {
+    throw new Error(
+      `${crafter.name} does not hold the ${order.itemName} blueprint and cannot claim this order.`,
+    );
+  }
+  return updateOrderStatus(orderId, 'Claimed', crafter.name);
+}
+
+export async function unclaimOrder(orderId: string, orgId?: string): Promise<CraftingOrder> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ order: CraftingOrder }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'unclaimOrder', orgId, orderId }),
+    });
+    return res.order;
+  }
+  const orders = await getOrders();
+  const order = orders.find((o) => o.id === orderId);
+  if (!order) throw new Error(`Order not found: ${orderId}`);
+  return updateOrderStatus(orderId, 'Queued', '');
+}
+
+export async function updateOrderStatus(
+  orderId: string,
+  status: OrderStatus,
+  assignedCrafter?: string,
+  orgId?: string,
+): Promise<CraftingOrder> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ order: CraftingOrder }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'updateOrderStatus', orgId, orderId, status }),
+    });
+    return res.order;
+  }
+
+  const orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  const index = orders.findIndex((o) => o.id === orderId);
+  if (index === -1) throw new Error(`Order not found: ${orderId}`);
+  const nextCrafter =
+    assignedCrafter !== undefined
+      ? assignedCrafter.trim() || undefined
+      : orders[index].assignedCrafter;
+  const updated: CraftingOrder = {
+    ...orders[index],
+    status,
+    assignedCrafter: nextCrafter,
+    updatedAt: new Date().toISOString(),
+  };
+  const next = [...orders];
+  next[index] = updated;
+  writeLocal(STORAGE_KEYS.orders, next);
+  return updated;
+}
+
+export async function getWishlist(): Promise<WishlistEntry[]> {
+  return readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+}
+
+export async function addWishlistEntry(input: CreateWishlistInput): Promise<WishlistEntry> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ entry: WishlistEntry }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'addWishlist',
+        orgId: input.orgId,
+        blueprintId: input.blueprintId,
+        note: input.note,
+      }),
+    });
+    return res.entry;
+  }
+
+  const cleanRequester = input.requesterName.trim();
+  if (!cleanRequester) throw new Error('Register a username before adding to the wishlist.');
+
+  const user = await registerUser(cleanRequester);
+  const catalog = await getCatalog();
+  const blueprint = catalog.find((item) => item.id === input.blueprintId);
+  if (!blueprint) throw new Error(`Unknown blueprint ID: ${input.blueprintId}`);
+
+  const orgId = input.orgId || user.activeOrgId || 'org-vanguard';
+  const existingList = await getWishlist();
+  const already = existingList.find(
+    (entry) =>
+      entry.orgId === orgId &&
+      entry.blueprintId === blueprint.id &&
+      entry.requesterName.trim().toLowerCase() === user.username.toLowerCase(),
+  );
+  if (already) return already;
+
+  const created: WishlistEntry = {
+    id: `wish-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    orgId,
+    blueprintId: blueprint.id,
+    itemName: blueprint.name,
+    requesterName: user.username,
+    requesterDiscordId: user.discordId,
+    note: (input.note ?? '').trim(),
+    createdAt: new Date().toISOString(),
+  };
+  writeLocal(STORAGE_KEYS.wishlist, [created, ...existingList]);
+  return created;
+}
+
+export async function removeWishlistEntry(entryId: string, orgId?: string): Promise<void> {
+  if (isNetlifyApiMode()) {
+    await apiFetch('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'removeWishlist', orgId, entryId }),
+    });
+    return;
+  }
+  const list = readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+  writeLocal(
+    STORAGE_KEYS.wishlist,
+    list.filter((entry) => entry.id !== entryId),
+  );
+}
+
+export function getLocalStockpile(): StockpileMap {
+  return readLocal<StockpileMap>(STORAGE_KEYS.stockpile, {});
+}
+
+export function saveLocalStockpile(stockpile: StockpileMap): void {
+  writeLocal(STORAGE_KEYS.stockpile, stockpile);
+}
+
+export function resetLocalDemoData(): void {
+  writeLocal(STORAGE_KEYS.orgs, SEED_ORGS);
+  writeLocal(STORAGE_KEYS.users, SEED_USERS);
+  writeLocal(STORAGE_KEYS.catalog, SEED_CATALOG);
+  writeLocal(STORAGE_KEYS.miners, SEED_MINERS);
+  writeLocal(STORAGE_KEYS.orders, SEED_ORDERS);
+  writeLocal(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+  writeLocal(STORAGE_KEYS.stockpile, {});
+}

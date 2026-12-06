@@ -1,0 +1,412 @@
+import type { BlueprintItem, OrderStatus } from '../../src/types/ops';
+import {
+  isAdminDiscordId,
+  jsonResponse,
+  readSessionFromRequest,
+} from './_lib/session';
+import {
+  COLLECTIONS,
+  dedupeCatalog,
+  findOrCreateDiscordUser,
+  getWixServerClient,
+  mapCatalogItem,
+  mapMiner,
+  mapOrder,
+  mapOrgUser,
+  mapWishlist,
+  parseJsonArray,
+  queryAll,
+} from './_lib/wixServer';
+
+export default async function handler(req: Request): Promise<Response> {
+  try {
+    const session = readSessionFromRequest(req);
+    if (!session) {
+      return jsonResponse({ error: 'Sign in with Discord first.' }, 401);
+    }
+
+    const wixClient = getWixServerClient();
+    const isAdmin = isAdminDiscordId(session.discordId);
+    const { user } = await findOrCreateDiscordUser(
+      wixClient,
+      session.discordId,
+      session.username,
+      session.avatarUrl,
+    );
+
+    if (req.method === 'GET') {
+      const url = new URL(req.url);
+      const orgId = (url.searchParams.get('orgId') || user.activeOrgId || '').trim();
+      if (!orgId || !user.orgIds.includes(orgId)) {
+        return jsonResponse({ error: 'Join or select an org first.' }, 403);
+      }
+
+      const [catalogDocs, minerDocs, orderDocs, wishlistDocs, userDocs] = await Promise.all([
+        queryAll(wixClient, COLLECTIONS.catalog),
+        queryAll(wixClient, COLLECTIONS.miners),
+        queryAll(wixClient, COLLECTIONS.orders),
+        queryAll(wixClient, COLLECTIONS.wishlist),
+        queryAll(wixClient, COLLECTIONS.users),
+      ]);
+
+      // Only include crafters who are members of this org
+      const orgUsers = userDocs
+        .map(mapOrgUser)
+        .filter((u) => u.orgIds.includes(orgId));
+      const orgDiscordIds = new Set(orgUsers.map((u) => u.discordId).filter(Boolean));
+      const orgUsernames = new Set(orgUsers.map((u) => u.username.toLowerCase()));
+
+      const catalog = dedupeCatalog(catalogDocs.map(mapCatalogItem));
+      const miners = minerDocs
+        .map(mapMiner)
+        .filter(
+          (m) =>
+            (m.discordId && orgDiscordIds.has(m.discordId)) ||
+            orgUsernames.has(m.name.trim().toLowerCase()),
+        );
+      const orders = orderDocs
+        .map(mapOrder)
+        .filter((o) => o.orgId === orgId);
+      const wishlist = wishlistDocs
+        .map(mapWishlist)
+        .filter((w) => w.orgId === orgId);
+
+      return jsonResponse({ catalog, miners, orders, wishlist });
+    }
+
+    if (req.method !== 'POST') {
+      return jsonResponse({ error: 'Method not allowed.' }, 405);
+    }
+
+    const body = (await req.json()) as Record<string, unknown>;
+    const action = String(body.action || '');
+
+    // --- ADMIN-ONLY ACTION: Patch-Day Blueprint Sync ---
+    if (action === 'syncCatalog') {
+      if (!isAdmin) {
+        return jsonResponse(
+          { error: 'Admin access required to sync the master blueprint catalog.' },
+          403,
+        );
+      }
+      const incoming = (Array.isArray(body.incoming) ? body.incoming : []) as BlueprintItem[];
+      const existingWixDocs = await queryAll(wixClient, COLLECTIONS.catalog);
+      const merged = dedupeCatalog(existingWixDocs.map(mapCatalogItem));
+      let addedCount = 0;
+      let updatedCount = 0;
+
+      for (const item of incoming) {
+        const idx = merged.findIndex(
+          (c) =>
+            c.id === item.id ||
+            c.name.trim().toLowerCase() === item.name.trim().toLowerCase(),
+        );
+        if (idx >= 0) {
+          const prev = merged[idx];
+          const nextItem: BlueprintItem = {
+            ...prev,
+            ...item,
+            id: prev.id,
+            aliases: Array.from(new Set([...prev.aliases, ...item.aliases])),
+            description: item.description || prev.description,
+            recommendedFor:
+              item.recommendedFor.length > 0 ? item.recommendedFor : prev.recommendedFor,
+            sourceHint: item.sourceHint || prev.sourceHint,
+            recipe: item.recipe.length > 0 ? item.recipe : prev.recipe,
+          };
+          merged[idx] = nextItem;
+          updatedCount += 1;
+
+          const wixMatch = existingWixDocs.find(
+            (doc) =>
+              String(doc.blueprintId ?? doc._id) === nextItem.id ||
+              String(doc.name ?? '').toLowerCase() === nextItem.name.toLowerCase(),
+          );
+          if (wixMatch) {
+            await wixClient.items.update(COLLECTIONS.catalog, {
+              ...wixMatch,
+              _id: wixMatch._id,
+              blueprintId: nextItem.id,
+              title: nextItem.name,
+              name: nextItem.name,
+              aliases: nextItem.aliases,
+              category: nextItem.category,
+              size: nextItem.size,
+              grade: nextItem.grade,
+              description: nextItem.description,
+              recommendedFor: nextItem.recommendedFor,
+              sourceHint: nextItem.sourceHint ?? '',
+              recipe: nextItem.recipe,
+            });
+          }
+        } else {
+          merged.push(item);
+          addedCount += 1;
+          const inserted = (await wixClient.items.insert(COLLECTIONS.catalog, {
+            blueprintId: item.id,
+            title: item.name,
+            name: item.name,
+            aliases: item.aliases,
+            category: item.category,
+            size: item.size,
+            grade: item.grade,
+            description: item.description,
+            recommendedFor: item.recommendedFor,
+            sourceHint: item.sourceHint ?? '',
+            recipe: item.recipe,
+          } as never)) as Record<string, unknown> & { _id: string };
+          existingWixDocs.push(inserted);
+        }
+      }
+
+      return jsonResponse({
+        totalCatalog: merged.length,
+        addedCount,
+        updatedCount,
+        catalog: merged,
+      });
+    }
+
+    // --- ALL OTHER ACTIONS REQUIRE ACTIVE ORG MEMBERSHIP ---
+    const orgId = String(body.orgId || user.activeOrgId || '').trim();
+    if (!orgId || !user.orgIds.includes(orgId)) {
+      return jsonResponse({ error: 'You must belong to this org to perform that action.' }, 403);
+    }
+
+    const now = new Date().toISOString();
+
+    if (action === 'createOrder') {
+      const blueprintId = String(body.blueprintId || '').trim();
+      const quantity = Math.max(1, Math.floor(Number(body.quantity) || 1));
+      const note = String(body.note || '').trim();
+      if (!note) {
+        return jsonResponse({ error: 'Please explain what this order is for.' }, 400);
+      }
+      const catalogDocs = await queryAll(wixClient, COLLECTIONS.catalog);
+      const bp = dedupeCatalog(catalogDocs.map(mapCatalogItem)).find((b) => b.id === blueprintId);
+      if (!bp) {
+        return jsonResponse({ error: `Unknown blueprint ID: ${blueprintId}` }, 400);
+      }
+
+      const inserted = await wixClient.items.insert(COLLECTIONS.orders, {
+        orgId,
+        blueprintId: bp.id,
+        itemName: bp.name,
+        quantity,
+        requesterName: user.username,
+        requesterDiscordId: user.discordId,
+        note,
+        status: 'Queued',
+        createdAt: now,
+        updatedAt: now,
+      });
+      return jsonResponse({ order: mapOrder(inserted as Record<string, unknown>) }, 201);
+    }
+
+    if (action === 'deleteOrder') {
+      const orderId = String(body.orderId || '').trim();
+      const doc = (await wixClient.items.get(COLLECTIONS.orders, orderId)) as Record<string, unknown> | null;
+      if (!doc || String(doc.orgId ?? '') !== orgId) {
+        return jsonResponse({ error: 'Order not found in this org.' }, 404);
+      }
+      const isOwner =
+        String(doc.requesterDiscordId ?? '') === user.discordId ||
+        String(doc.requesterName ?? '').toLowerCase() === user.username.toLowerCase();
+      if (!isOwner && !isAdmin) {
+        return jsonResponse({ error: 'You can only remove your own orders.' }, 403);
+      }
+      await wixClient.items.remove(COLLECTIONS.orders, orderId);
+      return jsonResponse({ ok: true });
+    }
+
+    if (action === 'claimOrder') {
+      const orderId = String(body.orderId || '').trim();
+      const doc = (await wixClient.items.get(COLLECTIONS.orders, orderId)) as
+        | (Record<string, unknown> & { _id: string })
+        | null;
+      if (!doc || String(doc.orgId ?? '') !== orgId) {
+        return jsonResponse({ error: 'Order not found in this org.' }, 404);
+      }
+
+      const minerDocs = await queryAll(wixClient, COLLECTIONS.miners);
+      const miner = minerDocs
+        .map(mapMiner)
+        .find(
+          (m) =>
+            m.discordId === user.discordId ||
+            m.name.trim().toLowerCase() === user.username.toLowerCase(),
+        );
+      if (!miner || !miner.blueprintIds.includes(String(doc.blueprintId ?? ''))) {
+        return jsonResponse(
+          { error: `You do not hold the ${String(doc.itemName ?? '')} blueprint.` },
+          403,
+        );
+      }
+
+      const updated = await wixClient.items.update(COLLECTIONS.orders, {
+        ...doc,
+        _id: doc._id,
+        status: 'Claimed',
+        assignedCrafter: user.username,
+        assignedCrafterDiscordId: user.discordId,
+        updatedAt: now,
+      });
+      return jsonResponse({ order: mapOrder(updated as Record<string, unknown>) });
+    }
+
+    if (action === 'unclaimOrder') {
+      const orderId = String(body.orderId || '').trim();
+      const doc = (await wixClient.items.get(COLLECTIONS.orders, orderId)) as
+        | (Record<string, unknown> & { _id: string })
+        | null;
+      if (!doc || String(doc.orgId ?? '') !== orgId) {
+        return jsonResponse({ error: 'Order not found in this org.' }, 404);
+      }
+      const updated = await wixClient.items.update(COLLECTIONS.orders, {
+        ...doc,
+        _id: doc._id,
+        status: 'Queued',
+        assignedCrafter: '',
+        assignedCrafterDiscordId: '',
+        updatedAt: now,
+      });
+      return jsonResponse({ order: mapOrder(updated as Record<string, unknown>) });
+    }
+
+    if (action === 'updateOrderStatus') {
+      const orderId = String(body.orderId || '').trim();
+      const status = String(body.status || 'Queued') as OrderStatus;
+      if (!['Queued', 'Claimed', 'Delivered'].includes(status)) {
+        return jsonResponse({ error: 'Invalid order status.' }, 400);
+      }
+      const doc = (await wixClient.items.get(COLLECTIONS.orders, orderId)) as
+        | (Record<string, unknown> & { _id: string })
+        | null;
+      if (!doc || String(doc.orgId ?? '') !== orgId) {
+        return jsonResponse({ error: 'Order not found in this org.' }, 404);
+      }
+      const updated = await wixClient.items.update(COLLECTIONS.orders, {
+        ...doc,
+        _id: doc._id,
+        status,
+        updatedAt: now,
+      });
+      return jsonResponse({ order: mapOrder(updated as Record<string, unknown>) });
+    }
+
+    if (action === 'addWishlist') {
+      const blueprintId = String(body.blueprintId || '').trim();
+      const note = String(body.note || '').trim();
+      const catalogDocs = await queryAll(wixClient, COLLECTIONS.catalog);
+      const bp = dedupeCatalog(catalogDocs.map(mapCatalogItem)).find((b) => b.id === blueprintId);
+      if (!bp) {
+        return jsonResponse({ error: `Unknown blueprint ID: ${blueprintId}` }, 400);
+      }
+
+      const existing = await queryAll(wixClient, COLLECTIONS.wishlist);
+      const dup = existing.find(
+        (w) =>
+          String(w.orgId ?? '') === orgId &&
+          String(w.blueprintId ?? '') === bp.id &&
+          (String(w.requesterDiscordId ?? '') === user.discordId ||
+            String(w.requesterName ?? '').toLowerCase() === user.username.toLowerCase()),
+      );
+      if (dup) {
+        return jsonResponse({ entry: mapWishlist(dup) });
+      }
+
+      const inserted = await wixClient.items.insert(COLLECTIONS.wishlist, {
+        orgId,
+        blueprintId: bp.id,
+        itemName: bp.name,
+        requesterName: user.username,
+        requesterDiscordId: user.discordId,
+        note,
+        createdAt: now,
+      });
+      return jsonResponse({ entry: mapWishlist(inserted as Record<string, unknown>) }, 201);
+    }
+
+    if (action === 'removeWishlist') {
+      const entryId = String(body.entryId || '').trim();
+      const doc = (await wixClient.items.get(COLLECTIONS.wishlist, entryId)) as Record<string, unknown> | null;
+      if (!doc || String(doc.orgId ?? '') !== orgId) {
+        return jsonResponse({ error: 'Wishlist item not found in this org.' }, 404);
+      }
+      const isOwner =
+        String(doc.requesterDiscordId ?? '') === user.discordId ||
+        String(doc.requesterName ?? '').toLowerCase() === user.username.toLowerCase();
+      if (!isOwner && !isAdmin) {
+        return jsonResponse({ error: 'You can only remove your own wishlist requests.' }, 403);
+      }
+      await wixClient.items.remove(COLLECTIONS.wishlist, entryId);
+      return jsonResponse({ ok: true });
+    }
+
+    if (action === 'saveMinerBlueprints') {
+      const incomingIds = Array.isArray(body.blueprintIds)
+        ? body.blueprintIds.map((id) => String(id))
+        : [];
+      const minerDocs = await queryAll(wixClient, COLLECTIONS.miners);
+      const existing = minerDocs.find(
+        (m) =>
+          String(m.discordId ?? '') === user.discordId ||
+          String(m.name ?? '').trim().toLowerCase() === user.username.toLowerCase(),
+      );
+
+      if (existing) {
+        // Strictly additive
+        const merged = Array.from(
+          new Set([...parseJsonArray<string>(existing.blueprintIds, []), ...incomingIds]),
+        );
+        const updated = await wixClient.items.update(COLLECTIONS.miners, {
+          ...existing,
+          _id: existing._id,
+          discordId: user.discordId,
+          name: user.username,
+          blueprintIds: merged,
+          updatedAt: now,
+        });
+        return jsonResponse({ miner: mapMiner(updated as Record<string, unknown>) });
+      }
+
+      const inserted = await wixClient.items.insert(COLLECTIONS.miners, {
+        discordId: user.discordId,
+        name: user.username,
+        blueprintIds: Array.from(new Set(incomingIds)),
+        updatedAt: now,
+      });
+      return jsonResponse({ miner: mapMiner(inserted as Record<string, unknown>) }, 201);
+    }
+
+    if (action === 'removeMinerBlueprint') {
+      const blueprintId = String(body.blueprintId || '').trim();
+      const minerDocs = await queryAll(wixClient, COLLECTIONS.miners);
+      const existing = minerDocs.find(
+        (m) =>
+          String(m.discordId ?? '') === user.discordId ||
+          String(m.name ?? '').trim().toLowerCase() === user.username.toLowerCase(),
+      );
+      if (!existing) {
+        return jsonResponse({ error: 'Crafter profile not found.' }, 404);
+      }
+      const nextBps = parseJsonArray<string>(existing.blueprintIds, []).filter(
+        (id) => id !== blueprintId,
+      );
+      const updated = await wixClient.items.update(COLLECTIONS.miners, {
+        ...existing,
+        _id: existing._id,
+        blueprintIds: nextBps,
+        updatedAt: now,
+      });
+      return jsonResponse({ miner: mapMiner(updated as Record<string, unknown>) });
+    }
+
+    return jsonResponse({ error: `Unknown ops action: ${action}` }, 400);
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : 'Ops request failed.' },
+      500,
+    );
+  }
+}
