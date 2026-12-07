@@ -3,6 +3,98 @@ export interface FallbackBlueprintCopy {
   recommendedFor: string[];
 }
 
+const CLASS_ABBREV: Record<string, string> = {
+  military: 'Mil',
+  mil: 'Mil',
+  industrial: 'Ind',
+  ind: 'Ind',
+  stealth: 'Stl',
+  stl: 'Stl',
+  civilian: 'Civ',
+  civ: 'Civ',
+  competition: 'Comp',
+  comp: 'Comp',
+};
+
+const GRADE_LETTER_MAP: Record<string, string> = {
+  '1': 'A',
+  '2': 'B',
+  '3': 'C',
+  '4': 'D',
+  a: 'A',
+  b: 'B',
+  c: 'C',
+  d: 'D',
+};
+
+export function formatComponentSpec(
+  className: string | undefined,
+  size: string | number | undefined,
+  grade: string | number | undefined,
+): string {
+  const cls = className ? CLASS_ABBREV[className.trim().toLowerCase()] : undefined;
+  const sizeMatch = String(size ?? '').match(/(\d+)/);
+  const sizeNum = sizeMatch ? sizeMatch[1] : undefined;
+  const gradeRaw = String(grade ?? '').trim().replace(/^grade\s+/i, '').toLowerCase();
+  const gradeLetter = GRADE_LETTER_MAP[gradeRaw];
+
+  if (cls && sizeNum && gradeLetter) {
+    return `${cls}/${sizeNum}/${gradeLetter}`;
+  }
+  if (sizeNum && gradeLetter) {
+    return `S${sizeNum}/${gradeLetter}`;
+  }
+  if (sizeNum) {
+    return `S${sizeNum}`;
+  }
+  return '';
+}
+
+/**
+ * Formats a blueprint's subtitle cleanly in Star Citizen player notation:
+ * - Ship components: "Shield Generator · Mil/1/A"
+ * - Weapons / mining heads: "Laser Cannon · S3" or "Mining Laser · S1"
+ * - FPS / Modules (no ship class/grade): "FPS Armor · Medium" or "Mining Module"
+ */
+export function formatBlueprintMeta(item: {
+  category: string;
+  size?: string;
+  grade?: string;
+}): string {
+  const cat = (item.category || '').trim();
+  const rawSize = (item.size || '').trim();
+  const rawGrade = (item.grade || '').trim();
+
+  // Already in Mil/1/A style
+  if (/^(Mil|Ind|Stl|Civ|Comp)\/\d+\/[A-D]$/i.test(rawGrade)) {
+    return `${cat} · ${rawGrade}`;
+  }
+
+  // Convert legacy seed format like size="Size 1" + grade="Mil A" -> "Mil/1/A"
+  const seedGradeMatch = rawGrade.match(/^(Mil|Ind|Stl|Civ|Comp)\s+([A-D])$/i);
+  const sizeNumMatch = rawSize.match(/(?:^|\b)(?:Size\s*|S0?)(\d+)(?:\b|$)/i);
+  if (seedGradeMatch && sizeNumMatch) {
+    const cls = CLASS_ABBREV[seedGradeMatch[1].toLowerCase()] ?? seedGradeMatch[1];
+    return `${cat} · ${cls}/${sizeNumMatch[1]}/${seedGradeMatch[2].toUpperCase()}`;
+  }
+
+  // Filter out placeholder/numeric-only grade noise like "Grade 1", "1", "Standard"
+  const isJunkSize = !rawSize || /^standard$/i.test(rawSize) || /^grade\s*\d+$/i.test(rawSize);
+  const isJunkGrade =
+    !rawGrade ||
+    /^standard$/i.test(rawGrade) ||
+    /^(?:grade\s*)?\d+$/i.test(rawGrade);
+
+  const cleanSize = isJunkSize
+    ? ''
+    : /^size\s*(\d+)$/i.test(rawSize)
+      ? `S${rawSize.replace(/^size\s*/i, '')}`
+      : rawSize;
+  const cleanGrade = isJunkGrade ? '' : rawGrade;
+
+  return [cat, cleanSize, cleanGrade].filter(Boolean).join(' · ');
+}
+
 export function getFallbackBlueprintCopy(
   name: string,
   category: string,
@@ -11,8 +103,14 @@ export function getFallbackBlueprintCopy(
 ): FallbackBlueprintCopy {
   const n = name.toLowerCase();
   const c = category.toLowerCase();
-  const gradeLabel = grade && grade !== 'Standard' ? `Grade ${grade.replace(/^Grade\s+/i, '')}` : '';
-  const sizeLabel = size && size !== 'Standard' && !size.startsWith('Grade') ? size : '';
+  const isScCode = /^(Mil|Ind|Stl|Civ|Comp)\/\d+\/[A-D]$/i.test(grade);
+  const gradeLabel = isScCode
+    ? grade
+    : grade && grade !== 'Standard' && !/^(?:grade\s*)?\d+$/i.test(grade)
+      ? grade
+      : '';
+  const sizeLabel =
+    !isScCode && size && size !== 'Standard' && !/^grade\s*\d+$/i.test(size) ? size : '';
   const specPrefix = [sizeLabel, gradeLabel].filter(Boolean).join(' ');
   const prefix = specPrefix ? `${specPrefix} ` : '';
 

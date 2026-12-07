@@ -266,10 +266,24 @@ function coerceBlueprintRecord(raw: unknown): BlueprintItem | null {
     }
   }
 
-  const size = String(
-    obj.size ?? obj.Size ?? (nestedOutput?.Grade ? `Grade ${nestedOutput.Grade}` : 'Standard'),
-  ).trim();
-  const grade = String(obj.grade ?? obj.Grade ?? nestedOutput?.Grade ?? 'Standard').trim();
+  const outputClass = String(nestedOutput?.Class ?? '').trim();
+  const classSizeMatch = outputClass.match(/_s0?(\d+)(?:_|$)/i);
+  const derivedSize =
+    obj.size ??
+    obj.Size ??
+    (classSizeMatch
+      ? `S${classSizeMatch[1]}`
+      : outputSubtype && !/^(UNDEFINED|Gun|Power|Cargo|Fuel|Personal)$/i.test(outputSubtype)
+        ? outputSubtype
+        : '');
+  const size = String(derivedSize).trim();
+  const isShipComponentType = /^(Shield|PowerPlant|Cooler|QuantumDrive|Radar)$/i.test(outputType);
+  const rawGradeVal = String(obj.grade ?? obj.Grade ?? (isShipComponentType ? nestedOutput?.Grade ?? '' : '')).trim();
+  const gradeLetterMap: Record<string, string> = { '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
+  const grade =
+    isShipComponentType && gradeLetterMap[rawGradeVal]
+      ? `Grade ${gradeLetterMap[rawGradeVal]}`
+      : rawGradeVal;
   const rawDesc = String(obj.description ?? obj.Description ?? '').trim();
   const fallbackCopy =
     !rawDesc || recommendedRaw.length === 0

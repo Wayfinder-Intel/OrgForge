@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Bookmark, CheckCircle2, Compass, ExternalLink, Trash2 } from 'lucide-react';
 import type { BlueprintItem, MinerProfile, WishlistEntry } from '../types/ops';
+import { formatBlueprintMeta } from '../utils/blueprintCopy';
 
 interface WishlistTabProps {
   catalog: BlueprintItem[];
@@ -115,8 +116,7 @@ export function WishlistTab({
                     </div>
                     {group.blueprint && (
                       <p className="mt-0.5 text-xs text-slate-400">
-                        {group.blueprint.category} · {group.blueprint.size} ·{' '}
-                        {group.blueprint.grade}
+                        {formatBlueprintMeta(group.blueprint)}
                       </p>
                     )}
                   </div>

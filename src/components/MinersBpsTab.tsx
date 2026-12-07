@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { BlueprintItem, MinerProfile, RegisterMinerInput } from '../types/ops';
+import { formatBlueprintMeta } from '../utils/blueprintCopy';
 import {
   scanLogFiles,
   type LogParseResult,
@@ -103,7 +104,7 @@ export function MinersBpsTab({
     return catalog
       .filter((item) => {
         if (!q) return true;
-        return `${item.name} ${item.category} ${item.size}`.toLowerCase().includes(q);
+        return `${item.name} ${formatBlueprintMeta(item)}`.toLowerCase().includes(q);
       })
       .sort((a, b) => {
         const aChecked = selectedBlueprintIds.includes(a.id) ? 0 : 1;
@@ -471,7 +472,7 @@ export function MinersBpsTab({
                           )}
                         </div>
                         <p className="text-[11px] text-slate-400">
-                          {item.category} · {item.size}
+                          {formatBlueprintMeta(item)}
                         </p>
                       </div>
                     </label>

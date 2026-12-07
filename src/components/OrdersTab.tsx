@@ -19,6 +19,7 @@ import type {
   WishlistEntry,
 } from '../types/ops';
 import { StatusBadge } from './StatusPipeline';
+import { formatBlueprintMeta } from '../utils/blueprintCopy';
 
 interface OrdersTabProps {
   catalog: BlueprintItem[];
@@ -471,9 +472,7 @@ export function OrdersTab({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h3 className="font-semibold text-slate-100">{item.name}</h3>
-                        <p className="text-xs text-slate-400">
-                          {item.category} · {item.size} · {item.grade}
-                        </p>
+                        <p className="text-xs text-slate-400">{formatBlueprintMeta(item)}</p>
                       </div>
                       {!isGuestBrowse && (
                         <span
@@ -600,7 +599,7 @@ export function OrdersTab({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium text-slate-100">{item.name}</span>
                         <span className="text-xs text-slate-400">
-                          {item.category} · {item.size} · {item.grade}
+                          {formatBlueprintMeta(item)}
                         </span>
                       </div>
                       <p className="mt-0.5 text-xs text-slate-400">
@@ -680,8 +679,7 @@ export function OrdersTab({
                         {selectedBlueprint.name}
                       </div>
                       <div className="mt-0.5 text-slate-400">
-                        {selectedBlueprint.category} · {selectedBlueprint.size} ·{' '}
-                        {selectedBlueprint.grade}
+                        {formatBlueprintMeta(selectedBlueprint)}
                       </div>
                     </div>
                     <a
@@ -769,8 +767,7 @@ export function OrdersTab({
               <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs">
                 <div className="font-semibold text-slate-100">{selectedBlueprint.name}</div>
                 <div className="mt-0.5 text-slate-400">
-                  {selectedBlueprint.category} · {selectedBlueprint.size} ·{' '}
-                  {selectedBlueprint.grade} — No builder owns this BP yet
+                  {formatBlueprintMeta(selectedBlueprint)} — No builder owns this BP yet
                 </div>
                 {selectedBlueprint.sourceHint && (
                   <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-sky-300">
