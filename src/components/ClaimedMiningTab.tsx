@@ -211,6 +211,73 @@ export function ClaimedMiningTab({
     }
   }
 
+  const catalogById = useMemo(() => {
+    const map = new Map<string, BlueprintItem>();
+    for (const bp of catalog) map.set(bp.id, bp);
+    return map;
+  }, [catalog]);
+
+  function renderOrderIngredients(order: CraftingOrder) {
+    if (order.status === 'Crafted' || order.status === 'Delivered') return null;
+    const bp = catalogById.get(order.blueprintId);
+    if (!bp || bp.recipe.length === 0) return null;
+
+    const combined = new Map<
+      string,
+      {
+        material: string;
+        materialType: 'ore' | 'gem';
+        qualityBucket: 'low' | 'high';
+        amount: number;
+        unit: 'SCU' | 'units';
+      }
+    >();
+    for (const slot of bp.recipe) {
+      const key = `${slot.qualityBucket}::${slot.material.toLowerCase()}::${slot.unit}`;
+      const scaled = Math.round(slot.amount * order.quantity * 1000) / 1000;
+      const existing = combined.get(key);
+      if (existing) {
+        existing.amount = Math.round((existing.amount + scaled) * 1000) / 1000;
+      } else {
+        combined.set(key, {
+          material: slot.material,
+          materialType: slot.materialType,
+          qualityBucket: slot.qualityBucket,
+          amount: scaled,
+          unit: slot.unit,
+        });
+      }
+    }
+
+    const rows = Array.from(combined.values());
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span className="font-medium text-slate-500">Ingredients:</span>
+        {rows.map((row) => (
+          <button
+            key={`${row.qualityBucket}-${row.material}`}
+            type="button"
+            onClick={() => setLocationModal(getMineralLocationInfo(row.material, row.materialType))}
+            title={`Click to view ${row.material} mining locations (Stanton / Pyro / Nyx)`}
+            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 transition hover:brightness-125 ${
+              row.qualityBucket === 'high'
+                ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                : 'border-slate-700/80 bg-slate-900/90 text-slate-300'
+            }`}
+          >
+            <span className="text-[10px] uppercase opacity-75">
+              {row.qualityBucket === 'high' ? 'High-Q' : 'Low-Q'}
+            </span>
+            <span className="font-medium">{row.material}</span>
+            <span className="font-mono-tech text-slate-100">
+              {formatMaterialAmount(row.amount, row.unit, useCscu)}
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   function renderBillRow(row: MiningBillRow) {
     const isCovered = row.remainingAmount <= 0;
     const isInHangar = hangarKeys.has(row.key);
@@ -417,6 +484,7 @@ export function ClaimedMiningTab({
                               For {order.requesterName}
                               {order.note ? ` · “${order.note}”` : ''}
                             </p>
+                            {renderOrderIngredients(order)}
                           </div>
                           <StatusBadge status={order.status} showIcon={false} />
                         </div>
