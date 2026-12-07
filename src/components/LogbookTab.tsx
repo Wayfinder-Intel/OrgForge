@@ -148,6 +148,63 @@ export function LogbookTab({
     }
   }
 
+  const catalogById = useMemo(() => {
+    const map = new Map<string, BlueprintItem>();
+    for (const bp of catalog) map.set(bp.id, bp);
+    return map;
+  }, [catalog]);
+
+  function renderIngredientsBill(blueprintId: string, quantity: number) {
+    const bp = catalogById.get(blueprintId);
+    if (!bp || bp.recipe.length === 0) return null;
+
+    // Combine identical (qualityBucket + material + unit) rows for this order
+    const combined = new Map<
+      string,
+      { material: string; qualityBucket: 'low' | 'high'; amount: number; unit: 'SCU' | 'units' }
+    >();
+    for (const slot of bp.recipe) {
+      const key = `${slot.qualityBucket}::${slot.material.toLowerCase()}::${slot.unit}`;
+      const scaled = Math.round(slot.amount * quantity * 1000) / 1000;
+      const existing = combined.get(key);
+      if (existing) {
+        existing.amount = Math.round((existing.amount + scaled) * 1000) / 1000;
+      } else {
+        combined.set(key, {
+          material: slot.material,
+          qualityBucket: slot.qualityBucket,
+          amount: scaled,
+          unit: slot.unit,
+        });
+      }
+    }
+
+    const rows = Array.from(combined.values());
+    return (
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span className="font-medium text-slate-500">Ingredients:</span>
+        {rows.map((row) => (
+          <span
+            key={`${row.qualityBucket}-${row.material}`}
+            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${
+              row.qualityBucket === 'high'
+                ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                : 'border-slate-700/80 bg-slate-950/80 text-slate-300'
+            }`}
+          >
+            <span className="text-[10px] uppercase opacity-75">
+              {row.qualityBucket === 'high' ? 'High-Q' : 'Low-Q'}
+            </span>
+            <span className="font-medium">{row.material}</span>
+            <span className="font-mono-tech text-slate-200">
+              {row.unit === 'SCU' ? `${Number(row.amount.toFixed(2))} SCU` : `${row.amount} ${row.unit}`}
+            </span>
+          </span>
+        ))}
+      </div>
+    );
+  }
+
   function renderClaimControl(order: CraftingOrder) {
     if (order.status === 'Delivered') {
       return (
@@ -378,6 +435,8 @@ export function LogbookTab({
                     {order.note && (
                       <p className="text-xs text-slate-300">“{order.note}”</p>
                     )}
+
+                    {renderIngredientsBill(order.blueprintId, order.quantity)}
                   </div>
 
                   <div className="shrink-0">{renderClaimControl(order)}</div>
@@ -417,6 +476,7 @@ export function LogbookTab({
                         ? eligibleCrafters.map((c) => c.name).join(', ')
                         : 'None yet'}
                     </p>
+                    {renderIngredientsBill(group.blueprintId, group.totalQuantity)}
                   </div>
 
                   {activeCrafter && (

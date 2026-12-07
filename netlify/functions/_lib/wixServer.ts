@@ -4,10 +4,12 @@ import type {
   BlueprintItem,
   CraftingOrder,
   MinerProfile,
+  NotificationKind,
   OrderStatus,
   OrgSummary,
   OrgUser,
   RecipeSlot,
+  UserNotification,
   WishlistEntry,
 } from '../../../src/types/ops';
 import { getFallbackBlueprintCopy } from '../../../src/utils/blueprintCopy';
@@ -92,6 +94,7 @@ export function mapOrgUser(doc: Record<string, unknown>): OrgUser {
     banned: Boolean(doc.banned),
     bannedAt: doc.bannedAt ? String(doc.bannedAt) : undefined,
     bannedReason: doc.bannedReason ? String(doc.bannedReason) : undefined,
+    notifications: parseJsonArray<UserNotification>(doc.notifications, []),
     createdAt: String(doc.createdAt ?? doc._createdDate ?? new Date().toISOString()),
   };
 }
@@ -221,7 +224,60 @@ export async function findOrCreateDiscordUser(
     avatarUrl: avatarUrl ?? '',
     orgIds: [],
     activeOrgId: '',
+    notifications: [],
     createdAt: new Date().toISOString(),
   } as never)) as Record<string, unknown> & { _id: string };
   return { doc: inserted, user: mapOrgUser(inserted) };
+}
+
+export async function pushUserNotifications(
+  client: ReturnType<typeof getWixServerClient>,
+  targets: { discordIds?: string[]; usernames?: string[] },
+  payload: {
+    kind: NotificationKind;
+    message: string;
+    orgId?: string;
+    orgName?: string;
+  },
+  excludeDiscordId?: string,
+): Promise<void> {
+  const discordSet = new Set(
+    (targets.discordIds ?? []).map((id) => id.trim()).filter((id) => id && id !== excludeDiscordId),
+  );
+  const nameSet = new Set(
+    (targets.usernames ?? []).map((n) => n.trim().toLowerCase()).filter(Boolean),
+  );
+  if (discordSet.size === 0 && nameSet.size === 0) return;
+
+  try {
+    const allUsers = await queryAll(client, COLLECTIONS.users);
+    const matchingDocs = allUsers.filter((doc) => {
+      const dId = String(doc.discordId ?? '').trim();
+      const uname = String(doc.username ?? '').trim().toLowerCase();
+      if (excludeDiscordId && dId === excludeDiscordId) return false;
+      return (dId && discordSet.has(dId)) || (uname && nameSet.has(uname));
+    });
+
+    const now = new Date().toISOString();
+    for (const doc of matchingDocs) {
+      const existing = parseJsonArray<UserNotification>(doc.notifications, []);
+      const entry: UserNotification = {
+        id: `ntf-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        kind: payload.kind,
+        message: payload.message,
+        orgId: payload.orgId,
+        orgName: payload.orgName,
+        createdAt: now,
+        read: false,
+      };
+      const nextList = [entry, ...existing].slice(0, 40);
+      await client.items.update(COLLECTIONS.users, {
+        ...doc,
+        _id: doc._id,
+        notifications: nextList,
+      });
+    }
+  } catch {
+    // Non-fatal: never fail the primary action if a notification write errors
+  }
 }

@@ -21,6 +21,7 @@ import { WishlistTab } from './components/WishlistTab';
 import {
   addWishlistEntry,
   claimOrder,
+  clearNotifications,
   createOrder,
   createOrg,
   deleteOrder,
@@ -32,6 +33,7 @@ import {
   joinOrg,
   joinOrgByInvite,
   logoutSession,
+  markNotificationsRead,
   registerMiner,
   registerUser,
   removeMinerBlueprint,
@@ -161,6 +163,15 @@ export function App() {
   useEffect(() => {
     void refreshSession();
   }, [refreshSession]);
+
+  // Light background poll for fresh notifications while signed in
+  useEffect(() => {
+    if (!session.user || session.user.banned) return;
+    const interval = window.setInterval(() => {
+      void refreshSession();
+    }, 60_000);
+    return () => window.clearInterval(interval);
+  }, [session.user, refreshSession]);
 
   useEffect(() => {
     if (loadingSession) return;
@@ -334,6 +345,20 @@ export function App() {
     await refreshSession();
   }
 
+  async function handleMarkNotificationsRead(ids?: string[]) {
+    const updated = await markNotificationsRead(ids);
+    setSession((prev) =>
+      prev.user ? { ...prev, user: { ...prev.user, notifications: updated } } : prev,
+    );
+  }
+
+  async function handleClearNotifications() {
+    const updated = await clearNotifications();
+    setSession((prev) =>
+      prev.user ? { ...prev, user: { ...prev.user, notifications: updated } } : prev,
+    );
+  }
+
   const isBanned = Boolean(session.user?.banned);
   const hasActiveOrg = Boolean(session.user && !isBanned && activeOrgId);
   const currentUsername = session.user?.username ?? '';
@@ -381,6 +406,9 @@ export function App() {
         onOpenOrgAdminModal={() => setOrgAdminModalOpen(true)}
         onOpenSignInModal={() => setSignInModalOpen(true)}
         onLogout={() => void handleLogout()}
+        notifications={session.user?.notifications ?? []}
+        onMarkNotificationsRead={(ids) => void handleMarkNotificationsRead(ids)}
+        onClearNotifications={() => void handleClearNotifications()}
         onResetDemoData={backendMode === 'local' ? () => void handleResetDemoData() : undefined}
         backendMode={backendMode}
         totalActiveCount={totalActiveCount}

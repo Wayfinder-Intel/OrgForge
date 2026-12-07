@@ -9,6 +9,7 @@ import type {
   CreateOrderInput,
   CreateWishlistInput,
   MinerProfile,
+  NotificationKind,
   OrderStatus,
   OrgManageData,
   OrgMemberInfo,
@@ -16,6 +17,7 @@ import type {
   OrgUser,
   RegisterMinerInput,
   StockpileMap,
+  UserNotification,
   WishlistEntry,
 } from '../types/ops';
 import {
@@ -296,6 +298,7 @@ export async function joinOrg(orgId: string, password: string): Promise<{ org: O
     throw new Error('Incorrect org password.');
   }
 
+  const wasAlreadyMember = users[userIdx].orgIds.includes(targetOrg.id);
   const updatedUser: OrgUser = {
     ...users[userIdx],
     orgIds: Array.from(new Set([...users[userIdx].orgIds, targetOrg.id])),
@@ -304,6 +307,20 @@ export async function joinOrg(orgId: string, password: string): Promise<{ org: O
   const nextUsers = [...users];
   nextUsers[userIdx] = updatedUser;
   writeLocal(STORAGE_KEYS.users, nextUsers);
+
+  if (!wasAlreadyMember) {
+    const recipients = [targetOrg.ownerDiscordId, ...(targetOrg.adminDiscordIds ?? [])].filter(Boolean);
+    pushLocalNotifications(
+      { discordIds: recipients },
+      {
+        kind: 'member_joined',
+        message: `${updatedUser.username} joined ${targetOrg.name}.`,
+        orgId: targetOrg.id,
+        orgName: targetOrg.name,
+      },
+      updatedUser.discordId,
+    );
+  }
 
   return { org: toPublicOrg(targetOrg), user: updatedUser };
 }
@@ -624,7 +641,20 @@ export async function claimOrder(
       `${crafter.name} does not hold the ${order.itemName} blueprint and cannot claim this order.`,
     );
   }
-  return updateOrderStatus(orderId, 'Claimed', crafter.name);
+  const updated = await updateOrderStatus(orderId, 'Claimed', crafter.name);
+  pushLocalNotifications(
+    {
+      discordIds: updated.requesterDiscordId ? [updated.requesterDiscordId] : [],
+      usernames: !updated.requesterDiscordId ? [updated.requesterName] : [],
+    },
+    {
+      kind: 'order_claimed',
+      message: `${crafter.name} claimed your order for ${updated.quantity}× ${updated.itemName}.`,
+      orgId: updated.orgId,
+    },
+    crafter.discordId,
+  );
+  return updated;
 }
 
 export async function unclaimOrder(orderId: string, orgId?: string): Promise<CraftingOrder> {
@@ -668,9 +698,33 @@ export async function updateOrderStatus(
     assignedCrafter: nextCrafter,
     updatedAt: new Date().toISOString(),
   };
+  const prevStatus = orders[index].status;
   const next = [...orders];
   next[index] = updated;
   writeLocal(STORAGE_KEYS.orders, next);
+
+  if (status === 'Delivered' && prevStatus !== 'Delivered') {
+    const actorName = getRememberedUsername() || nextCrafter || 'A teammate';
+    const allUsers = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+    const actorUser = allUsers.find((u) => u.username.toLowerCase() === actorName.toLowerCase());
+    const targetDiscordIds: string[] = [];
+    const targetUsernames: string[] = [];
+    if (updated.requesterDiscordId) targetDiscordIds.push(updated.requesterDiscordId);
+    else if (updated.requesterName) targetUsernames.push(updated.requesterName);
+    if (updated.assignedCrafterDiscordId) targetDiscordIds.push(updated.assignedCrafterDiscordId);
+    else if (updated.assignedCrafter) targetUsernames.push(updated.assignedCrafter);
+
+    pushLocalNotifications(
+      { discordIds: targetDiscordIds, usernames: targetUsernames },
+      {
+        kind: 'order_delivered',
+        message: `${actorName} marked ${updated.quantity}× ${updated.itemName} as Delivered.`,
+        orgId: updated.orgId,
+      },
+      actorUser?.discordId,
+    );
+  }
+
   return updated;
 }
 
@@ -1149,6 +1203,7 @@ export async function joinOrgByInvite(
     throw new Error('This org invite link is invalid or has been reset by an admin.');
   }
 
+  const wasAlreadyMember = users[userIdx].orgIds.includes(target.id);
   const updatedUser: OrgUser = {
     ...users[userIdx],
     orgIds: Array.from(new Set([...users[userIdx].orgIds, target.id])),
@@ -1157,6 +1212,20 @@ export async function joinOrgByInvite(
   const nextUsers = [...users];
   nextUsers[userIdx] = updatedUser;
   writeLocal(STORAGE_KEYS.users, nextUsers);
+
+  if (!wasAlreadyMember) {
+    const recipients = [target.ownerDiscordId, ...(target.adminDiscordIds ?? [])].filter(Boolean);
+    pushLocalNotifications(
+      { discordIds: recipients },
+      {
+        kind: 'member_joined',
+        message: `${updatedUser.username} joined ${target.name} via invite link.`,
+        orgId: target.id,
+        orgName: target.name,
+      },
+      updatedUser.discordId,
+    );
+  }
 
   return { org: toPublicOrg(target), user: updatedUser };
 }
@@ -1280,4 +1349,89 @@ export async function transferOrgOwnership(
     }),
   );
   return buildLocalOrgManageData(orgId);
+}
+
+function pushLocalNotifications(
+  targets: { discordIds?: string[]; usernames?: string[] },
+  payload: { kind: NotificationKind; message: string; orgId?: string; orgName?: string },
+  excludeDiscordId?: string,
+): void {
+  const discordSet = new Set(
+    (targets.discordIds ?? []).map((id) => id.trim()).filter((id) => id && id !== excludeDiscordId),
+  );
+  const nameSet = new Set(
+    (targets.usernames ?? []).map((n) => n.trim().toLowerCase()).filter(Boolean),
+  );
+  if (discordSet.size === 0 && nameSet.size === 0) return;
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const now = new Date().toISOString();
+  let changed = false;
+  const nextUsers = users.map((u) => {
+    if (excludeDiscordId && u.discordId === excludeDiscordId) return u;
+    const match =
+      (u.discordId && discordSet.has(u.discordId)) ||
+      nameSet.has(u.username.trim().toLowerCase());
+    if (!match) return u;
+    changed = true;
+    const entry: UserNotification = {
+      id: `ntf-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: payload.kind,
+      message: payload.message,
+      orgId: payload.orgId,
+      orgName: payload.orgName,
+      createdAt: now,
+      read: false,
+    };
+    return {
+      ...u,
+      notifications: [entry, ...(u.notifications ?? [])].slice(0, 40),
+    };
+  });
+  if (changed) writeLocal(STORAGE_KEYS.users, nextUsers);
+}
+
+export async function markNotificationsRead(
+  notificationIds?: string[],
+): Promise<UserNotification[]> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ notifications: UserNotification[] }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'markNotificationsRead', notificationIds }),
+    });
+    return res.notifications;
+  }
+
+  const currentName = getRememberedUsername();
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const idSet = notificationIds ? new Set(notificationIds) : null;
+  let result: UserNotification[] = [];
+  const nextUsers = users.map((u) => {
+    if (u.username.toLowerCase() !== currentName.toLowerCase()) return u;
+    const nextList = (u.notifications ?? []).map((n) =>
+      !idSet || idSet.has(n.id) ? { ...n, read: true } : n,
+    );
+    result = nextList;
+    return { ...u, notifications: nextList };
+  });
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+  return result;
+}
+
+export async function clearNotifications(): Promise<UserNotification[]> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ notifications: UserNotification[] }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'clearNotifications' }),
+    });
+    return res.notifications;
+  }
+
+  const currentName = getRememberedUsername();
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const nextUsers = users.map((u) =>
+    u.username.toLowerCase() === currentName.toLowerCase() ? { ...u, notifications: [] } : u,
+  );
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+  return [];
 }

@@ -43,6 +43,18 @@ export interface OrgManageData {
   canManage: boolean;
 }
 
+export type NotificationKind = 'order_claimed' | 'order_delivered' | 'member_joined';
+
+export interface UserNotification {
+  id: string;
+  kind: NotificationKind;
+  message: string;
+  orgId?: string;
+  orgName?: string;
+  createdAt: string;
+  read: boolean;
+}
+
 export interface OrgUser {
   id: string;
   discordId: string;
@@ -53,6 +65,7 @@ export interface OrgUser {
   banned?: boolean;
   bannedAt?: string;
   bannedReason?: string;
+  notifications?: UserNotification[];
   createdAt: string;
 }
 

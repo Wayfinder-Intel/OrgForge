@@ -15,6 +15,7 @@ import {
   mapOrgSummary,
   mapOrgUser,
   parseJsonArray,
+  pushUserNotifications,
   queryAll,
 } from './_lib/wixServer';
 
@@ -267,6 +268,7 @@ export default async function handler(req: Request): Promise<Response> {
       }
 
       const org = mapOrgSummary(orgDoc);
+      const wasAlreadyMember = user.orgIds.includes(org.id);
       const nextOrgIds = Array.from(new Set([...user.orgIds, org.id]));
       const updatedUserDoc = (await wixClient.items.update(COLLECTIONS.users, {
         ...userDoc,
@@ -274,6 +276,21 @@ export default async function handler(req: Request): Promise<Response> {
         orgIds: nextOrgIds,
         activeOrgId: org.id,
       })) as Record<string, unknown>;
+
+      if (!wasAlreadyMember) {
+        const recipients = [org.ownerDiscordId, ...(org.adminDiscordIds ?? [])].filter(Boolean);
+        await pushUserNotifications(
+          wixClient,
+          { discordIds: recipients },
+          {
+            kind: 'member_joined',
+            message: `${user.username} joined ${org.name}.`,
+            orgId: org.id,
+            orgName: org.name,
+          },
+          user.discordId,
+        );
+      }
 
       return jsonResponse({ org, user: mapOrgUser(updatedUserDoc) });
     }
@@ -294,6 +311,7 @@ export default async function handler(req: Request): Promise<Response> {
       }
 
       const org = mapOrgSummary(targetDoc);
+      const wasAlreadyMember = user.orgIds.includes(org.id);
       const nextOrgIds = Array.from(new Set([...user.orgIds, org.id]));
       const updatedUserDoc = (await wixClient.items.update(COLLECTIONS.users, {
         ...userDoc,
@@ -301,6 +319,21 @@ export default async function handler(req: Request): Promise<Response> {
         orgIds: nextOrgIds,
         activeOrgId: org.id,
       })) as Record<string, unknown>;
+
+      if (!wasAlreadyMember) {
+        const recipients = [org.ownerDiscordId, ...(org.adminDiscordIds ?? [])].filter(Boolean);
+        await pushUserNotifications(
+          wixClient,
+          { discordIds: recipients },
+          {
+            kind: 'member_joined',
+            message: `${user.username} joined ${org.name} via invite link.`,
+            orgId: org.id,
+            orgName: org.name,
+          },
+          user.discordId,
+        );
+      }
 
       return jsonResponse({ org, user: mapOrgUser(updatedUserDoc) });
     }

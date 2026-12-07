@@ -9,6 +9,7 @@ import {
   adminRenameOrg,
   adminResetOrgPassword,
   claimOrder,
+  clearNotifications,
   createOrder,
   createOrg,
   deleteOrder,
@@ -23,6 +24,7 @@ import {
   joinOrg,
   joinOrgByInvite,
   kickOrgMember,
+  markNotificationsRead,
   regenerateOrgInvite,
   registerMiner,
   registerUser,
@@ -34,6 +36,7 @@ import {
   syncCatalogBlueprints,
   transferOrgOwnership,
   unclaimOrder,
+  updateOrderStatus,
 } from '../data/wixStore';
 import {
   hashOrgPassword,
@@ -552,6 +555,47 @@ describe('claimOrder blueprint enforcement', () => {
     expect(afterTransfer.org.ownerDiscordId).toBe('disc-sora');
     expect(afterTransfer.members.find((m) => m.discordId === 'disc-sora')?.role).toBe('founder');
     expect(afterTransfer.members.find((m) => m.discordId === 'disc-alice')?.role).toBe('admin');
+  });
+
+  it('sends notifications on order claim, order delivery, and new org member join', async () => {
+    // 1. Alice (Founder of Vanguard) promotes Kaelen to Org Admin; NewJoiner joins Vanguard
+    await registerUser('Alice');
+    await setOrgMemberAdmin('org-vanguard', 'disc-kaelen', true);
+    await registerUser('NewJoiner');
+    await joinOrg('org-vanguard', 'vanguard');
+
+    // Both Alice (Founder) and Kaelen (Org Admin) get a member_joined notification
+    await registerUser('Alice');
+    const aliceSession = await getAuthSession();
+    expect(
+      aliceSession.user?.notifications?.some(
+        (n) => n.kind === 'member_joined' && n.message.includes('NewJoiner'),
+      ),
+    ).toBe(true);
+
+    await registerUser('Kaelen');
+    const kaelenSession = await getAuthSession();
+    expect(
+      kaelenSession.user?.notifications?.some(
+        (n) => n.kind === 'member_joined' && n.message.includes('NewJoiner'),
+      ),
+    ).toBe(true);
+
+    // 2. Bob claims Kaelen's order (ord-103) and marks it Delivered -> Kaelen gets both notifications
+    await registerUser('Bob');
+    await claimOrder('ord-103', 'miner-bob');
+    await updateOrderStatus('ord-103', 'Delivered', 'Bob');
+
+    await registerUser('Kaelen');
+    const kaelenAfter = await getAuthSession();
+    expect(kaelenAfter.user?.notifications?.some((n) => n.kind === 'order_claimed')).toBe(true);
+    expect(kaelenAfter.user?.notifications?.some((n) => n.kind === 'order_delivered')).toBe(true);
+
+    // 3. Mark read and clear
+    const readList = await markNotificationsRead();
+    expect(readList.every((n) => n.read)).toBe(true);
+    const cleared = await clearNotifications();
+    expect(cleared).toHaveLength(0);
   });
 });
 

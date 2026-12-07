@@ -15,6 +15,7 @@ import {
   mapOrgUser,
   mapWishlist,
   parseJsonArray,
+  pushUserNotifications,
   queryAll,
 } from './_lib/wixServer';
 
@@ -93,7 +94,7 @@ export default async function handler(req: Request): Promise<Response> {
     }
 
     const isAdmin = isAdminDiscordId(session.discordId);
-    const { user } = await findOrCreateDiscordUser(
+    const { doc: userDoc, user } = await findOrCreateDiscordUser(
       wixClient,
       session.discordId,
       session.username,
@@ -113,6 +114,30 @@ export default async function handler(req: Request): Promise<Response> {
 
     const body = (await req.json()) as Record<string, unknown>;
     const action = String(body.action || '');
+
+    // --- USER NOTIFICATION ACTIONS (no orgId required) ---
+    if (action === 'markNotificationsRead') {
+      const ids = Array.isArray(body.notificationIds)
+        ? new Set(body.notificationIds.map((x) => String(x)))
+        : null;
+      const current = user.notifications ?? [];
+      const next = current.map((n) => (!ids || ids.has(n.id) ? { ...n, read: true } : n));
+      await wixClient.items.update(COLLECTIONS.users, {
+        ...userDoc,
+        _id: userDoc._id,
+        notifications: next,
+      });
+      return jsonResponse({ notifications: next });
+    }
+
+    if (action === 'clearNotifications') {
+      await wixClient.items.update(COLLECTIONS.users, {
+        ...userDoc,
+        _id: userDoc._id,
+        notifications: [],
+      });
+      return jsonResponse({ notifications: [] });
+    }
 
     // --- ADMIN-ONLY ACTION: Patch-Day Blueprint Sync ---
     if (action === 'syncCatalog') {
@@ -284,7 +309,23 @@ export default async function handler(req: Request): Promise<Response> {
         assignedCrafterDiscordId: user.discordId,
         updatedAt: now,
       });
-      return jsonResponse({ order: mapOrder(updated as Record<string, unknown>) });
+
+      const mappedOrder = mapOrder(updated as Record<string, unknown>);
+      await pushUserNotifications(
+        wixClient,
+        {
+          discordIds: mappedOrder.requesterDiscordId ? [mappedOrder.requesterDiscordId] : [],
+          usernames: !mappedOrder.requesterDiscordId ? [mappedOrder.requesterName] : [],
+        },
+        {
+          kind: 'order_claimed',
+          message: `${user.username} claimed your order for ${mappedOrder.quantity}× ${mappedOrder.itemName}.`,
+          orgId,
+        },
+        user.discordId,
+      );
+
+      return jsonResponse({ order: mappedOrder });
     }
 
     if (action === 'unclaimOrder') {
@@ -324,7 +365,35 @@ export default async function handler(req: Request): Promise<Response> {
         status,
         updatedAt: now,
       });
-      return jsonResponse({ order: mapOrder(updated as Record<string, unknown>) });
+
+      const mappedOrder = mapOrder(updated as Record<string, unknown>);
+      if (status === 'Delivered' && String(doc.status ?? '') !== 'Delivered') {
+        const targetDiscordIds: string[] = [];
+        const targetUsernames: string[] = [];
+        if (mappedOrder.requesterDiscordId) {
+          targetDiscordIds.push(mappedOrder.requesterDiscordId);
+        } else if (mappedOrder.requesterName) {
+          targetUsernames.push(mappedOrder.requesterName);
+        }
+        if (mappedOrder.assignedCrafterDiscordId) {
+          targetDiscordIds.push(mappedOrder.assignedCrafterDiscordId);
+        } else if (mappedOrder.assignedCrafter) {
+          targetUsernames.push(mappedOrder.assignedCrafter);
+        }
+
+        await pushUserNotifications(
+          wixClient,
+          { discordIds: targetDiscordIds, usernames: targetUsernames },
+          {
+            kind: 'order_delivered',
+            message: `${user.username} marked ${mappedOrder.quantity}× ${mappedOrder.itemName} as Delivered.`,
+            orgId,
+          },
+          user.discordId,
+        );
+      }
+
+      return jsonResponse({ order: mappedOrder });
     }
 
     if (action === 'addWishlist') {
