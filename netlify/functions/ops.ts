@@ -350,7 +350,7 @@ export default async function handler(req: Request): Promise<Response> {
     if (action === 'updateOrderStatus') {
       const orderId = String(body.orderId || '').trim();
       const status = String(body.status || 'Queued') as OrderStatus;
-      if (!['Queued', 'Claimed', 'Delivered'].includes(status)) {
+      if (!['Queued', 'Claimed', 'Crafted', 'Delivered'].includes(status)) {
         return jsonResponse({ error: 'Invalid order status.' }, 400);
       }
       const doc = (await wixClient.items.get(COLLECTIONS.orders, orderId)) as
@@ -367,7 +367,21 @@ export default async function handler(req: Request): Promise<Response> {
       });
 
       const mappedOrder = mapOrder(updated as Record<string, unknown>);
-      if (status === 'Delivered' && String(doc.status ?? '') !== 'Delivered') {
+      if (status === 'Crafted' && String(doc.status ?? '') !== 'Crafted') {
+        await pushUserNotifications(
+          wixClient,
+          {
+            discordIds: mappedOrder.requesterDiscordId ? [mappedOrder.requesterDiscordId] : [],
+            usernames: !mappedOrder.requesterDiscordId ? [mappedOrder.requesterName] : [],
+          },
+          {
+            kind: 'order_crafted',
+            message: `${user.username} finished crafting your ${mappedOrder.quantity}× ${mappedOrder.itemName} — ready for pickup!`,
+            orgId,
+          },
+          user.discordId,
+        );
+      } else if (status === 'Delivered' && String(doc.status ?? '') !== 'Delivered') {
         const targetDiscordIds: string[] = [];
         const targetUsernames: string[] = [];
         if (mappedOrder.requesterDiscordId) {

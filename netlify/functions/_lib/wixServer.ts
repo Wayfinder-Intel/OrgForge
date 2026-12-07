@@ -157,6 +157,7 @@ export function mapOrder(doc: Record<string, unknown>): CraftingOrder {
   const assignedCrafter = doc.assignedCrafter ? String(doc.assignedCrafter) : undefined;
   let status: OrderStatus = 'Queued';
   if (rawStatus === 'Delivered') status = 'Delivered';
+  else if (rawStatus === 'Crafted') status = 'Crafted';
   else if (rawStatus === 'Claimed' || ((rawStatus === 'Mining' || rawStatus === 'Crafting') && assignedCrafter)) {
     status = 'Claimed';
   }

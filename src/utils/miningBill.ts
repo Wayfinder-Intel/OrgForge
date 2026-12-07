@@ -23,7 +23,7 @@ export function computeMiningBill(
   const buckets = new Map<string, MiningBillRow>();
 
   for (const order of orders) {
-    if (order.status === 'Delivered') continue;
+    if (order.status === 'Crafted' || order.status === 'Delivered') continue;
 
     const blueprint = catalogById.get(order.blueprintId);
     if (!blueprint) continue;

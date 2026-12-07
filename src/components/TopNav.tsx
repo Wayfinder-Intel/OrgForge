@@ -6,6 +6,7 @@ import {
   Building2,
   CheckCheck,
   CheckCircle2,
+  Hammer,
   Hand,
   LogIn,
   LogOut,
@@ -300,15 +301,19 @@ export function TopNav({
                           const Icon =
                             n.kind === 'order_claimed'
                               ? Hand
-                              : n.kind === 'order_delivered'
-                                ? CheckCircle2
-                                : UserPlus;
+                              : n.kind === 'order_crafted'
+                                ? Hammer
+                                : n.kind === 'order_delivered'
+                                  ? CheckCircle2
+                                  : UserPlus;
                           const iconTint =
                             n.kind === 'order_claimed'
                               ? 'bg-emerald-500/15 text-emerald-300'
-                              : n.kind === 'order_delivered'
-                                ? 'bg-sky-500/15 text-sky-300'
-                                : 'bg-indigo-500/15 text-indigo-300';
+                              : n.kind === 'order_crafted'
+                                ? 'bg-amber-500/15 text-amber-300'
+                                : n.kind === 'order_delivered'
+                                  ? 'bg-sky-500/15 text-sky-300'
+                                  : 'bg-indigo-500/15 text-indigo-300';
                           return (
                             <button
                               key={n.id}
@@ -320,6 +325,7 @@ export function TopNav({
                                   onOpenOrgAdminModal();
                                 } else if (
                                   n.kind === 'order_claimed' ||
+                                  n.kind === 'order_crafted' ||
                                   n.kind === 'order_delivered'
                                 ) {
                                   setNotifOpen(false);

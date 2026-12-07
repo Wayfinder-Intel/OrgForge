@@ -1,7 +1,7 @@
-import { ArrowRight, CheckCircle2, Clock, UserCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, Hammer, UserCheck } from 'lucide-react';
 import type { OrderStatus } from '../types/ops';
 
-export const ORDER_STAGES: OrderStatus[] = ['Queued', 'Claimed', 'Delivered'];
+export const ORDER_STAGES: OrderStatus[] = ['Queued', 'Claimed', 'Crafted', 'Delivered'];
 
 const STAGE_STYLES: Record<
   OrderStatus,
@@ -16,6 +16,11 @@ const STAGE_STYLES: Record<
     badge: 'border-sky-500/50 bg-sky-500/15 text-sky-200',
     dot: 'bg-sky-400',
     icon: UserCheck,
+  },
+  Crafted: {
+    badge: 'border-amber-500/50 bg-amber-500/15 text-amber-200',
+    dot: 'bg-amber-400',
+    icon: Hammer,
   },
   Delivered: {
     badge: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200',

@@ -581,14 +581,18 @@ describe('claimOrder blueprint enforcement', () => {
       ),
     ).toBe(true);
 
-    // 2. Bob claims Kaelen's order (ord-103) and marks it Delivered -> Kaelen gets both notifications
+    // 2. Bob claims Kaelen's order (ord-103), marks it Crafted (excluding it from mining bill), then Delivered
     await registerUser('Bob');
     await claimOrder('ord-103', 'miner-bob');
+    const crafted = await updateOrderStatus('ord-103', 'Crafted', 'Bob');
+    expect(crafted.status).toBe('Crafted');
+    expect(computeMiningBill([crafted], SEED_CATALOG, {})).toHaveLength(0);
     await updateOrderStatus('ord-103', 'Delivered', 'Bob');
 
     await registerUser('Kaelen');
     const kaelenAfter = await getAuthSession();
     expect(kaelenAfter.user?.notifications?.some((n) => n.kind === 'order_claimed')).toBe(true);
+    expect(kaelenAfter.user?.notifications?.some((n) => n.kind === 'order_crafted')).toBe(true);
     expect(kaelenAfter.user?.notifications?.some((n) => n.kind === 'order_delivered')).toBe(true);
 
     // 3. Mark read and clear

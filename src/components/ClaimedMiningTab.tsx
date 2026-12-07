@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Eraser } from 'lucide-react';
+import {
+  CheckCircle2,
+  Eraser,
+  Globe,
+  Hammer,
+  MapPin,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
+import { getMineralLocationInfo, type MineralLocationInfo } from '../data/mineralLocations';
 import type {
   BlueprintItem,
   CraftingOrder,
@@ -10,6 +19,27 @@ import type {
 } from '../types/ops';
 import { computeMiningBill, formatMaterialAmount } from '../utils/miningBill';
 import { StatusBadge } from './StatusPipeline';
+
+const HANGAR_STORAGE_KEY = 'orgforge_hangar_ready_v1';
+
+function readHangarKeys(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(HANGAR_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveHangarKeys(keys: Set<string>): void {
+  try {
+    window.localStorage.setItem(HANGAR_STORAGE_KEY, JSON.stringify(Array.from(keys)));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface ClaimedMiningTabProps {
   catalog: BlueprintItem[];
@@ -47,6 +77,24 @@ export function ClaimedMiningTab({
   const [billScope, setBillScope] = useState<BillScope>('all-claimed');
   const [useCscu, setUseCscu] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [hangarKeys, setHangarKeys] = useState<Set<string>>(() => readHangarKeys());
+  const [locationModal, setLocationModal] = useState<MineralLocationInfo | null>(null);
+
+  function toggleHangarKey(key: string) {
+    setHangarKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      saveHangarKeys(next);
+      return next;
+    });
+  }
+
+  function clearHangarKeys() {
+    const empty = new Set<string>();
+    setHangarKeys(empty);
+    saveHangarKeys(empty);
+  }
 
   const activeCrafter = useMemo(
     () =>
@@ -80,12 +128,13 @@ export function ClaimedMiningTab({
     return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [claimedOrders]);
 
+  // Orders that still need materials mined/gathered (Claimed only; Crafted & Delivered are excluded)
   const activeClaimedOrders = useMemo(
-    () => orders.filter((o) => o.status !== 'Delivered' && Boolean(o.assignedCrafter)),
+    () => orders.filter((o) => o.status === 'Claimed' && Boolean(o.assignedCrafter)),
     [orders],
   );
   const activeUnclaimedCount = useMemo(
-    () => orders.filter((o) => o.status !== 'Delivered' && !o.assignedCrafter).length,
+    () => orders.filter((o) => o.status === 'Queued' && !o.assignedCrafter).length,
     [orders],
   );
   const selectedCrafterActiveOrders = useMemo(() => {
@@ -102,7 +151,7 @@ export function ClaimedMiningTab({
 
   const billSourceOrders = useMemo(() => {
     if (billScope === 'entire-queue') {
-      return orders.filter((o) => o.status !== 'Delivered');
+      return orders.filter((o) => o.status === 'Queued' || o.status === 'Claimed');
     }
     if (billScope === 'selected-crafter') {
       return selectedCrafterActiveOrders;
@@ -164,6 +213,7 @@ export function ClaimedMiningTab({
 
   function renderBillRow(row: MiningBillRow) {
     const isCovered = row.remainingAmount <= 0;
+    const isInHangar = hangarKeys.has(row.key);
     const isOre = row.materialType === 'ore';
     const displayStockValue =
       isOre && useCscu ? Math.round(row.stockpileAmount * 100) : row.stockpileAmount;
@@ -171,19 +221,67 @@ export function ClaimedMiningTab({
     return (
       <div
         key={row.key}
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${
-          isCovered
-            ? 'border-emerald-500/30 bg-emerald-950/15'
-            : 'border-slate-800 bg-slate-950/70'
+        className={`flex flex-wrap items-center justify-between gap-2.5 rounded-lg border px-2.5 py-2.5 transition ${
+          isInHangar
+            ? 'border-slate-800/70 bg-slate-950/40 opacity-50'
+            : isCovered
+              ? 'border-emerald-500/30 bg-emerald-950/15'
+              : 'border-slate-800 bg-slate-950/70'
         }`}
       >
+        {/* Left: Universe (Locations) + Bag (In Hangar) icons */}
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setLocationModal(getMineralLocationInfo(row.material, row.materialType))}
+            aria-label={`Where to find ${row.material}`}
+            title={`Where to mine ${row.material} (Stanton / Pyro / Nyx)`}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-800 bg-slate-900 text-sky-400 transition hover:border-sky-500/50 hover:bg-sky-500/15 hover:text-sky-200"
+          >
+            <Globe className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleHangarKey(row.key)}
+            aria-label={
+              isInHangar
+                ? `Unmark ${row.material} as in hangar`
+                : `Mark ${row.material} as in my hangar`
+            }
+            aria-pressed={isInHangar}
+            title={
+              isInHangar
+                ? 'In your hangar (click to unmark)'
+                : 'I have this ingredient in my hangar (greys out item)'
+            }
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition ${
+              isInHangar
+                ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-emerald-500/40 hover:text-emerald-200'
+            }`}
+          >
+            <ShoppingBag className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-slate-100">{row.material}</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`text-sm font-medium ${
+                isInHangar ? 'text-slate-400 line-through' : 'text-slate-100'
+              }`}
+            >
+              {row.material}
+            </span>
             <span className="text-[11px] text-slate-500">
               {isOre ? 'Ore' : 'Gem'}
               {row.hasEstimate ? ' · ~est.' : ''}
             </span>
+            {isInHangar && (
+              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                In Hangar
+              </span>
+            )}
           </div>
           <div className="mt-0.5 text-xs text-slate-400">
             Need{' '}
@@ -210,8 +308,10 @@ export function ClaimedMiningTab({
             className="font-mono-tech w-24 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
           />
 
-          <div className="min-w-[86px] text-right">
-            {isCovered ? (
+          <div className="min-w-[82px] text-right">
+            {isInHangar ? (
+              <span className="text-xs font-medium text-slate-400">Ready</span>
+            ) : isCovered ? (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Covered
@@ -321,34 +421,67 @@ export function ClaimedMiningTab({
                           <StatusBadge status={order.status} showIcon={false} />
                         </div>
 
-                        <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-                          {order.status !== 'Delivered' && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleUnclaim(order.id)}
-                              className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
-                            >
-                              Release to Queue
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() =>
-                              void handleStatusChange(
-                                order.id,
-                                order.status === 'Delivered' ? 'Claimed' : 'Delivered',
-                              )
-                            }
-                            className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                              order.status === 'Delivered'
-                                ? 'border border-slate-700 bg-slate-800 text-slate-200'
-                                : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                            }`}
-                          >
-                            {order.status === 'Delivered' ? 'Reopen (Claimed)' : 'Mark Delivered'}
-                          </button>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-[11px] text-slate-500">
+                            {order.status === 'Crafted' && (
+                              <span className="text-amber-300/90">
+                                Crafted — ingredients removed from mining bill
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            {order.status === 'Claimed' && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleUnclaim(order.id)}
+                                  className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+                                >
+                                  Release to Queue
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleStatusChange(order.id, 'Crafted')}
+                                  className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+                                >
+                                  <Hammer className="h-3.5 w-3.5" />
+                                  <span>Mark Crafted</span>
+                                </button>
+                              </>
+                            )}
+                            {order.status === 'Crafted' && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleStatusChange(order.id, 'Claimed')}
+                                  className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+                                >
+                                  Back to Claimed
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleStatusChange(order.id, 'Delivered')}
+                                  className="rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+                                >
+                                  Mark Delivered
+                                </button>
+                              </>
+                            )}
+                            {order.status === 'Delivered' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleStatusChange(order.id, 'Claimed')}
+                                className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-slate-600"
+                              >
+                                Reopen (Claimed)
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -366,7 +499,11 @@ export function ClaimedMiningTab({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-slate-100">Totalized Ingredients</h2>
-              <p className="text-xs text-slate-400">1 SCU = 100 cSCU · Gems in units</p>
+              <p className="text-xs text-slate-400">
+                1 SCU = 100 cSCU · Gems in units ·{' '}
+                <span className="text-sky-300">Globe</span> = locations ·{' '}
+                <span className="text-emerald-300">Bag</span> = in hangar
+              </p>
             </div>
 
             <div className="flex items-center gap-2">
@@ -391,10 +528,14 @@ export function ClaimedMiningTab({
                 </button>
               </div>
 
-              {Object.values(stockpile).some((v) => v > 0) && (
+              {(Object.values(stockpile).some((v) => v > 0) || hangarKeys.size > 0) && (
                 <button
                   type="button"
-                  onClick={onClearStockpile}
+                  onClick={() => {
+                    onClearStockpile();
+                    clearHangarKeys();
+                  }}
+                  title="Clear stockpile numbers and hangar checkmarks"
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-300 hover:text-white"
                 >
                   <Eraser className="h-3.5 w-3.5" />
@@ -496,6 +637,89 @@ export function ClaimedMiningTab({
           )}
         </div>
       </section>
+
+      {/* Mineral Mining Locations Popup (Stanton / Pyro / Nyx) */}
+      {locationModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Where to mine ${locationModal.name}`}
+          onClick={() => setLocationModal(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/30">
+                  <Globe className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-semibold text-slate-100">
+                      {locationModal.name}
+                    </h3>
+                    <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
+                      {locationModal.method}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-400">{locationModal.tip}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLocationModal(null)}
+                aria-label="Close"
+                className="rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-slate-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {(
+                [
+                  {
+                    system: 'Stanton',
+                    accent: 'border-sky-500/30 bg-sky-500/5 text-sky-300',
+                    spots: locationModal.stanton,
+                  },
+                  {
+                    system: 'Pyro',
+                    accent: 'border-amber-500/30 bg-amber-500/5 text-amber-300',
+                    spots: locationModal.pyro,
+                  },
+                  {
+                    system: 'Nyx',
+                    accent: 'border-indigo-500/30 bg-indigo-500/5 text-indigo-300',
+                    spots: locationModal.nyx,
+                  },
+                ] as const
+              ).map((sys) => (
+                <div
+                  key={sys.system}
+                  className={`rounded-lg border p-3 ${sys.accent}`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>{sys.system}</span>
+                  </div>
+                  <ul className="mt-1.5 space-y-1 text-xs text-slate-200">
+                    {sys.spots.map((spot) => (
+                      <li key={spot} className="flex items-start gap-1.5">
+                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-current opacity-60" />
+                        <span>{spot}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

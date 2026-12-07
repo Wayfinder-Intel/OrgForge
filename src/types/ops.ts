@@ -4,7 +4,7 @@ export type MaterialType = 'ore' | 'gem';
 
 export type MaterialUnit = 'SCU' | 'units';
 
-export type OrderStatus = 'Queued' | 'Claimed' | 'Delivered';
+export type OrderStatus = 'Queued' | 'Claimed' | 'Crafted' | 'Delivered';
 
 export type DashboardMode = 'orders' | 'wishlist' | 'logbook' | 'claimed' | 'miners' | 'admin';
 
@@ -43,7 +43,11 @@ export interface OrgManageData {
   canManage: boolean;
 }
 
-export type NotificationKind = 'order_claimed' | 'order_delivered' | 'member_joined';
+export type NotificationKind =
+  | 'order_claimed'
+  | 'order_crafted'
+  | 'order_delivered'
+  | 'member_joined';
 
 export interface UserNotification {
   id: string;

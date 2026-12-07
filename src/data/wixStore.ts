@@ -703,7 +703,23 @@ export async function updateOrderStatus(
   next[index] = updated;
   writeLocal(STORAGE_KEYS.orders, next);
 
-  if (status === 'Delivered' && prevStatus !== 'Delivered') {
+  if (status === 'Crafted' && prevStatus !== 'Crafted') {
+    const actorName = getRememberedUsername() || nextCrafter || 'A crafter';
+    const allUsers = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+    const actorUser = allUsers.find((u) => u.username.toLowerCase() === actorName.toLowerCase());
+    pushLocalNotifications(
+      {
+        discordIds: updated.requesterDiscordId ? [updated.requesterDiscordId] : [],
+        usernames: !updated.requesterDiscordId ? [updated.requesterName] : [],
+      },
+      {
+        kind: 'order_crafted',
+        message: `${actorName} finished crafting your ${updated.quantity}× ${updated.itemName} — ready for pickup!`,
+        orgId: updated.orgId,
+      },
+      actorUser?.discordId,
+    );
+  } else if (status === 'Delivered' && prevStatus !== 'Delivered') {
     const actorName = getRememberedUsername() || nextCrafter || 'A teammate';
     const allUsers = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
     const actorUser = allUsers.find((u) => u.username.toLowerCase() === actorName.toLowerCase());
