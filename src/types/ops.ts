@@ -21,7 +21,26 @@ export interface OrgSummary {
   id: string;
   name: string;
   ownerDiscordId: string;
+  adminDiscordIds?: string[];
   createdAt: string;
+}
+
+export interface OrgMemberInfo {
+  id: string;
+  discordId: string;
+  username: string;
+  avatarUrl?: string;
+  role: 'founder' | 'admin' | 'member';
+  blueprintCount: number;
+  createdAt: string;
+}
+
+export interface OrgManageData {
+  org: OrgSummary;
+  inviteCode: string;
+  members: OrgMemberInfo[];
+  isFounder: boolean;
+  canManage: boolean;
 }
 
 export interface OrgUser {

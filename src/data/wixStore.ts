@@ -10,6 +10,8 @@ import type {
   CreateWishlistInput,
   MinerProfile,
   OrderStatus,
+  OrgManageData,
+  OrgMemberInfo,
   OrgSummary,
   OrgUser,
   RegisterMinerInput,
@@ -149,6 +151,7 @@ function toPublicOrg(org: LocalOrgRecord): OrgSummary {
     id: org.id,
     name: org.name,
     ownerDiscordId: org.ownerDiscordId,
+    adminDiscordIds: org.adminDiscordIds ?? [],
     createdAt: org.createdAt,
   };
 }
@@ -253,7 +256,9 @@ export async function createOrg(name: string, password: string): Promise<{ org: 
     id: `org-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
     name: cleanName,
     ownerDiscordId: users[userIdx].discordId,
+    adminDiscordIds: [],
     password: cleanPassword,
+    inviteCode: `inv-${Math.random().toString(36).slice(2, 10)}`,
     createdAt: new Date().toISOString(),
   };
   writeLocal(STORAGE_KEYS.orgs, [...orgs, newOrg]);
@@ -1050,4 +1055,229 @@ export async function adminRenameOrg(
     orgs.map((o) => (o.id === orgId ? { ...o, name: clean } : o)),
   );
   return buildLocalAdminOverview();
+}
+
+function buildLocalOrgManageData(orgId: string): OrgManageData {
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  const idx = orgs.findIndex((o) => o.id === orgId);
+  if (idx === -1) throw new Error('Org not found.');
+
+  let target = orgs[idx];
+  if (!target.inviteCode) {
+    target = { ...target, inviteCode: `inv-${Math.random().toString(36).slice(2, 10)}` };
+    const nextOrgs = [...orgs];
+    nextOrgs[idx] = target;
+    writeLocal(STORAGE_KEYS.orgs, nextOrgs);
+  }
+
+  const currentName = getRememberedUsername();
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const caller = users.find((u) => u.username.toLowerCase() === currentName.toLowerCase());
+  const globalAdmin =
+    getLocalIsAdmin() || caller?.discordId === 'disc-alice' || caller?.username.toLowerCase() === 'alice';
+  const adminSet = new Set(target.adminDiscordIds ?? []);
+  const isFounder = Boolean(caller && caller.discordId === target.ownerDiscordId) || globalAdmin;
+  const isOrgAdmin = Boolean(caller && adminSet.has(caller.discordId));
+  const canManage = isFounder || isOrgAdmin;
+
+  const miners = readLocal<MinerProfile[]>(STORAGE_KEYS.miners, SEED_MINERS);
+  const bpByDiscord = new Map<string, number>();
+  const bpByName = new Map<string, number>();
+  for (const m of miners) {
+    if (m.discordId) {
+      bpByDiscord.set(m.discordId, Math.max(bpByDiscord.get(m.discordId) ?? 0, m.blueprintIds.length));
+    }
+    const key = m.name.trim().toLowerCase();
+    bpByName.set(key, Math.max(bpByName.get(key) ?? 0, m.blueprintIds.length));
+  }
+
+  const members: OrgMemberInfo[] = users
+    .filter((u) => !u.banned && u.orgIds.includes(orgId))
+    .map((u) => {
+      const role: OrgMemberInfo['role'] =
+        u.discordId === target.ownerDiscordId
+          ? 'founder'
+          : adminSet.has(u.discordId)
+            ? 'admin'
+            : 'member';
+      const blueprintCount =
+        bpByDiscord.get(u.discordId) ?? bpByName.get(u.username.trim().toLowerCase()) ?? 0;
+      return {
+        id: u.id,
+        discordId: u.discordId,
+        username: u.username,
+        avatarUrl: u.avatarUrl,
+        role,
+        blueprintCount,
+        createdAt: u.createdAt,
+      };
+    })
+    .sort((a, b) => {
+      const rank = { founder: 0, admin: 1, member: 2 };
+      if (rank[a.role] !== rank[b.role]) return rank[a.role] - rank[b.role];
+      return a.username.localeCompare(b.username);
+    });
+
+  return {
+    org: toPublicOrg(target),
+    inviteCode: target.inviteCode!,
+    members,
+    isFounder,
+    canManage,
+  };
+}
+
+export async function joinOrgByInvite(
+  inviteCode: string,
+): Promise<{ org: OrgSummary; user: OrgUser }> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<{ org: OrgSummary; user: OrgUser }>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'joinByInvite', inviteCode }),
+    });
+  }
+
+  const currentName = getRememberedUsername();
+  if (!currentName) throw new Error('Sign in first.');
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const userIdx = users.findIndex((u) => u.username.toLowerCase() === currentName.toLowerCase());
+  if (userIdx === -1) throw new Error('Sign in first.');
+
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  const target = orgs.find((o) => o.inviteCode === inviteCode.trim());
+  if (!target) {
+    throw new Error('This org invite link is invalid or has been reset by an admin.');
+  }
+
+  const updatedUser: OrgUser = {
+    ...users[userIdx],
+    orgIds: Array.from(new Set([...users[userIdx].orgIds, target.id])),
+    activeOrgId: target.id,
+  };
+  const nextUsers = [...users];
+  nextUsers[userIdx] = updatedUser;
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+
+  return { org: toPublicOrg(target), user: updatedUser };
+}
+
+export async function getOrgManageData(orgId: string): Promise<OrgManageData> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<OrgManageData>(`/api/orgs?action=manage&orgId=${encodeURIComponent(orgId)}`);
+  }
+  const data = buildLocalOrgManageData(orgId);
+  if (!data.canManage) {
+    throw new Error('Only the Org Founder or Org Admins can manage this org.');
+  }
+  return data;
+}
+
+export async function regenerateOrgInvite(orgId: string): Promise<OrgManageData> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<OrgManageData>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'regenerateInvite', orgId }),
+    });
+  }
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  writeLocal(
+    STORAGE_KEYS.orgs,
+    orgs.map((o) =>
+      o.id === orgId ? { ...o, inviteCode: `inv-${Math.random().toString(36).slice(2, 10)}` } : o,
+    ),
+  );
+  return buildLocalOrgManageData(orgId);
+}
+
+export async function kickOrgMember(orgId: string, userId: string): Promise<OrgManageData> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<OrgManageData>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'kickMember', orgId, userId }),
+    });
+  }
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  const targetOrg = orgs.find((o) => o.id === orgId);
+  if (!targetOrg) throw new Error('Org not found.');
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const targetUser = users.find((u) => u.id === userId);
+  if (!targetUser) throw new Error('Member not found.');
+  if (targetUser.discordId === targetOrg.ownerDiscordId) {
+    throw new Error('Cannot boot the Org Founder.');
+  }
+
+  writeLocal(
+    STORAGE_KEYS.users,
+    users.map((u) => {
+      if (u.id !== userId) return u;
+      const nextOrgIds = u.orgIds.filter((id) => id !== orgId);
+      const nextActive = u.activeOrgId === orgId ? nextOrgIds[0] : u.activeOrgId;
+      return { ...u, orgIds: nextOrgIds, activeOrgId: nextActive };
+    }),
+  );
+  writeLocal(
+    STORAGE_KEYS.orgs,
+    orgs.map((o) =>
+      o.id === orgId
+        ? {
+            ...o,
+            adminDiscordIds: (o.adminDiscordIds ?? []).filter((id) => id !== targetUser.discordId),
+          }
+        : o,
+    ),
+  );
+  return buildLocalOrgManageData(orgId);
+}
+
+export async function setOrgMemberAdmin(
+  orgId: string,
+  discordId: string,
+  isOrgAdmin: boolean,
+): Promise<OrgManageData> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<OrgManageData>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'setOrgAdmin', orgId, discordId, isOrgAdmin }),
+    });
+  }
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  writeLocal(
+    STORAGE_KEYS.orgs,
+    orgs.map((o) => {
+      if (o.id !== orgId) return o;
+      const prev = o.adminDiscordIds ?? [];
+      const next = isOrgAdmin
+        ? Array.from(new Set([...prev, discordId]))
+        : prev.filter((id) => id !== discordId);
+      return { ...o, adminDiscordIds: next };
+    }),
+  );
+  return buildLocalOrgManageData(orgId);
+}
+
+export async function transferOrgOwnership(
+  orgId: string,
+  targetDiscordId: string,
+): Promise<OrgManageData> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<OrgManageData>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'transferOwnership', orgId, targetDiscordId }),
+    });
+  }
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  writeLocal(
+    STORAGE_KEYS.orgs,
+    orgs.map((o) => {
+      if (o.id !== orgId) return o;
+      const prevOwner = o.ownerDiscordId;
+      const prevAdmins = o.adminDiscordIds ?? [];
+      const nextAdmins = Array.from(
+        new Set([...prevAdmins.filter((id) => id !== targetDiscordId), ...(prevOwner ? [prevOwner] : [])]),
+      );
+      return { ...o, ownerDiscordId: targetDiscordId, adminDiscordIds: nextAdmins };
+    }),
+  );
+  return buildLocalOrgManageData(orgId);
 }

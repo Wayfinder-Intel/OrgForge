@@ -76,6 +76,7 @@ export function mapOrgSummary(doc: Record<string, unknown>): OrgSummary {
     id: String(doc._id ?? doc.orgId ?? ''),
     name: String(doc.name ?? doc.title ?? 'Unnamed Org'),
     ownerDiscordId: String(doc.ownerDiscordId ?? ''),
+    adminDiscordIds: parseJsonArray<string>(doc.adminDiscordIds, []),
     createdAt: String(doc.createdAt ?? doc._createdDate ?? new Date().toISOString()),
   };
 }

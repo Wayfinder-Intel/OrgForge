@@ -87,8 +87,12 @@ export default async function handler(req: Request): Promise<Response> {
     });
 
     const isHttps = origin.startsWith('https://');
+    const pendingInvite = (cookies['orgforge_pending_invite'] || '').trim();
     const headers = new Headers();
-    headers.set('Location', '/');
+    headers.set(
+      'Location',
+      pendingInvite ? `/?invite=${encodeURIComponent(pendingInvite)}` : '/',
+    );
     headers.append(
       'Set-Cookie',
       buildCookieHeader(SESSION_COOKIE_NAME, sessionToken, {
@@ -100,6 +104,12 @@ export default async function handler(req: Request): Promise<Response> {
       'Set-Cookie',
       buildCookieHeader(OAUTH_STATE_COOKIE_NAME, '', { maxAge: 0, isHttps }),
     );
+    if (pendingInvite) {
+      headers.append(
+        'Set-Cookie',
+        buildCookieHeader('orgforge_pending_invite', '', { maxAge: 0, isHttps }),
+      );
+    }
 
     return new Response(null, { status: 302, headers });
   } catch (err) {

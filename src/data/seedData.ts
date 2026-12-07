@@ -10,6 +10,7 @@ import type {
 
 export interface LocalOrgRecord extends OrgSummary {
   password: string;
+  inviteCode?: string;
 }
 
 export const SEED_ORGS: LocalOrgRecord[] = [
@@ -17,14 +18,18 @@ export const SEED_ORGS: LocalOrgRecord[] = [
     id: 'org-vanguard',
     name: 'UEE Vanguard',
     ownerDiscordId: 'disc-alice',
+    adminDiscordIds: [],
     password: 'vanguard',
+    inviteCode: 'vanguard-invite-demo',
     createdAt: '2026-12-04T17:00:00.000Z',
   },
   {
     id: 'org-stanton-miners',
     name: 'Stanton Miners',
     ownerDiscordId: 'disc-bob',
+    adminDiscordIds: [],
     password: 'miners',
+    inviteCode: 'stanton-invite-demo',
     createdAt: '2026-12-04T17:30:00.000Z',
   },
 ];

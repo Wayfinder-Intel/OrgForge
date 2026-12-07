@@ -15,18 +15,24 @@ import {
   getAdminOverview,
   getAuthSession,
   getOrgBoardData,
+  getOrgManageData,
   getOrders,
   getRememberedUsername,
   getUsers,
   getWishlist,
   joinOrg,
+  joinOrgByInvite,
+  kickOrgMember,
+  regenerateOrgInvite,
   registerMiner,
   registerUser,
   removeMinerBlueprint,
   removeWishlistEntry,
   resetLocalDemoData,
+  setOrgMemberAdmin,
   switchOrg,
   syncCatalogBlueprints,
+  transferOrgOwnership,
   unclaimOrder,
 } from '../data/wixStore';
 import {
@@ -513,6 +519,39 @@ describe('claimOrder blueprint enforcement', () => {
     expect(afterDelete.orgs.some((o) => o.id === 'org-stanton-miners')).toBe(false);
     const ordersAfter = await getOrders();
     expect(ordersAfter.some((o) => o.orgId === 'org-stanton-miners')).toBe(false);
+  });
+
+  it('supports Org Admin invite links, booting members, org admins, and transferring ownership', async () => {
+    await registerUser('Alice');
+    const manage0 = await getOrgManageData('org-vanguard');
+    expect(manage0.isFounder).toBe(true);
+    expect(manage0.inviteCode).toBeTruthy();
+
+    // Regenerate invite link invalidates old link
+    const oldCode = manage0.inviteCode;
+    const manage1 = await regenerateOrgInvite('org-vanguard');
+    expect(manage1.inviteCode).not.toBe(oldCode);
+
+    // New user joins via invite link without a password
+    await registerUser('NewRecruit');
+    await expect(joinOrgByInvite(oldCode)).rejects.toThrow(/invalid or has been reset/i);
+    const joined = await joinOrgByInvite(manage1.inviteCode);
+    expect(joined.org.id).toBe('org-vanguard');
+
+    // Alice grants Org Admin to Kaelen, boots NewRecruit, and transfers Founder to Sora
+    await registerUser('Alice');
+    const afterGrant = await setOrgMemberAdmin('org-vanguard', 'disc-kaelen', true);
+    expect(afterGrant.members.find((m) => m.discordId === 'disc-kaelen')?.role).toBe('admin');
+
+    const newRecruitRow = afterGrant.members.find((m) => m.username === 'NewRecruit');
+    expect(newRecruitRow).toBeTruthy();
+    const afterKick = await kickOrgMember('org-vanguard', newRecruitRow!.id);
+    expect(afterKick.members.some((m) => m.username === 'NewRecruit')).toBe(false);
+
+    const afterTransfer = await transferOrgOwnership('org-vanguard', 'disc-sora');
+    expect(afterTransfer.org.ownerDiscordId).toBe('disc-sora');
+    expect(afterTransfer.members.find((m) => m.discordId === 'disc-sora')?.role).toBe('founder');
+    expect(afterTransfer.members.find((m) => m.discordId === 'disc-alice')?.role).toBe('admin');
   });
 });
 

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Building2,
+  CheckCircle2,
+  Link2,
   Loader2,
-  LogIn,
   Pickaxe,
   ShieldBan,
   ShoppingBag,
@@ -14,6 +15,7 @@ import { ClaimedMiningTab } from './components/ClaimedMiningTab';
 import { LogbookTab } from './components/LogbookTab';
 import { MinersBpsTab } from './components/MinersBpsTab';
 import { OrdersTab } from './components/OrdersTab';
+import { OrgAdminModal } from './components/OrgAdminModal';
 import { TopNav } from './components/TopNav';
 import { WishlistTab } from './components/WishlistTab';
 import {
@@ -28,6 +30,7 @@ import {
   getPublicCatalogData,
   getStoreMode,
   joinOrg,
+  joinOrgByInvite,
   logoutSession,
   registerMiner,
   registerUser,
@@ -65,7 +68,24 @@ export function App() {
     allOrgs: [],
   });
   const [orgModalOpen, setOrgModalOpen] = useState(false);
+  const [orgAdminModalOpen, setOrgAdminModalOpen] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
+  const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get('invite')?.trim();
+      if (fromUrl) {
+        window.sessionStorage.setItem('orgforge_pending_invite', fromUrl);
+        return fromUrl;
+      }
+      return window.sessionStorage.getItem('orgforge_pending_invite');
+    } catch {
+      return null;
+    }
+  });
+  const [inviteNotice, setInviteNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null,
+  );
 
   const [catalog, setCatalog] = useState<BlueprintItem[]>([]);
   const [miners, setMiners] = useState<MinerProfile[]>([]);
@@ -78,11 +98,19 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const backendMode = getStoreMode();
-  const activeOrgId =
-    session.user?.activeOrgId &&
-    session.memberOrgs.some((o) => o.id === session.user?.activeOrgId)
-      ? session.user.activeOrgId
-      : session.memberOrgs[0]?.id ?? '';
+  const activeOrg =
+    session.memberOrgs.find((o) => o.id === session.user?.activeOrgId) ??
+    session.memberOrgs[0] ??
+    null;
+  const activeOrgId = activeOrg?.id ?? '';
+  const canManageActiveOrg = Boolean(
+    session.user &&
+      !session.user.banned &&
+      activeOrg &&
+      (session.isAdmin ||
+        activeOrg.ownerDiscordId === session.user.discordId ||
+        (activeOrg.adminDiscordIds ?? []).includes(session.user.discordId)),
+  );
 
   const refreshSession = useCallback(async () => {
     setLoadError(null);
@@ -143,6 +171,45 @@ export function App() {
       void refreshPublicCatalog();
     }
   }, [loadingSession, session.user, activeOrgId, refreshBoard, refreshPublicCatalog]);
+
+  // Automatically accept ?invite=<code> once signed in
+  useEffect(() => {
+    if (loadingSession || !pendingInviteCode || !session.user || session.user.banned) return;
+    let cancelled = false;
+    const code = pendingInviteCode;
+    setPendingInviteCode(null);
+    try {
+      window.sessionStorage.removeItem('orgforge_pending_invite');
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('invite')) {
+        url.searchParams.delete('invite');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      }
+    } catch {
+      // ignore URL cleanup errors
+    }
+
+    joinOrgByInvite(code)
+      .then(async (res) => {
+        if (cancelled) return;
+        setInviteNotice({
+          type: 'success',
+          text: `Joined ${res.org.name} via invite link!`,
+        });
+        await refreshSession();
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setInviteNotice({
+          type: 'error',
+          text: err instanceof Error ? err.message : 'Could not join org from invite link.',
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadingSession, pendingInviteCode, session.user, refreshSession]);
 
   // If a non-admin somehow had mode === 'admin', return them to orders
   useEffect(() => {
@@ -307,8 +374,11 @@ export function App() {
         isAdmin={session.isAdmin}
         memberOrgs={session.memberOrgs}
         activeOrgId={activeOrgId}
+        canManageActiveOrg={canManageActiveOrg}
+        pendingInviteCode={pendingInviteCode}
         onSwitchOrg={(id) => void handleSwitchOrg(id)}
         onOpenOrgModal={() => setOrgModalOpen(true)}
+        onOpenOrgAdminModal={() => setOrgAdminModalOpen(true)}
         onOpenSignInModal={() => setSignInModalOpen(true)}
         onLogout={() => void handleLogout()}
         onResetDemoData={backendMode === 'local' ? () => void handleResetDemoData() : undefined}
@@ -321,6 +391,39 @@ export function App() {
       />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+        {inviteNotice && (
+          <div
+            className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+              inviteNotice.type === 'success'
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{inviteNotice.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setInviteNotice(null)}
+              className="text-slate-400 hover:text-white"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {pendingInviteCode && !session.user && !loadingSession && (
+          <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-4 py-3 text-xs text-indigo-100">
+            <Link2 className="h-4 w-4 shrink-0 text-indigo-300" />
+            <span>
+              You&rsquo;ve been invited to join an org! Click{' '}
+              <strong className="font-semibold text-white">Sign in with Discord</strong> in the
+              top-right corner to accept your invite automatically (no password required).
+            </span>
+          </div>
+        )}
+
         {loadingSession ? (
           <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-slate-400">
             <Loader2 className="h-7 w-7 animate-spin text-sky-400" />
@@ -375,34 +478,15 @@ export function App() {
           <div className="space-y-5">
             {!session.user ? (
               <section className="rounded-xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-950/90 p-5 sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
-                  <div className="max-w-2xl">
-                    <h2 className="font-display text-lg font-bold tracking-wide text-slate-100 sm:text-xl">
-                      Coordinate Org Crafting, Blueprints &amp; Mining
-                    </h2>
-                    <p className="mt-1 text-xs text-slate-400 sm:text-sm">
-                      Browse {catalog.length} obtainable Star Citizen blueprints below — or sign in
-                      with Discord to start crafting with your org.
-                    </p>
-                  </div>
-                  {backendMode === 'netlify-wix' ? (
-                    <a
-                      href="/api/auth/discord"
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4752C4] sm:text-sm"
-                    >
-                      <LogIn className="h-4 w-4" />
-                      <span>Sign in with Discord</span>
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setSignInModalOpen(true)}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4752C4] sm:text-sm"
-                    >
-                      <LogIn className="h-4 w-4" />
-                      <span>Sign in with Discord</span>
-                    </button>
-                  )}
+                <div className="border-b border-slate-800/80 pb-4">
+                  <h2 className="font-display text-lg font-bold tracking-wide text-slate-100 sm:text-xl">
+                    Coordinate Org Crafting, Blueprints &amp; Mining
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400 sm:text-sm">
+                    Browse {catalog.length} obtainable Star Citizen blueprints below — or use{' '}
+                    <span className="font-medium text-indigo-300">Sign in with Discord</span> at
+                    the top right to start crafting with your org.
+                  </p>
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -411,7 +495,7 @@ export function App() {
                       icon: Building2,
                       accent: 'bg-indigo-500/15 text-indigo-300 ring-indigo-500/30',
                       title: '1. Join or Start an Org',
-                      desc: 'Sign in with Discord, then enter your org password or create a private team space.',
+                      desc: "Sign in with Discord, join an org with the password you've been given, or create a private team space.",
                     },
                     {
                       icon: ShoppingBag,
@@ -453,7 +537,7 @@ export function App() {
                 </div>
               </section>
             ) : !hasActiveOrg ? (
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-sky-500/30 bg-sky-500/10 px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-5 py-4">
                 <div className="max-w-2xl">
                   <h2 className="text-base font-semibold text-slate-100">
                     Welcome, {session.user.username} — Join or Start an Org
@@ -467,7 +551,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setOrgModalOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+                  className="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
                 >
                   <Building2 className="h-4 w-4" />
                   <span>Join or Create Org</span>
@@ -482,8 +566,6 @@ export function App() {
               wishlist={wishlist}
               currentUsername={currentUsername}
               hasActiveOrg={hasActiveOrg}
-              isNetlifyAuth={backendMode === 'netlify-wix'}
-              onOpenSignIn={() => setSignInModalOpen(true)}
               onOpenOrgModal={() => setOrgModalOpen(true)}
               onRegisterUsername={(name) => handleLocalSignIn(name)}
               onCreateOrder={handleCreateOrder}
@@ -502,29 +584,15 @@ export function App() {
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               {!session.user ? (
-                backendMode === 'netlify-wix' ? (
-                  <a
-                    href="/api/auth/discord"
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4752C4]"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span>Sign in with Discord</span>
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setSignInModalOpen(true)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4752C4]"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span>Sign in with Discord</span>
-                  </button>
-                )
+                <p className="w-full text-xs text-slate-400">
+                  Use <span className="font-medium text-indigo-300">Sign in with Discord</span> in
+                  the top-right corner to access this section.
+                </p>
               ) : (
                 <button
                   type="button"
                   onClick={() => setOrgModalOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+                  className="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-400"
                 >
                   <Building2 className="h-4 w-4" />
                   <span>Join or Create an Org</span>
@@ -608,6 +676,18 @@ export function App() {
           onLocalSignIn={handleLocalSignIn}
           onJoinOrg={handleJoinOrg}
           onCreateOrg={handleCreateOrg}
+        />
+      )}
+      {orgAdminModalOpen && session.user && activeOrg && canManageActiveOrg && (
+        <OrgAdminModal
+          orgId={activeOrg.id}
+          orgName={activeOrg.name}
+          currentDiscordId={session.user.discordId}
+          onClose={() => setOrgAdminModalOpen(false)}
+          onOrgUpdated={() => {
+            void refreshSession();
+            if (activeOrgId) void refreshBoard(activeOrgId);
+          }}
         />
       )}
     </div>

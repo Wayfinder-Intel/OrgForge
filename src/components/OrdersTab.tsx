@@ -6,7 +6,6 @@ import {
   ExternalLink,
   LayoutGrid,
   List,
-  LogIn,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -28,8 +27,6 @@ interface OrdersTabProps {
   wishlist: WishlistEntry[];
   currentUsername: string;
   hasActiveOrg?: boolean;
-  isNetlifyAuth?: boolean;
-  onOpenSignIn?: () => void;
   onOpenOrgModal?: () => void;
   onRegisterUsername: (username: string) => Promise<void>;
   onCreateOrder: (input: CreateOrderInput) => Promise<void>;
@@ -87,8 +84,6 @@ export function OrdersTab({
   wishlist,
   currentUsername,
   hasActiveOrg = true,
-  isNetlifyAuth = false,
-  onOpenSignIn,
   onOpenOrgModal,
   onCreateOrder,
   onDeleteOrder,
@@ -738,35 +733,16 @@ export function OrdersTab({
               )}
 
               {!currentUsername ? (
-                <div className="space-y-2 border-t border-slate-800 pt-3">
-                  {isNetlifyAuth ? (
-                    <a
-                      href="/api/auth/discord"
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
-                    >
-                      <LogIn className="h-4 w-4" />
-                      <span>Sign in with Discord to Order</span>
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={onOpenSignIn}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
-                    >
-                      <LogIn className="h-4 w-4" />
-                      <span>Sign in with Discord to Order</span>
-                    </button>
-                  )}
-                  <p className="text-center text-[11px] text-slate-500">
-                    Basic Discord identity only (username &amp; ID). No email or server permissions.
-                  </p>
+                <div className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2.5 text-center text-xs text-slate-400">
+                  Use <span className="font-medium text-indigo-300">Sign in with Discord</span> in
+                  the top-right corner to join your org and place orders.
                 </div>
               ) : (
                 <div className="space-y-2 border-t border-slate-800 pt-3">
                   <button
                     type="button"
                     onClick={onOpenOrgModal}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-indigo-400"
                   >
                     <Building2 className="h-4 w-4" />
                     <span>Join or Create an Org to Order</span>
