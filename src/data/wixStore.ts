@@ -918,6 +918,29 @@ export async function adminDeleteUsers(userIds: string[]): Promise<AdminOverview
   return buildLocalAdminOverview();
 }
 
+export async function adminAddUserToOrg(
+  userId: string,
+  orgId: string,
+): Promise<AdminOverviewData> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ overview: AdminOverviewData }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'addUserToOrg', userId, orgId }),
+    });
+    return res.overview;
+  }
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const nextUsers = users.map((u) => {
+    if (u.id !== userId) return u;
+    const nextOrgIds = Array.from(new Set([...u.orgIds, orgId]));
+    const nextActive = u.activeOrgId || orgId;
+    return { ...u, orgIds: nextOrgIds, activeOrgId: nextActive };
+  });
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+  return buildLocalAdminOverview();
+}
+
 export async function adminRemoveUserFromOrg(
   userId: string,
   orgId: string,

@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_LOG_EXPORT, SEED_CATALOG } from '../data/seedData';
 import {
   addWishlistEntry,
+  adminAddUserToOrg,
   adminBanUsers,
   adminDeleteOrg,
+  adminRemoveUserFromOrg,
   adminRenameOrg,
   adminResetOrgPassword,
   claimOrder,
@@ -486,6 +488,16 @@ describe('claimOrder blueprint enforcement', () => {
     // Unbanning restores access
     const afterUnban = await adminBanUsers([kaelen!.id], false);
     expect(afterUnban.stats.bannedUsers).toBe(0);
+
+    // Admin can add and remove users from orgs directly
+    const afterAddOrg = await adminAddUserToOrg(kaelen!.id, 'org-stanton-miners');
+    expect(
+      afterAddOrg.users.find((u) => u.id === kaelen!.id)?.orgIds,
+    ).toContain('org-stanton-miners');
+    const afterRemoveOrg = await adminRemoveUserFromOrg(kaelen!.id, 'org-stanton-miners');
+    expect(
+      afterRemoveOrg.users.find((u) => u.id === kaelen!.id)?.orgIds,
+    ).not.toContain('org-stanton-miners');
 
     // Resetting org password lets a user join with the new password
     await adminResetOrgPassword('org-stanton-miners', 'newpass2026');

@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  adminAddUserToOrg,
   adminBanUsers,
   adminDeleteOrg,
   adminDeleteUsers,
@@ -688,34 +689,64 @@ export function AdminTab({ catalog, onSyncCatalog, onOrgsOrUsersChanged }: Admin
                           </div>
                         </td>
                         <td className="px-3 py-2.5">
-                          {u.orgIds.length === 0 ? (
-                            <span className="text-slate-500">No org</span>
-                          ) : (
-                            <div className="flex flex-wrap gap-1">
-                              {u.orgIds.map((oid) => (
-                                <span
-                                  key={oid}
-                                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-300"
+                          <div className="flex flex-wrap items-center gap-1">
+                            {u.orgIds.map((oid) => (
+                              <span
+                                key={oid}
+                                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-300"
+                              >
+                                <span>{orgNameById.get(oid) ?? oid.slice(0, 8)}</span>
+                                <button
+                                  type="button"
+                                  disabled={adminBusy}
+                                  title={`Remove ${u.username} from ${orgNameById.get(oid) ?? 'org'}`}
+                                  onClick={() =>
+                                    void runAdminAction(
+                                      () => adminRemoveUserFromOrg(u.id, oid),
+                                      `Removed ${u.username} from ${orgNameById.get(oid) ?? 'org'}.`,
+                                    )
+                                  }
+                                  className="text-slate-500 hover:text-rose-300"
                                 >
-                                  <span>{orgNameById.get(oid) ?? oid.slice(0, 8)}</span>
-                                  <button
-                                    type="button"
-                                    disabled={adminBusy}
-                                    title={`Remove ${u.username} from ${orgNameById.get(oid) ?? 'org'}`}
-                                    onClick={() =>
-                                      void runAdminAction(
-                                        () => adminRemoveUserFromOrg(u.id, oid),
-                                        `Removed ${u.username} from ${orgNameById.get(oid) ?? 'org'}.`,
-                                      )
-                                    }
-                                    className="text-slate-500 hover:text-rose-300"
-                                  >
-                                    <X className="h-3 w-3" />
-                                  </button>
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                            {!u.isLegacy &&
+                              (overview?.orgs ?? []).some((o) => !u.orgIds.includes(o.id)) && (
+                                <select
+                                  aria-label={`Add ${u.username} to an org`}
+                                  disabled={adminBusy}
+                                  value=""
+                                  onChange={(e) => {
+                                    const targetOrgId = e.target.value;
+                                    if (!targetOrgId) return;
+                                    const orgName = orgNameById.get(targetOrgId) ?? 'org';
+                                    void runAdminAction(
+                                      () => adminAddUserToOrg(u.id, targetOrgId),
+                                      `Added ${u.username} to ${orgName}.`,
+                                    );
+                                  }}
+                                  className="rounded border border-dashed border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[11px] text-sky-300 hover:border-sky-500/50 focus:border-sky-500 focus:outline-none disabled:opacity-50"
+                                >
+                                  <option value="">+ Add org</option>
+                                  {(overview?.orgs ?? [])
+                                    .filter((o) => !u.orgIds.includes(o.id))
+                                    .map((o) => (
+                                      <option
+                                        key={o.id}
+                                        value={o.id}
+                                        className="bg-slate-950 text-slate-100"
+                                      >
+                                        {o.name}
+                                      </option>
+                                    ))}
+                                </select>
+                              )}
+                            {u.orgIds.length === 0 && u.isLegacy && (
+                              <span className="text-slate-500">No org</span>
+                            )}
+                          </div>
                         </td>
                         <td className="font-mono-tech px-3 py-2.5 text-slate-300">
                           {u.blueprintCount}

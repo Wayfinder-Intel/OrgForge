@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Building2, Loader2, LogIn, ShieldBan } from 'lucide-react';
+import {
+  Building2,
+  Loader2,
+  LogIn,
+  Pickaxe,
+  ShieldBan,
+  ShoppingBag,
+  Upload,
+} from 'lucide-react';
 import { AdminTab } from './components/AdminTab';
 import { AuthOrgGate } from './components/AuthOrgGate';
 import { ClaimedMiningTab } from './components/ClaimedMiningTab';
@@ -366,36 +374,84 @@ export function App() {
         ) : mode === 'orders' ? (
           <div className="space-y-5">
             {!session.user ? (
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/90 px-5 py-4">
-                <div className="max-w-2xl">
-                  <h2 className="text-base font-semibold text-slate-100">
-                    Star Citizen Org Crafting, Blueprint Logbook &amp; Mining Ops
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Browse {catalog.length} obtainable crafting blueprints and material recipes
-                    below. Sign in with Discord whenever you&rsquo;re ready to join your org, submit
-                    orders, or sync your unlocked blueprints.
-                  </p>
+              <section className="rounded-xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-950/90 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+                  <div className="max-w-2xl">
+                    <h2 className="font-display text-lg font-bold tracking-wide text-slate-100 sm:text-xl">
+                      Coordinate Org Crafting, Blueprints &amp; Mining
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-400 sm:text-sm">
+                      Browse {catalog.length} obtainable Star Citizen blueprints below — or sign in
+                      with Discord to start crafting with your org.
+                    </p>
+                  </div>
+                  {backendMode === 'netlify-wix' ? (
+                    <a
+                      href="/api/auth/discord"
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4752C4] sm:text-sm"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      <span>Sign in with Discord</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSignInModalOpen(true)}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4752C4] sm:text-sm"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      <span>Sign in with Discord</span>
+                    </button>
+                  )}
                 </div>
-                {backendMode === 'netlify-wix' ? (
-                  <a
-                    href="/api/auth/discord"
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span>Sign in with Discord</span>
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setSignInModalOpen(true)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span>Sign in with Discord</span>
-                  </button>
-                )}
-              </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    {
+                      icon: Building2,
+                      accent: 'bg-indigo-500/15 text-indigo-300 ring-indigo-500/30',
+                      title: '1. Join or Start an Org',
+                      desc: 'Sign in with Discord, then enter your org password or create a private team space.',
+                    },
+                    {
+                      icon: ShoppingBag,
+                      accent: 'bg-sky-500/15 text-sky-300 ring-sky-500/30',
+                      title: '2. Place Orders',
+                      desc: 'Pick any blueprint your org owns to request gear, or wishlist missing blueprints.',
+                    },
+                    {
+                      icon: Upload,
+                      accent: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
+                      title: '3. Share Blueprints',
+                      desc: 'Scan your Star Citizen logbackups folder to sync the blueprints you have unlocked.',
+                    },
+                    {
+                      icon: Pickaxe,
+                      accent: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30',
+                      title: '4. Claim & Mine',
+                      desc: 'Crafters claim queued orders and get an auto-calculated ore & gem mining bill.',
+                    },
+                  ].map((step) => {
+                    const Icon = step.icon;
+                    return (
+                      <div
+                        key={step.title}
+                        className="rounded-lg border border-slate-800/90 bg-slate-900/70 p-3.5"
+                      >
+                        <div
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ring-1 ${step.accent}`}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <h3 className="mt-2.5 text-xs font-semibold text-slate-100 sm:text-sm">
+                          {step.title}
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-400">{step.desc}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
             ) : !hasActiveOrg ? (
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-sky-500/30 bg-sky-500/10 px-5 py-4">
                 <div className="max-w-2xl">

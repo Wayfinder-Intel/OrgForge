@@ -23,6 +23,7 @@ interface AdminPostBody {
     | 'banUsers'
     | 'unbanUsers'
     | 'deleteUsers'
+    | 'addUserToOrg'
     | 'removeUserFromOrg'
     | 'deleteOrg'
     | 'resetOrgPassword'
@@ -214,6 +215,43 @@ export default async function handler(req: Request): Promise<Response> {
 
       const overview = await buildAdminOverview(wixClient);
       return jsonResponse({ deletedCount, overview });
+    }
+
+    if (body.action === 'addUserToOrg') {
+      const userId = (body.userId || '').trim();
+      const orgId = (body.orgId || '').trim();
+      if (!userId || !orgId) {
+        return jsonResponse({ error: 'userId and orgId are required.' }, 400);
+      }
+
+      const [userDoc, orgDoc] = await Promise.all([
+        wixClient.items.get(COLLECTIONS.users, userId) as Promise<
+          (Record<string, unknown> & { _id: string }) | null
+        >,
+        wixClient.items.get(COLLECTIONS.orgs, orgId) as Promise<
+          (Record<string, unknown> & { _id: string }) | null
+        >,
+      ]);
+      if (!userDoc) {
+        return jsonResponse({ error: 'User not found.' }, 404);
+      }
+      if (!orgDoc) {
+        return jsonResponse({ error: 'Org not found.' }, 404);
+      }
+
+      const mapped = mapOrgUser(userDoc);
+      const nextOrgIds = Array.from(new Set([...mapped.orgIds, orgId]));
+      const nextActive = mapped.activeOrgId || orgId;
+
+      await wixClient.items.update(COLLECTIONS.users, {
+        ...userDoc,
+        _id: userDoc._id,
+        orgIds: nextOrgIds,
+        activeOrgId: nextActive,
+      });
+
+      const overview = await buildAdminOverview(wixClient);
+      return jsonResponse({ overview });
     }
 
     if (body.action === 'removeUserFromOrg') {
