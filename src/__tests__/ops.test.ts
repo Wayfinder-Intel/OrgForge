@@ -2,10 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_LOG_EXPORT, SEED_CATALOG } from '../data/seedData';
 import {
   addWishlistEntry,
+  adminBanUsers,
+  adminDeleteOrg,
+  adminRenameOrg,
+  adminResetOrgPassword,
   claimOrder,
   createOrder,
   createOrg,
   deleteOrder,
+  getAdminOverview,
+  getAuthSession,
   getOrgBoardData,
   getOrders,
   getRememberedUsername,
@@ -457,6 +463,44 @@ describe('claimOrder blueprint enforcement', () => {
     const newOrgBoard = await getOrgBoardData(created.org.id);
     expect(newOrgBoard.orders).toHaveLength(0);
     await expect(createOrg('black flag', 'otherpass')).rejects.toThrow(/already exists/i);
+  });
+
+  it('supports admin user banning, org password reset, org rename, and org deletion', async () => {
+    const overview0 = await getAdminOverview();
+    const kaelen = overview0.users.find((u) => u.username === 'Kaelen');
+    const alice = overview0.users.find((u) => u.username === 'Alice');
+    expect(kaelen).toBeTruthy();
+    expect(alice).toBeTruthy();
+
+    // Admin cannot ban themselves
+    await expect(adminBanUsers([alice!.id], true)).rejects.toThrow(/cannot ban an admin/i);
+
+    // Banning Kaelen marks them banned and removes org access in session
+    const afterBan = await adminBanUsers([kaelen!.id], true, 'Spamming orders');
+    expect(afterBan.stats.bannedUsers).toBe(1);
+    await registerUser('Kaelen');
+    const bannedSession = await getAuthSession();
+    expect(bannedSession.user?.banned).toBe(true);
+    expect(bannedSession.memberOrgs).toHaveLength(0);
+
+    // Unbanning restores access
+    const afterUnban = await adminBanUsers([kaelen!.id], false);
+    expect(afterUnban.stats.bannedUsers).toBe(0);
+
+    // Resetting org password lets a user join with the new password
+    await adminResetOrgPassword('org-stanton-miners', 'newpass2026');
+    await expect(joinOrg('org-stanton-miners', 'miners')).rejects.toThrow(/incorrect org password/i);
+    const joined = await joinOrg('org-stanton-miners', 'newpass2026');
+    expect(joined.org.id).toBe('org-stanton-miners');
+
+    // Renaming and deleting an org cleans up memberships and orders
+    const afterRename = await adminRenameOrg('org-stanton-miners', 'Stanton Deep Core');
+    expect(afterRename.orgs.some((o) => o.name === 'Stanton Deep Core')).toBe(true);
+
+    const afterDelete = await adminDeleteOrg('org-stanton-miners');
+    expect(afterDelete.orgs.some((o) => o.id === 'org-stanton-miners')).toBe(false);
+    const ordersAfter = await getOrders();
+    expect(ordersAfter.some((o) => o.orgId === 'org-stanton-miners')).toBe(false);
   });
 });
 

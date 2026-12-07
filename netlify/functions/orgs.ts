@@ -45,6 +45,13 @@ export default async function handler(req: Request): Promise<Response> {
       session.avatarUrl,
     );
 
+    if (user.banned) {
+      return jsonResponse(
+        { error: 'Your account has been suspended by an administrator.' },
+        403,
+      );
+    }
+
     if (body.action === 'create') {
       const cleanName = (body.name || '').trim();
       const cleanPassword = (body.password || '').trim();

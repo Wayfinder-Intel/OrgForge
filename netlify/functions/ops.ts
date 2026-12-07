@@ -20,25 +20,39 @@ import {
 
 export default async function handler(req: Request): Promise<Response> {
   try {
-    const session = readSessionFromRequest(req);
-    if (!session) {
-      return jsonResponse({ error: 'Sign in with Discord first.' }, 401);
-    }
-
     const wixClient = getWixServerClient();
-    const isAdmin = isAdminDiscordId(session.discordId);
-    const { user } = await findOrCreateDiscordUser(
-      wixClient,
-      session.discordId,
-      session.username,
-      session.avatarUrl,
-    );
+    const session = readSessionFromRequest(req);
 
+    // Public read-only catalog browsing (no private org data exposed)
     if (req.method === 'GET') {
       const url = new URL(req.url);
+      const isPublicRequest = url.searchParams.get('public') === '1';
+
+      if (!session || isPublicRequest) {
+        const catalogDocs = await queryAll(wixClient, COLLECTIONS.catalog);
+        const catalog = dedupeCatalog(catalogDocs.map(mapCatalogItem));
+        return jsonResponse({ catalog, miners: [], orders: [], wishlist: [] });
+      }
+
+      const { user } = await findOrCreateDiscordUser(
+        wixClient,
+        session.discordId,
+        session.username,
+        session.avatarUrl,
+      );
+
+      if (user.banned) {
+        return jsonResponse(
+          { error: 'Your account has been suspended by an administrator.' },
+          403,
+        );
+      }
+
       const orgId = (url.searchParams.get('orgId') || user.activeOrgId || '').trim();
       if (!orgId || !user.orgIds.includes(orgId)) {
-        return jsonResponse({ error: 'Join or select an org first.' }, 403);
+        const catalogDocs = await queryAll(wixClient, COLLECTIONS.catalog);
+        const catalog = dedupeCatalog(catalogDocs.map(mapCatalogItem));
+        return jsonResponse({ catalog, miners: [], orders: [], wishlist: [] });
       }
 
       const [catalogDocs, minerDocs, orderDocs, wishlistDocs, userDocs] = await Promise.all([
@@ -49,10 +63,10 @@ export default async function handler(req: Request): Promise<Response> {
         queryAll(wixClient, COLLECTIONS.users),
       ]);
 
-      // Only include crafters who are members of this org
+      // Only include crafters who are non-banned members of this org
       const orgUsers = userDocs
         .map(mapOrgUser)
-        .filter((u) => u.orgIds.includes(orgId));
+        .filter((u) => !u.banned && u.orgIds.includes(orgId));
       const orgDiscordIds = new Set(orgUsers.map((u) => u.discordId).filter(Boolean));
       const orgUsernames = new Set(orgUsers.map((u) => u.username.toLowerCase()));
 
@@ -72,6 +86,25 @@ export default async function handler(req: Request): Promise<Response> {
         .filter((w) => w.orgId === orgId);
 
       return jsonResponse({ catalog, miners, orders, wishlist });
+    }
+
+    if (!session) {
+      return jsonResponse({ error: 'Sign in with Discord first.' }, 401);
+    }
+
+    const isAdmin = isAdminDiscordId(session.discordId);
+    const { user } = await findOrCreateDiscordUser(
+      wixClient,
+      session.discordId,
+      session.username,
+      session.avatarUrl,
+    );
+
+    if (user.banned) {
+      return jsonResponse(
+        { error: 'Your account has been suspended by an administrator.' },
+        403,
+      );
     }
 
     if (req.method !== 'POST') {

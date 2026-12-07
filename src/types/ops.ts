@@ -31,7 +31,41 @@ export interface OrgUser {
   avatarUrl?: string;
   orgIds: string[];
   activeOrgId?: string;
+  banned?: boolean;
+  bannedAt?: string;
+  bannedReason?: string;
   createdAt: string;
+}
+
+export interface AdminUserRow extends OrgUser {
+  isLegacy: boolean;
+  isAdmin: boolean;
+  blueprintCount: number;
+}
+
+export interface AdminOrgRow extends OrgSummary {
+  ownerName?: string;
+  memberCount: number;
+  orderCount: number;
+  activeOrderCount: number;
+  wishlistCount: number;
+  members: { id: string; username: string; discordId: string; banned?: boolean }[];
+}
+
+export interface AdminOverviewData {
+  stats: {
+    totalUsers: number;
+    discordUsers: number;
+    bannedUsers: number;
+    totalOrgs: number;
+    totalOrders: number;
+    activeOrders: number;
+    totalWishlist: number;
+    totalCrafters: number;
+    catalogCount: number;
+  };
+  users: AdminUserRow[];
+  orgs: AdminOrgRow[];
 }
 
 export interface AuthSession {

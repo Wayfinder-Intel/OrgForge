@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Building2, Loader2, LogIn, ShieldBan } from 'lucide-react';
 import { AdminTab } from './components/AdminTab';
 import { AuthOrgGate } from './components/AuthOrgGate';
 import { ClaimedMiningTab } from './components/ClaimedMiningTab';
@@ -17,6 +17,7 @@ import {
   getAuthSession,
   getLocalStockpile,
   getOrgBoardData,
+  getPublicCatalogData,
   getStoreMode,
   joinOrg,
   logoutSession,
@@ -56,6 +57,7 @@ export function App() {
     allOrgs: [],
   });
   const [orgModalOpen, setOrgModalOpen] = useState(false);
+  const [signInModalOpen, setSignInModalOpen] = useState(false);
 
   const [catalog, setCatalog] = useState<BlueprintItem[]>([]);
   const [miners, setMiners] = useState<MinerProfile[]>([]);
@@ -104,15 +106,35 @@ export function App() {
     }
   }, []);
 
+  const refreshPublicCatalog = useCallback(async () => {
+    setLoadingBoard(true);
+    setLoadError(null);
+    try {
+      const publicCatalog = await getPublicCatalogData();
+      setCatalog(publicCatalog);
+      setMiners([]);
+      setOrders([]);
+      setWishlist([]);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to load blueprint catalog.');
+    } finally {
+      setLoadingBoard(false);
+    }
+  }, []);
+
   useEffect(() => {
     void refreshSession();
   }, [refreshSession]);
 
   useEffect(() => {
+    if (loadingSession) return;
+    if (session.user?.banned) return;
     if (session.user && activeOrgId) {
       void refreshBoard(activeOrgId);
+    } else {
+      void refreshPublicCatalog();
     }
-  }, [session.user, activeOrgId, refreshBoard]);
+  }, [loadingSession, session.user, activeOrgId, refreshBoard, refreshPublicCatalog]);
 
   // If a non-admin somehow had mode === 'admin', return them to orders
   useEffect(() => {
@@ -237,6 +259,8 @@ export function App() {
     await refreshSession();
   }
 
+  const isBanned = Boolean(session.user?.banned);
+  const hasActiveOrg = Boolean(session.user && !isBanned && activeOrgId);
   const currentUsername = session.user?.username ?? '';
   const totalActiveCount = orders.filter((o) => o.status !== 'Delivered').length;
   const unclaimedActiveCount = orders.filter(
@@ -246,6 +270,25 @@ export function App() {
     (o) => o.status !== 'Delivered' && Boolean(o.assignedCrafter),
   ).length;
   const uniqueWishlistedBpCount = new Set(wishlist.map((w) => w.blueprintId)).size;
+
+  const tabGateDescriptions: Record<Exclude<DashboardMode, 'orders' | 'admin'>, { title: string; body: string }> = {
+    wishlist: {
+      title: 'Org Blueprint Wishlist',
+      body: 'Track which unowned Star Citizen blueprints your org wants to hunt next and see how many teammates requested each one.',
+    },
+    logbook: {
+      title: 'Org Crafting Logbook',
+      body: 'View active crafting orders in fair-share priority order so crafters with matching blueprints can claim and build them.',
+    },
+    claimed: {
+      title: 'Crafter Dashboard & Mining Bill',
+      body: 'See orders you have claimed, update delivery status, and automatically calculate Low-Q and High-Q ore & gem totals.',
+    },
+    miners: {
+      title: 'Crafter Admin & Log Scanner',
+      body: 'Scan your local Star Citizen logbackups folder to automatically sync your unlocked blueprints across every org you belong to.',
+    },
+  };
 
   return (
     <div className="min-h-screen flex flex-col text-slate-100">
@@ -258,6 +301,7 @@ export function App() {
         activeOrgId={activeOrgId}
         onSwitchOrg={(id) => void handleSwitchOrg(id)}
         onOpenOrgModal={() => setOrgModalOpen(true)}
+        onOpenSignInModal={() => setSignInModalOpen(true)}
         onLogout={() => void handleLogout()}
         onResetDemoData={backendMode === 'local' ? () => void handleResetDemoData() : undefined}
         backendMode={backendMode}
@@ -285,34 +329,160 @@ export function App() {
               Retry
             </button>
           </div>
-        ) : !session.user || session.memberOrgs.length === 0 ? (
-          <AuthOrgGate
-            backendMode={backendMode}
-            signedInUsername={session.user?.username ?? null}
-            allOrgs={session.allOrgs}
-            memberOrgIds={session.user?.orgIds ?? []}
-            onLocalSignIn={handleLocalSignIn}
-            onJoinOrg={handleJoinOrg}
-            onCreateOrg={handleCreateOrg}
+        ) : isBanned ? (
+          <div className="mx-auto my-12 max-w-lg rounded-xl border border-rose-500/40 bg-slate-900 p-6 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+              <ShieldBan className="h-5 w-5" />
+            </div>
+            <h2 className="mt-3 text-lg font-semibold text-slate-100">Account Suspended</h2>
+            <p className="mt-1.5 text-sm text-slate-400">
+              Your OrgForge account ({session.user?.username}) has been suspended by an
+              administrator.
+            </p>
+            {session.user?.bannedReason && (
+              <p className="mt-3 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-300">
+                Reason: {session.user.bannedReason}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="mt-5 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-slate-500"
+            >
+              Sign out
+            </button>
+          </div>
+        ) : mode === 'admin' && session.isAdmin ? (
+          <AdminTab
+            catalog={catalog}
+            onSyncCatalog={handleSyncCatalog}
+            onOrgsOrUsersChanged={() => void refreshSession()}
           />
-        ) : loadingBoard ? (
+        ) : loadingBoard && catalog.length === 0 ? (
           <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-slate-400">
             <Loader2 className="h-7 w-7 animate-spin text-sky-400" />
-            <p className="text-sm">Loading org board...</p>
+            <p className="text-sm">Loading blueprints...</p>
           </div>
         ) : mode === 'orders' ? (
-          <OrdersTab
-            catalog={catalog}
-            miners={miners}
-            orders={orders}
-            wishlist={wishlist}
-            currentUsername={currentUsername}
-            onRegisterUsername={(name) => handleLocalSignIn(name)}
-            onCreateOrder={handleCreateOrder}
-            onDeleteOrder={handleDeleteOrder}
-            onAddWishlist={handleAddWishlist}
-            onGoToWishlistTab={() => setMode('wishlist')}
-          />
+          <div className="space-y-5">
+            {!session.user ? (
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/90 px-5 py-4">
+                <div className="max-w-2xl">
+                  <h2 className="text-base font-semibold text-slate-100">
+                    Star Citizen Org Crafting, Blueprint Logbook &amp; Mining Ops
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Browse {catalog.length} obtainable crafting blueprints and material recipes
+                    below. Sign in with Discord whenever you&rsquo;re ready to join your org, submit
+                    orders, or sync your unlocked blueprints.
+                  </p>
+                </div>
+                {backendMode === 'netlify-wix' ? (
+                  <a
+                    href="/api/auth/discord"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>Sign in with Discord</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSignInModalOpen(true)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>Sign in with Discord</span>
+                  </button>
+                )}
+              </div>
+            ) : !hasActiveOrg ? (
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-sky-500/30 bg-sky-500/10 px-5 py-4">
+                <div className="max-w-2xl">
+                  <h2 className="text-base font-semibold text-slate-100">
+                    Welcome, {session.user.username} — Join or Start an Org
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-300">
+                    You&rsquo;re signed in with Discord! Join an existing org with its password or
+                    create your own team workspace to place orders, track wishlists, and sync
+                    blueprints.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOrgModalOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+                >
+                  <Building2 className="h-4 w-4" />
+                  <span>Join or Create Org</span>
+                </button>
+              </div>
+            ) : null}
+
+            <OrdersTab
+              catalog={catalog}
+              miners={miners}
+              orders={orders}
+              wishlist={wishlist}
+              currentUsername={currentUsername}
+              hasActiveOrg={hasActiveOrg}
+              isNetlifyAuth={backendMode === 'netlify-wix'}
+              onOpenSignIn={() => setSignInModalOpen(true)}
+              onOpenOrgModal={() => setOrgModalOpen(true)}
+              onRegisterUsername={(name) => handleLocalSignIn(name)}
+              onCreateOrder={handleCreateOrder}
+              onDeleteOrder={handleDeleteOrder}
+              onAddWishlist={handleAddWishlist}
+              onGoToWishlistTab={() => setMode('wishlist')}
+            />
+          </div>
+        ) : !hasActiveOrg ? (
+          <div className="mx-auto my-8 max-w-xl rounded-xl border border-slate-800 bg-slate-900 p-6 text-center">
+            <h2 className="text-lg font-semibold text-slate-100">
+              {mode !== 'admin' ? tabGateDescriptions[mode].title : 'OrgForge'}
+            </h2>
+            <p className="mt-2 text-sm text-slate-400">
+              {mode !== 'admin' ? tabGateDescriptions[mode].body : ''}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              {!session.user ? (
+                backendMode === 'netlify-wix' ? (
+                  <a
+                    href="/api/auth/discord"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4752C4]"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>Sign in with Discord</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSignInModalOpen(true)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4752C4]"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>Sign in with Discord</span>
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setOrgModalOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+                >
+                  <Building2 className="h-4 w-4" />
+                  <span>Join or Create an Org</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setMode('orders')}
+                className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2.5 text-xs font-medium text-slate-300 hover:text-white"
+              >
+                Browse Blueprints
+              </button>
+            </div>
+          </div>
         ) : mode === 'wishlist' ? (
           <WishlistTab
             catalog={catalog}
@@ -354,12 +524,24 @@ export function App() {
             onSaveMiner={handleSaveMiner}
             onRemoveMinerBlueprint={handleRemoveMinerBlueprint}
           />
-        ) : session.isAdmin ? (
-          <AdminTab catalog={catalog} onSyncCatalog={handleSyncCatalog} />
         ) : null}
       </main>
 
-      {orgModalOpen && session.user && (
+      {signInModalOpen && !session.user && (
+        <AuthOrgGate
+          backendMode={backendMode}
+          signedInUsername={null}
+          allOrgs={session.allOrgs}
+          memberOrgIds={[]}
+          isModal
+          onClose={() => setSignInModalOpen(false)}
+          onLocalSignIn={handleLocalSignIn}
+          onJoinOrg={handleJoinOrg}
+          onCreateOrg={handleCreateOrg}
+        />
+      )}
+
+      {orgModalOpen && session.user && !isBanned && (
         <AuthOrgGate
           backendMode={backendMode}
           signedInUsername={session.user.username}

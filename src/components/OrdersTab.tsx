@@ -1,13 +1,14 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   Bookmark,
+  Building2,
   Check,
   ExternalLink,
   LayoutGrid,
   List,
+  LogIn,
   Search,
   Trash2,
-  User,
 } from 'lucide-react';
 import type {
   BlueprintCategoryGroup,
@@ -26,6 +27,10 @@ interface OrdersTabProps {
   orders: CraftingOrder[];
   wishlist: WishlistEntry[];
   currentUsername: string;
+  hasActiveOrg?: boolean;
+  isNetlifyAuth?: boolean;
+  onOpenSignIn?: () => void;
+  onOpenOrgModal?: () => void;
   onRegisterUsername: (username: string) => Promise<void>;
   onCreateOrder: (input: CreateOrderInput) => Promise<void>;
   onDeleteOrder: (orderId: string) => Promise<void>;
@@ -81,22 +86,21 @@ export function OrdersTab({
   orders,
   wishlist,
   currentUsername,
-  onRegisterUsername,
+  hasActiveOrg = true,
+  isNetlifyAuth = false,
+  onOpenSignIn,
+  onOpenOrgModal,
   onCreateOrder,
   onDeleteOrder,
   onAddWishlist,
   onGoToWishlistTab,
 }: OrdersTabProps) {
+  const isGuestBrowse = !currentUsername || !hasActiveOrg;
   const [categoryGroup, setCategoryGroup] = useState<BlueprintCategoryGroup>('All');
   const [subCategory, setSubCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [layout, setLayout] = useState<BrowseLayout>('tile');
   const [orderScope, setOrderScope] = useState<OrderScope>('mine');
-
-  // Simple username registration inline state
-  const [usernameInput, setUsernameInput] = useState('');
-  const [registering, setRegistering] = useState(false);
-  const [userError, setUserError] = useState<string | null>(null);
 
   // Highlighted blueprint (starts empty so nothing is pre-selected)
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string>('');
@@ -232,25 +236,6 @@ export function OrdersTab({
     setSubmitMessage(null);
     setWishlistError(null);
     setWishlistMessage(null);
-  }
-
-  async function handleUsernameSubmit(e: FormEvent) {
-    e.preventDefault();
-    setUserError(null);
-    const clean = usernameInput.trim();
-    if (!clean) {
-      setUserError('Enter a username.');
-      return;
-    }
-    setRegistering(true);
-    try {
-      await onRegisterUsername(clean);
-      setUsernameInput('');
-    } catch (err) {
-      setUserError(err instanceof Error ? err.message : 'Could not save username.');
-    } finally {
-      setRegistering(false);
-    }
   }
 
   async function handleOrderSubmit(e: FormEvent) {
@@ -474,13 +459,17 @@ export function OrdersTab({
                     }
                   }}
                   className={`flex cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition ${
-                    !hasHolders
+                    isGuestBrowse
                       ? isSelected
-                        ? 'border-amber-500/70 bg-slate-900/80 opacity-95 ring-1 ring-amber-500/30'
-                        : 'border-slate-800/70 bg-slate-900/40 opacity-65 hover:opacity-85'
-                      : isSelected
                         ? 'border-sky-500 bg-slate-900 ring-1 ring-sky-500/30'
                         : 'border-slate-800 bg-slate-900/85 hover:border-slate-600'
+                      : !hasHolders
+                        ? isSelected
+                          ? 'border-amber-500/70 bg-slate-900/80 opacity-95 ring-1 ring-amber-500/30'
+                          : 'border-slate-800/70 bg-slate-900/40 opacity-65 hover:opacity-85'
+                        : isSelected
+                          ? 'border-sky-500 bg-slate-900 ring-1 ring-sky-500/30'
+                          : 'border-slate-800 bg-slate-900/85 hover:border-slate-600'
                   }`}
                 >
                   <div>
@@ -491,15 +480,17 @@ export function OrdersTab({
                           {item.category} · {item.size} · {item.grade}
                         </p>
                       </div>
-                      <span
-                        className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-medium ${
-                          hasHolders
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : 'bg-slate-800 text-slate-400'
-                        }`}
-                      >
-                        {hasHolders ? holders.map((h) => h.name).join(', ') : 'No builder yet'}
-                      </span>
+                      {!isGuestBrowse && (
+                        <span
+                          className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-medium ${
+                            hasHolders
+                              ? 'bg-emerald-500/15 text-emerald-300'
+                              : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {hasHolders ? holders.map((h) => h.name).join(', ') : 'No builder yet'}
+                        </span>
+                      )}
                     </div>
 
                     <p className="mt-2 text-xs text-slate-300">{item.description}</p>
@@ -681,38 +672,107 @@ export function OrdersTab({
         )}
       </section>
 
-      {/* Right: Simple Username Gate + Place Order OR Wishlist Box + Your Orders */}
+      {/* Right: Guest Blueprint Inspector OR Place Order / Wishlist Box + Your Orders */}
       <aside className="space-y-5 lg:col-span-5">
         <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          {!currentUsername ? (
-            <div>
-              <div className="flex items-center gap-2">
-                <User className="h-4 w-4 text-sky-400" />
-                <h2 className="text-base font-semibold text-slate-100">Register Username</h2>
-              </div>
-              <p className="mt-1 text-xs text-slate-400">
-                Enter your username to place orders or wishlist blueprints. Using the same username
-                from any device loads the same profile.
-              </p>
+          {isGuestBrowse ? (
+            <div className="space-y-4">
+              {selectedBlueprint ? (
+                <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-semibold text-slate-100">
+                        {selectedBlueprint.name}
+                      </div>
+                      <div className="mt-0.5 text-slate-400">
+                        {selectedBlueprint.category} · {selectedBlueprint.size} ·{' '}
+                        {selectedBlueprint.grade}
+                      </div>
+                    </div>
+                    <a
+                      href="https://scmdb.net/"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-0.5 text-slate-400 hover:text-sky-300"
+                    >
+                      <span>SCMDB</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                  <p className="mt-2 text-slate-300">{selectedBlueprint.description}</p>
+                  {selectedBlueprint.recipe.length > 0 && (
+                    <div className="mt-3 border-t border-slate-800 pt-2.5">
+                      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                        Crafting Materials
+                      </div>
+                      <ul className="space-y-1">
+                        {selectedBlueprint.recipe.map((slot, idx) => (
+                          <li
+                            key={`${slot.slotName}-${idx}`}
+                            className="flex items-center justify-between text-slate-300"
+                          >
+                            <span>
+                              {slot.material}{' '}
+                              <span className="text-slate-500">({slot.slotName})</span>
+                            </span>
+                            <span className="font-mono-tech text-slate-200">
+                              {slot.amount} {slot.unit}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <h2 className="text-base font-semibold text-slate-100">
+                    Place Crafting Orders with Your Org
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Click any blueprint on the left to inspect its details and materials. Sign in
+                    with Discord and join your org to see which crafters own each blueprint, submit
+                    orders, and track mining bills.
+                  </p>
+                </div>
+              )}
 
-              <form onSubmit={(e) => void handleUsernameSubmit(e)} className="mt-3 flex gap-2">
-                <input
-                  type="text"
-                  required
-                  value={usernameInput}
-                  onChange={(e) => setUsernameInput(e.target.value)}
-                  placeholder="Your username (e.g. Kaelen)"
-                  className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={registering}
-                  className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-60"
-                >
-                  {registering ? 'Saving...' : 'Continue'}
-                </button>
-              </form>
-              {userError && <p className="mt-2 text-xs text-rose-300">{userError}</p>}
+              {!currentUsername ? (
+                <div className="space-y-2 border-t border-slate-800 pt-3">
+                  {isNetlifyAuth ? (
+                    <a
+                      href="/api/auth/discord"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      <span>Sign in with Discord to Order</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onOpenSignIn}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      <span>Sign in with Discord to Order</span>
+                    </button>
+                  )}
+                  <p className="text-center text-[11px] text-slate-500">
+                    Basic Discord identity only (username &amp; ID). No email or server permissions.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 border-t border-slate-800 pt-3">
+                  <button
+                    type="button"
+                    onClick={onOpenOrgModal}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+                  >
+                    <Building2 className="h-4 w-4" />
+                    <span>Join or Create an Org to Order</span>
+                  </button>
+                </div>
+              )}
             </div>
           ) : isWishlistMode && selectedBlueprint ? (
             <div>
@@ -908,6 +968,7 @@ export function OrdersTab({
         </div>
 
         {/* Orders List (with Remove button on user's own orders) */}
+        {!isGuestBrowse && (
         <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-slate-100">
@@ -1006,6 +1067,7 @@ export function OrdersTab({
             </div>
           )}
         </div>
+        )}
       </aside>
     </div>
   );

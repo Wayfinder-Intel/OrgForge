@@ -88,6 +88,9 @@ export function mapOrgUser(doc: Record<string, unknown>): OrgUser {
     avatarUrl: doc.avatarUrl ? String(doc.avatarUrl) : undefined,
     orgIds: parseJsonArray<string>(doc.orgIds, []),
     activeOrgId: doc.activeOrgId ? String(doc.activeOrgId) : undefined,
+    banned: Boolean(doc.banned),
+    bannedAt: doc.bannedAt ? String(doc.bannedAt) : undefined,
+    bannedReason: doc.bannedReason ? String(doc.bannedReason) : undefined,
     createdAt: String(doc.createdAt ?? doc._createdDate ?? new Date().toISOString()),
   };
 }

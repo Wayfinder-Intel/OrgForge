@@ -37,11 +37,11 @@ export default async function handler(req: Request): Promise<Response> {
     );
 
     const memberSet = new Set(user.orgIds);
-    const memberOrgs = allOrgs.filter((o) => memberSet.has(o.id));
+    const memberOrgs = user.banned ? [] : allOrgs.filter((o) => memberSet.has(o.id));
 
     return jsonResponse({
       user,
-      isAdmin: isAdminDiscordId(session.discordId),
+      isAdmin: !user.banned && isAdminDiscordId(session.discordId),
       memberOrgs,
       allOrgs,
     });

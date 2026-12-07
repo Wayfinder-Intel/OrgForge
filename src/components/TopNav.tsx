@@ -2,6 +2,7 @@ import {
   Bookmark,
   BookOpen,
   Building2,
+  LogIn,
   LogOut,
   Pickaxe,
   Plus,
@@ -23,6 +24,7 @@ interface TopNavProps {
   activeOrgId: string;
   onSwitchOrg: (orgId: string) => void;
   onOpenOrgModal: () => void;
+  onOpenSignInModal: () => void;
   onLogout: () => void;
   onResetDemoData?: () => void;
   backendMode: StoreBackendMode;
@@ -42,6 +44,7 @@ export function TopNav({
   activeOrgId,
   onSwitchOrg,
   onOpenOrgModal,
+  onOpenSignInModal,
   onLogout,
   onResetDemoData,
   backendMode,
@@ -78,8 +81,8 @@ export function TopNav({
               </span>
             )}
 
-            {/* Org Switcher */}
-            {user && memberOrgs.length > 0 && (
+            {/* Org Switcher or Join/Create Org CTA */}
+            {user && !user.banned && memberOrgs.length > 0 && (
               <div className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs">
                 <Building2 className="h-3.5 w-3.5 text-sky-400" />
                 <select
@@ -105,10 +108,21 @@ export function TopNav({
                 </button>
               </div>
             )}
+
+            {user && !user.banned && memberOrgs.length === 0 && (
+              <button
+                type="button"
+                onClick={onOpenOrgModal}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                <span>Join / Create Org</span>
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {user && (
+            {user ? (
               <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs">
                 {user.avatarUrl ? (
                   <img
@@ -130,6 +144,23 @@ export function TopNav({
                   <span className="hidden sm:inline">Sign out</span>
                 </button>
               </div>
+            ) : backendMode === 'netlify-wix' ? (
+              <a
+                href="/api/auth/discord"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5865F2] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Sign in with Discord</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenSignInModal}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5865F2] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#4752C4]"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Sign in with Discord</span>
+              </button>
             )}
 
             {isAdmin && (
@@ -161,7 +192,7 @@ export function TopNav({
           </div>
         </div>
 
-        {user && memberOrgs.length > 0 && (
+        {!user?.banned && (
           <nav
             aria-label="OrgForge Sections"
             className="grid grid-cols-2 gap-1 rounded-lg border border-slate-800 bg-slate-900 p-1 sm:grid-cols-5"
@@ -182,9 +213,11 @@ export function TopNav({
                 >
                   <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-sky-400' : ''}`} />
                   <span className="truncate">{tab.label}</span>
-                  <span className="font-mono-tech rounded bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-400">
-                    {tab.badge}
-                  </span>
+                  {user && memberOrgs.length > 0 && (
+                    <span className="font-mono-tech rounded bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-400">
+                      {tab.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}

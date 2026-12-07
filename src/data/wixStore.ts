@@ -1,4 +1,7 @@
 import type {
+  AdminOrgRow,
+  AdminOverviewData,
+  AdminUserRow,
   AuthSession,
   BlueprintItem,
   CatalogSyncResult,
@@ -170,9 +173,10 @@ export async function getAuthSession(): Promise<AuthSession> {
   }
 
   const memberSet = new Set(user.orgIds);
-  const memberOrgs = allOrgs.filter((o) => memberSet.has(o.id));
+  const memberOrgs = user.banned ? [] : allOrgs.filter((o) => memberSet.has(o.id));
   const isAdmin =
-    getLocalIsAdmin() || user.discordId === 'disc-alice' || user.username.toLowerCase() === 'alice';
+    !user.banned &&
+    (getLocalIsAdmin() || user.discordId === 'disc-alice' || user.username.toLowerCase() === 'alice');
 
   return { user, isAdmin, memberOrgs, allOrgs };
 }
@@ -746,4 +750,281 @@ export function resetLocalDemoData(): void {
   writeLocal(STORAGE_KEYS.orders, SEED_ORDERS);
   writeLocal(STORAGE_KEYS.wishlist, SEED_WISHLIST);
   writeLocal(STORAGE_KEYS.stockpile, {});
+}
+
+export async function getPublicCatalogData(): Promise<BlueprintItem[]> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ catalog: BlueprintItem[] }>('/api/ops?public=1');
+    return dedupeCatalogById(res.catalog);
+  }
+  return getCatalog();
+}
+
+function buildLocalAdminOverview(): AdminOverviewData {
+  const rawUsers = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const rawOrgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  const orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  const wishlist = readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+  const miners = readLocal<MinerProfile[]>(STORAGE_KEYS.miners, SEED_MINERS);
+  const catalog = dedupeCatalogById(readLocal<BlueprintItem[]>(STORAGE_KEYS.catalog, SEED_CATALOG));
+
+  const bpCountByDiscord = new Map<string, number>();
+  const bpCountByName = new Map<string, number>();
+  for (const m of miners) {
+    if (m.discordId) {
+      bpCountByDiscord.set(
+        m.discordId,
+        Math.max(bpCountByDiscord.get(m.discordId) ?? 0, m.blueprintIds.length),
+      );
+    }
+    const key = m.name.trim().toLowerCase();
+    bpCountByName.set(key, Math.max(bpCountByName.get(key) ?? 0, m.blueprintIds.length));
+  }
+
+  const usernameByDiscord = new Map<string, string>();
+  for (const u of rawUsers) {
+    if (u.discordId) usernameByDiscord.set(u.discordId, u.username);
+  }
+
+  const users: AdminUserRow[] = rawUsers
+    .map((u) => {
+      const isLegacy = !u.discordId;
+      const isAdmin = u.discordId === 'disc-alice' || u.username.toLowerCase() === 'alice';
+      const blueprintCount =
+        (u.discordId ? bpCountByDiscord.get(u.discordId) : undefined) ??
+        bpCountByName.get(u.username.trim().toLowerCase()) ??
+        0;
+      return {
+        ...u,
+        isLegacy,
+        isAdmin,
+        blueprintCount,
+      };
+    })
+    .sort((a, b) => {
+      if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
+      if (Boolean(a.banned) !== Boolean(b.banned)) return a.banned ? -1 : 1;
+      return a.username.localeCompare(b.username);
+    });
+
+  const orgs: AdminOrgRow[] = rawOrgs
+    .map((org) => {
+      const members = rawUsers
+        .filter((u) => u.orgIds.includes(org.id))
+        .map((u) => ({
+          id: u.id,
+          username: u.username,
+          discordId: u.discordId,
+          banned: u.banned,
+        }))
+        .sort((a, b) => a.username.localeCompare(b.username));
+      const orgOrders = orders.filter((o) => o.orgId === org.id);
+      const activeOrderCount = orgOrders.filter((o) => o.status !== 'Delivered').length;
+      const orgWishlist = wishlist.filter((w) => w.orgId === org.id);
+      return {
+        ...toPublicOrg(org),
+        ownerName: org.ownerDiscordId ? usernameByDiscord.get(org.ownerDiscordId) : undefined,
+        memberCount: members.length,
+        orderCount: orgOrders.length,
+        activeOrderCount,
+        wishlistCount: orgWishlist.length,
+        members,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return {
+    stats: {
+      totalUsers: users.length,
+      discordUsers: users.filter((u) => !u.isLegacy).length,
+      bannedUsers: users.filter((u) => u.banned).length,
+      totalOrgs: orgs.length,
+      totalOrders: orders.length,
+      activeOrders: orders.filter((o) => o.status !== 'Delivered').length,
+      totalWishlist: wishlist.length,
+      totalCrafters: miners.length,
+      catalogCount: catalog.length,
+    },
+    users,
+    orgs,
+  };
+}
+
+export async function getAdminOverview(): Promise<AdminOverviewData> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<AdminOverviewData>('/api/admin');
+  }
+  return buildLocalAdminOverview();
+}
+
+export async function adminBanUsers(
+  userIds: string[],
+  ban: boolean,
+  reason?: string,
+): Promise<AdminOverviewData> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ overview: AdminOverviewData }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: ban ? 'banUsers' : 'unbanUsers',
+        userIds,
+        reason,
+      }),
+    });
+    return res.overview;
+  }
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const idSet = new Set(userIds);
+  for (const u of users) {
+    if (idSet.has(u.id) && ban && (u.discordId === 'disc-alice' || u.username.toLowerCase() === 'alice')) {
+      throw new Error('You cannot ban an admin account.');
+    }
+  }
+  const nextUsers = users.map((u) =>
+    idSet.has(u.id)
+      ? {
+          ...u,
+          banned: ban,
+          bannedAt: ban ? new Date().toISOString() : undefined,
+          bannedReason: ban ? (reason || '').trim() || undefined : undefined,
+        }
+      : u,
+  );
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+  return buildLocalAdminOverview();
+}
+
+export async function adminDeleteUsers(userIds: string[]): Promise<AdminOverviewData> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ overview: AdminOverviewData }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'deleteUsers', userIds }),
+    });
+    return res.overview;
+  }
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const idSet = new Set(userIds);
+  for (const u of users) {
+    if (idSet.has(u.id) && (u.discordId === 'disc-alice' || u.username.toLowerCase() === 'alice')) {
+      throw new Error('You cannot delete an admin account.');
+    }
+  }
+  writeLocal(
+    STORAGE_KEYS.users,
+    users.filter((u) => !idSet.has(u.id)),
+  );
+  return buildLocalAdminOverview();
+}
+
+export async function adminRemoveUserFromOrg(
+  userId: string,
+  orgId: string,
+): Promise<AdminOverviewData> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ overview: AdminOverviewData }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'removeUserFromOrg', userId, orgId }),
+    });
+    return res.overview;
+  }
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const nextUsers = users.map((u) => {
+    if (u.id !== userId) return u;
+    const nextOrgIds = u.orgIds.filter((id) => id !== orgId);
+    const nextActive = u.activeOrgId === orgId ? nextOrgIds[0] : u.activeOrgId;
+    return { ...u, orgIds: nextOrgIds, activeOrgId: nextActive };
+  });
+  writeLocal(STORAGE_KEYS.users, nextUsers);
+  return buildLocalAdminOverview();
+}
+
+export async function adminDeleteOrg(orgId: string): Promise<AdminOverviewData> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ overview: AdminOverviewData }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'deleteOrg', orgId }),
+    });
+    return res.overview;
+  }
+
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  writeLocal(
+    STORAGE_KEYS.orgs,
+    orgs.filter((o) => o.id !== orgId),
+  );
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  writeLocal(
+    STORAGE_KEYS.users,
+    users.map((u) => {
+      if (!u.orgIds.includes(orgId) && u.activeOrgId !== orgId) return u;
+      const nextOrgIds = u.orgIds.filter((id) => id !== orgId);
+      const nextActive = u.activeOrgId === orgId ? nextOrgIds[0] : u.activeOrgId;
+      return { ...u, orgIds: nextOrgIds, activeOrgId: nextActive };
+    }),
+  );
+
+  const orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  writeLocal(
+    STORAGE_KEYS.orders,
+    orders.filter((o) => o.orgId !== orgId),
+  );
+
+  const wishlist = readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+  writeLocal(
+    STORAGE_KEYS.wishlist,
+    wishlist.filter((w) => w.orgId !== orgId),
+  );
+
+  return buildLocalAdminOverview();
+}
+
+export async function adminResetOrgPassword(
+  orgId: string,
+  newPassword: string,
+): Promise<AdminOverviewData> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ overview: AdminOverviewData }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'resetOrgPassword', orgId, newPassword }),
+    });
+    return res.overview;
+  }
+
+  const clean = newPassword.trim();
+  if (clean.length < 4) throw new Error('New org password must be at least 4 characters.');
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  writeLocal(
+    STORAGE_KEYS.orgs,
+    orgs.map((o) => (o.id === orgId ? { ...o, password: clean } : o)),
+  );
+  return buildLocalAdminOverview();
+}
+
+export async function adminRenameOrg(
+  orgId: string,
+  newName: string,
+): Promise<AdminOverviewData> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ overview: AdminOverviewData }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'renameOrg', orgId, newName }),
+    });
+    return res.overview;
+  }
+
+  const clean = newName.trim();
+  if (clean.length < 2) throw new Error('Org name must be at least 2 characters.');
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  if (orgs.some((o) => o.id !== orgId && o.name.trim().toLowerCase() === clean.toLowerCase())) {
+    throw new Error(`Another org is already named "${clean}".`);
+  }
+  writeLocal(
+    STORAGE_KEYS.orgs,
+    orgs.map((o) => (o.id === orgId ? { ...o, name: clean } : o)),
+  );
+  return buildLocalAdminOverview();
 }

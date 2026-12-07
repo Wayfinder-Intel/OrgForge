@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Building2, KeyRound, LogIn, Plus, ShieldCheck, X } from 'lucide-react';
+import { Building2, Eye, EyeOff, KeyRound, LogIn, Plus, ShieldCheck, X } from 'lucide-react';
 import type { OrgSummary } from '../types/ops';
 import type { StoreBackendMode } from '../data/wixStore';
 
@@ -32,9 +32,11 @@ export function AuthOrgGate({
   const joinableOrgs = allOrgs.filter((o) => !memberOrgIds.includes(o.id));
   const [selectedOrgId, setSelectedOrgId] = useState<string>(joinableOrgs[0]?.id ?? '');
   const [joinPassword, setJoinPassword] = useState('');
+  const [showJoinPassword, setShowJoinPassword] = useState(false);
 
   const [newOrgName, setNewOrgName] = useState('');
   const [newOrgPassword, setNewOrgPassword] = useState('');
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export function AuthOrgGate({
     setBusy(true);
     try {
       await onLocalSignIn(localName.trim(), localAdmin);
+      onClose?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed.');
     } finally {
@@ -93,7 +96,17 @@ export function AuthOrgGate({
   }
 
   const content = !signedInUsername ? (
-    <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+    <div className="relative w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+      {isModal && onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute top-4 right-4 rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-slate-400 hover:text-white"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
       <div className="text-center">
         <h1 className="font-display text-2xl font-bold tracking-wide text-slate-100">OrgForge</h1>
         <p className="mt-1.5 text-sm text-slate-400">
@@ -131,7 +144,10 @@ export function AuthOrgGate({
                 key={demo.name}
                 type="button"
                 disabled={busy}
-                onClick={() => void onLocalSignIn(demo.name, demo.admin)}
+                onClick={async () => {
+                  await onLocalSignIn(demo.name, demo.admin);
+                  onClose?.();
+                }}
                 className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-500/60"
               >
                 {demo.label}
@@ -266,14 +282,25 @@ export function AuthOrgGate({
                     <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                     <input
                       id="join-org-password"
-                      type="password"
+                      type={showJoinPassword ? 'text' : 'password'}
                       required
                       value={joinPassword}
                       onChange={(e) => setJoinPassword(e.target.value)}
                       placeholder="Enter org password"
-                      className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pr-3 pl-8 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pr-9 pl-8 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowJoinPassword((v) => !v)}
+                      aria-label={showJoinPassword ? 'Hide password' : 'Show password'}
+                      className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                    >
+                      {showJoinPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Passwords are case-sensitive. Click the eye icon to double-check.
+                  </p>
                 </div>
               </>
             )}
@@ -329,14 +356,22 @@ export function AuthOrgGate({
                 <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                 <input
                   id="create-org-password"
-                  type="password"
+                  type={showCreatePassword ? 'text' : 'password'}
                   required
                   minLength={4}
                   value={newOrgPassword}
                   onChange={(e) => setNewOrgPassword(e.target.value)}
                   placeholder="Min 4 characters"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pr-3 pl-8 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pr-9 pl-8 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowCreatePassword((v) => !v)}
+                  aria-label={showCreatePassword ? 'Hide password' : 'Show password'}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                >
+                  {showCreatePassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
           </div>

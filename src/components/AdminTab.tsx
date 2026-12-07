@@ -1,14 +1,35 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  Ban,
+  Building2,
   CheckCircle2,
+  Database,
   Download,
   Globe,
+  KeyRound,
+  Loader2,
+  Pencil,
   Plus,
   RefreshCw,
+  Search,
   ShieldAlert,
+  ShieldCheck,
+  Trash2,
   Upload,
+  UserCheck,
+  Users,
+  X,
 } from 'lucide-react';
-import type { BlueprintItem, CatalogSyncResult } from '../types/ops';
+import {
+  adminBanUsers,
+  adminDeleteOrg,
+  adminDeleteUsers,
+  adminRemoveUserFromOrg,
+  adminRenameOrg,
+  adminResetOrgPassword,
+  getAdminOverview,
+} from '../data/wixStore';
+import type { AdminOverviewData, BlueprintItem, CatalogSyncResult } from '../types/ops';
 import {
   SCUNPACKED_BLUEPRINTS_URL,
   parseCatalogImportText,
@@ -18,9 +39,36 @@ import {
 interface AdminTabProps {
   catalog: BlueprintItem[];
   onSyncCatalog: (incoming: BlueprintItem[]) => Promise<CatalogSyncResult>;
+  onOrgsOrUsersChanged?: () => void;
 }
 
-export function AdminTab({ catalog, onSyncCatalog }: AdminTabProps) {
+type AdminSection = 'users' | 'orgs' | 'catalog';
+type UserFilter = 'all' | 'active' | 'banned' | 'legacy';
+
+export function AdminTab({ catalog, onSyncCatalog, onOrgsOrUsersChanged }: AdminTabProps) {
+  const [section, setSection] = useState<AdminSection>('users');
+
+  // Admin moderation & org overview state
+  const [overview, setOverview] = useState<AdminOverviewData | null>(null);
+  const [loadingOverview, setLoadingOverview] = useState(true);
+  const [adminError, setAdminError] = useState<string | null>(null);
+  const [adminMessage, setAdminMessage] = useState<string | null>(null);
+  const [adminBusy, setAdminBusy] = useState(false);
+
+  // User moderation controls
+  const [userSearch, setUserSearch] = useState('');
+  const [userFilter, setUserFilter] = useState<UserFilter>('all');
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [banReason, setBanReason] = useState('');
+
+  // Org management controls
+  const [orgSearch, setOrgSearch] = useState('');
+  const [confirmDeleteOrgId, setConfirmDeleteOrgId] = useState<string | null>(null);
+  const [resetPwOrgId, setResetPwOrgId] = useState<string | null>(null);
+  const [resetPwValue, setResetPwValue] = useState('');
+  const [renameOrgId, setRenameOrgId] = useState<string | null>(null);
+  const [renameOrgValue, setRenameOrgValue] = useState('');
+
   const [stagedItems, setStagedItems] = useState<BlueprintItem[]>([]);
   const [stageLabel, setStageLabel] = useState<string | null>(null);
   const [remoteUrl, setRemoteUrl] = useState(SCUNPACKED_BLUEPRINTS_URL);
@@ -30,6 +78,162 @@ export function AdminTab({ catalog, onSyncCatalog }: AdminTabProps) {
   const [committing, setCommitting] = useState(false);
   const [syncResult, setSyncResult] = useState<CatalogSyncResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const loadOverview = useCallback(async () => {
+    setLoadingOverview(true);
+    setAdminError(null);
+    try {
+      const data = await getAdminOverview();
+      setOverview(data);
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'Failed to load admin overview.');
+    } finally {
+      setLoadingOverview(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const orgNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const o of overview?.orgs ?? []) {
+      map.set(o.id, o.name);
+    }
+    return map;
+  }, [overview]);
+
+  const filteredUsers = useMemo(() => {
+    const list = overview?.users ?? [];
+    const q = userSearch.trim().toLowerCase();
+    return list.filter((u) => {
+      if (userFilter === 'active' && (u.banned || u.isLegacy)) return false;
+      if (userFilter === 'banned' && !u.banned) return false;
+      if (userFilter === 'legacy' && !u.isLegacy) return false;
+      if (!q) return true;
+      return (
+        u.username.toLowerCase().includes(q) ||
+        u.discordId.toLowerCase().includes(q) ||
+        u.orgIds.some((id) => (orgNameById.get(id) ?? '').toLowerCase().includes(q))
+      );
+    });
+  }, [overview, userSearch, userFilter, orgNameById]);
+
+  const selectableVisibleUsers = useMemo(
+    () => filteredUsers.filter((u) => !u.isAdmin),
+    [filteredUsers],
+  );
+
+  const allVisibleSelected =
+    selectableVisibleUsers.length > 0 &&
+    selectableVisibleUsers.every((u) => selectedUserIds.has(u.id));
+
+  const filteredOrgs = useMemo(() => {
+    const list = overview?.orgs ?? [];
+    const q = orgSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (o) =>
+        o.name.toLowerCase().includes(q) ||
+        (o.ownerName ?? '').toLowerCase().includes(q) ||
+        o.members.some((m) => m.username.toLowerCase().includes(q)),
+    );
+  }, [overview, orgSearch]);
+
+  function toggleSelectUser(userId: string) {
+    setSelectedUserIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(userId)) next.delete(userId);
+      else next.add(userId);
+      return next;
+    });
+  }
+
+  function toggleSelectAllVisible() {
+    setSelectedUserIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const u of selectableVisibleUsers) next.delete(u.id);
+      } else {
+        for (const u of selectableVisibleUsers) next.add(u.id);
+      }
+      return next;
+    });
+  }
+
+  async function runAdminAction(fn: () => Promise<AdminOverviewData>, successText: string) {
+    setAdminBusy(true);
+    setAdminError(null);
+    setAdminMessage(null);
+    try {
+      const next = await fn();
+      setOverview(next);
+      setAdminMessage(successText);
+      onOrgsOrUsersChanged?.();
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'Admin action failed.');
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
+  async function handleBulkBan(ban: boolean) {
+    const ids = Array.from(selectedUserIds);
+    if (ids.length === 0) return;
+    await runAdminAction(
+      () => adminBanUsers(ids, ban, ban ? banReason : undefined),
+      ban
+        ? `Banned ${ids.length} selected user(s).`
+        : `Unbanned ${ids.length} selected user(s).`,
+    );
+    setSelectedUserIds(new Set());
+    if (ban) setBanReason('');
+  }
+
+  async function handleBulkDeleteUsers() {
+    const ids = Array.from(selectedUserIds);
+    if (ids.length === 0) return;
+    await runAdminAction(
+      () => adminDeleteUsers(ids),
+      `Deleted ${ids.length} user record(s).`,
+    );
+    setSelectedUserIds(new Set());
+  }
+
+  async function handleDeleteOrg(orgId: string, orgName: string) {
+    await runAdminAction(
+      () => adminDeleteOrg(orgId),
+      `Deleted org "${orgName}" and cleaned up its memberships and orders.`,
+    );
+    setConfirmDeleteOrgId(null);
+  }
+
+  async function handleResetOrgPassword(e: FormEvent, orgId: string, orgName: string) {
+    e.preventDefault();
+    if (resetPwValue.trim().length < 4) {
+      setAdminError('New org password must be at least 4 characters.');
+      return;
+    }
+    await runAdminAction(
+      () => adminResetOrgPassword(orgId, resetPwValue),
+      `Updated join password for "${orgName}".`,
+    );
+    setResetPwOrgId(null);
+    setResetPwValue('');
+  }
+
+  async function handleRenameOrg(e: FormEvent, orgId: string) {
+    e.preventDefault();
+    if (renameOrgValue.trim().length < 2) {
+      setAdminError('Org name must be at least 2 characters.');
+      return;
+    }
+    const clean = renameOrgValue.trim();
+    await runAdminAction(() => adminRenameOrg(orgId, clean), `Renamed org to "${clean}".`);
+    setRenameOrgId(null);
+    setRenameOrgValue('');
+  }
 
   // Manual quick-add blueprint state
   const [bpName, setBpName] = useState('');
@@ -198,31 +402,611 @@ export function AdminTab({ catalog, onSyncCatalog }: AdminTabProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-slate-100">
-              Admin — Patch-Day Blueprint Sync
-            </h2>
+            <h2 className="text-base font-semibold text-slate-100">Admin Control Panel</h2>
             <span className="inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
               <ShieldAlert className="h-3 w-3" />
               Owner-only · Locked via Discord Admin ID
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            Sync new Star Citizen patch blueprints into the master catalog ({catalog.length} active
-            blueprints). All blueprints in the master catalog appear on Orders, Wishlist, and log
-            reconciliation.
+            Manage users, enforce bans, moderate orgs &amp; passwords, and sync the master
+            Star Citizen blueprint catalog.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCatalog}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
-        >
-          <Download className="h-3.5 w-3.5" />
-          <span>Export Master JSON</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void loadOverview()}
+            disabled={loadingOverview}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingOverview ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCatalog}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export Master JSON</span>
+          </button>
+        </div>
       </div>
 
+      {/* Live Stats Strip */}
+      {overview && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {[
+            { label: 'Discord Users', value: overview.stats.discordUsers, accent: 'text-sky-300' },
+            {
+              label: 'Banned Users',
+              value: overview.stats.bannedUsers,
+              accent: overview.stats.bannedUsers > 0 ? 'text-rose-300' : 'text-slate-300',
+            },
+            { label: 'Active Orgs', value: overview.stats.totalOrgs, accent: 'text-emerald-300' },
+            { label: 'Active Orders', value: overview.stats.activeOrders, accent: 'text-amber-300' },
+            { label: 'Catalog BPs', value: catalog.length, accent: 'text-slate-200' },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2.5"
+            >
+              <div className="text-[11px] font-medium text-slate-400">{stat.label}</div>
+              <div className={`font-mono-tech mt-0.5 text-lg font-bold ${stat.accent}`}>
+                {stat.value}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Sub-navigation */}
+      <div className="flex flex-wrap gap-1.5 rounded-lg border border-slate-800 bg-slate-900 p-1">
+        {(
+          [
+            {
+              id: 'users',
+              label: 'Users & Bans',
+              count: overview?.stats.totalUsers,
+              icon: Users,
+            },
+            {
+              id: 'orgs',
+              label: 'Orgs & Passwords',
+              count: overview?.stats.totalOrgs,
+              icon: Building2,
+            },
+            {
+              id: 'catalog',
+              label: 'Patch-Day Catalog Sync',
+              count: catalog.length,
+              icon: Database,
+            },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = section === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSection(tab.id)}
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition sm:text-sm ${
+                active ? 'bg-slate-800 text-slate-100' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Icon className={`h-4 w-4 ${active ? 'text-sky-400' : ''}`} />
+              <span>{tab.label}</span>
+              {typeof tab.count === 'number' && (
+                <span className="font-mono-tech rounded bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-400">
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {adminError && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+          {adminError}
+        </div>
+      )}
+      {adminMessage && (
+        <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+          {adminMessage}
+        </div>
+      )}
+
+      {/* SECTION 1: USERS & BANS */}
+      {section === 'users' && (
+        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search username, Discord ID, or org..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1 rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'active', label: 'Active' },
+                  { id: 'banned', label: 'Banned' },
+                  { id: 'legacy', label: 'Legacy' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setUserFilter(f.id)}
+                  className={`rounded-md px-2.5 py-1 font-medium ${
+                    userFilter === f.id
+                      ? 'bg-slate-800 text-slate-100'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Bulk Action Bar */}
+          {selectedUserIds.size > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-amber-100">
+                <span className="font-semibold">{selectedUserIds.size} user(s) selected</span>
+                <input
+                  type="text"
+                  value={banReason}
+                  onChange={(e) => setBanReason(e.target.value)}
+                  placeholder="Optional ban reason..."
+                  className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={adminBusy}
+                  onClick={() => void handleBulkBan(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-rose-400 disabled:opacity-50"
+                >
+                  <Ban className="h-3.5 w-3.5" />
+                  <span>Ban Selected</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={adminBusy}
+                  onClick={() => void handleBulkBan(false)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  <UserCheck className="h-3.5 w-3.5" />
+                  <span>Unban Selected</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={adminBusy}
+                  onClick={() => void handleBulkDeleteUsers()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-slate-950 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/15 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete Records</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {loadingOverview && !overview ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+              <span>Loading users...</span>
+            </div>
+          ) : filteredUsers.length === 0 ? (
+            <p className="py-8 text-center text-xs text-slate-400">
+              No users match the current filter.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-slate-800">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-800 bg-slate-950/70 text-[11px] uppercase tracking-wide text-slate-400">
+                  <tr>
+                    <th className="w-9 px-3 py-2.5">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all visible users"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        className="rounded border-slate-700 bg-slate-950 text-sky-500"
+                      />
+                    </th>
+                    <th className="px-3 py-2.5">User</th>
+                    <th className="px-3 py-2.5">Orgs</th>
+                    <th className="px-3 py-2.5">BPs</th>
+                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80">
+                  {filteredUsers.map((u) => {
+                    const checked = selectedUserIds.has(u.id);
+                    return (
+                      <tr
+                        key={u.id}
+                        className={u.banned ? 'bg-rose-950/20' : 'hover:bg-slate-950/40'}
+                      >
+                        <td className="px-3 py-2.5">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${u.username}`}
+                            disabled={u.isAdmin}
+                            checked={checked}
+                            onChange={() => toggleSelectUser(u.id)}
+                            className="rounded border-slate-700 bg-slate-950 text-sky-500 disabled:opacity-30"
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-2">
+                            {u.avatarUrl ? (
+                              <img
+                                src={u.avatarUrl}
+                                alt={u.username}
+                                className="h-6 w-6 rounded-full"
+                              />
+                            ) : (
+                              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-slate-300">
+                                {u.username.slice(0, 1).toUpperCase()}
+                              </div>
+                            )}
+                            <div>
+                              <div className="flex items-center gap-1.5 font-semibold text-slate-100">
+                                <span>{u.username}</span>
+                                {u.isAdmin && (
+                                  <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                                    <ShieldCheck className="h-2.5 w-2.5" />
+                                    Admin
+                                  </span>
+                                )}
+                                {u.isLegacy && (
+                                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                                    Legacy
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-mono-tech text-[10px] text-slate-500">
+                                {u.discordId || 'No Discord ID (pre-OAuth)'}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {u.orgIds.length === 0 ? (
+                            <span className="text-slate-500">No org</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {u.orgIds.map((oid) => (
+                                <span
+                                  key={oid}
+                                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-300"
+                                >
+                                  <span>{orgNameById.get(oid) ?? oid.slice(0, 8)}</span>
+                                  <button
+                                    type="button"
+                                    disabled={adminBusy}
+                                    title={`Remove ${u.username} from ${orgNameById.get(oid) ?? 'org'}`}
+                                    onClick={() =>
+                                      void runAdminAction(
+                                        () => adminRemoveUserFromOrg(u.id, oid),
+                                        `Removed ${u.username} from ${orgNameById.get(oid) ?? 'org'}.`,
+                                      )
+                                    }
+                                    className="text-slate-500 hover:text-rose-300"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="font-mono-tech px-3 py-2.5 text-slate-300">
+                          {u.blueprintCount}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {u.banned ? (
+                            <div>
+                              <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-2 py-0.5 text-[11px] font-medium text-rose-300">
+                                <Ban className="h-3 w-3" />
+                                Banned
+                              </span>
+                              {u.bannedReason && (
+                                <div className="mt-0.5 text-[10px] text-rose-300/80">
+                                  {u.bannedReason}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
+                              Active
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          {!u.isAdmin && (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={adminBusy}
+                                onClick={() =>
+                                  void runAdminAction(
+                                    () => adminBanUsers([u.id], !u.banned),
+                                    u.banned
+                                      ? `Unbanned ${u.username}.`
+                                      : `Banned ${u.username}.`,
+                                  )
+                                }
+                                className={`rounded-md px-2 py-1 text-[11px] font-medium ${
+                                  u.banned
+                                    ? 'bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                                    : 'bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
+                                }`}
+                              >
+                                {u.banned ? 'Unban' : 'Ban'}
+                              </button>
+                              {u.isLegacy && (
+                                <button
+                                  type="button"
+                                  disabled={adminBusy}
+                                  title="Delete legacy user row"
+                                  onClick={() =>
+                                    void runAdminAction(
+                                      () => adminDeleteUsers([u.id]),
+                                      `Deleted legacy record "${u.username}".`,
+                                    )
+                                  }
+                                  className="rounded-md border border-slate-700 bg-slate-950 p-1 text-slate-400 hover:border-rose-500/50 hover:text-rose-300"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SECTION 2: ORGS & PASSWORDS */}
+      {section === 'orgs' && (
+        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+          <div className="relative max-w-md">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={orgSearch}
+              onChange={(e) => setOrgSearch(e.target.value)}
+              placeholder="Search orgs, owners, or members..."
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+            />
+          </div>
+
+          {loadingOverview && !overview ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+              <span>Loading orgs...</span>
+            </div>
+          ) : filteredOrgs.length === 0 ? (
+            <p className="py-8 text-center text-xs text-slate-400">No orgs found.</p>
+          ) : (
+            <div className="space-y-3">
+              {filteredOrgs.map((org) => (
+                <div
+                  key={org.id}
+                  className="rounded-xl border border-slate-800 bg-slate-950/70 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Building2 className="h-4 w-4 text-sky-400" />
+                        <h3 className="text-sm font-semibold text-slate-100">{org.name}</h3>
+                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                          {org.memberCount} member{org.memberCount === 1 ? '' : 's'}
+                        </span>
+                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                          {org.activeOrderCount} active / {org.orderCount} orders
+                        </span>
+                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                          {org.wishlistCount} wishlist
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Created by {org.ownerName ?? org.ownerDiscordId ?? 'Unknown'} ·{' '}
+                        {new Date(org.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetPwOrgId(resetPwOrgId === org.id ? null : org.id);
+                          setResetPwValue('');
+                          setRenameOrgId(null);
+                          setConfirmDeleteOrgId(null);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-500/50"
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-sky-400" />
+                        <span>Reset Password</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRenameOrgId(renameOrgId === org.id ? null : org.id);
+                          setRenameOrgValue(org.name);
+                          setResetPwOrgId(null);
+                          setConfirmDeleteOrgId(null);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Rename</span>
+                      </button>
+
+                      {confirmDeleteOrgId === org.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={adminBusy}
+                            onClick={() => void handleDeleteOrg(org.id, org.name)}
+                            className="rounded-lg bg-rose-500 px-2.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-rose-400 disabled:opacity-50"
+                          >
+                            Confirm Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteOrgId(null)}
+                            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-300"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeleteOrgId(org.id);
+                            setResetPwOrgId(null);
+                            setRenameOrgId(null);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete Org</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Inline Reset Password form */}
+                  {resetPwOrgId === org.id && (
+                    <form
+                      onSubmit={(e) => void handleResetOrgPassword(e, org.id, org.name)}
+                      className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/5 p-3"
+                    >
+                      <input
+                        type="text"
+                        required
+                        minLength={4}
+                        value={resetPwValue}
+                        onChange={(e) => setResetPwValue(e.target.value)}
+                        placeholder="Enter new join password (min 4 chars)"
+                        className="min-w-[220px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={adminBusy}
+                        className="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+                      >
+                        Save New Password
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setResetPwOrgId(null)}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Inline Rename form */}
+                  {renameOrgId === org.id && (
+                    <form
+                      onSubmit={(e) => void handleRenameOrg(e, org.id)}
+                      className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/80 p-3"
+                    >
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        value={renameOrgValue}
+                        onChange={(e) => setRenameOrgValue(e.target.value)}
+                        placeholder="New org name"
+                        className="min-w-[220px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={adminBusy}
+                        className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                      >
+                        Save Name
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRenameOrgId(null)}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Member chips */}
+                  {org.members.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2.5">
+                      <span className="text-[11px] text-slate-500">Members:</span>
+                      {org.members.map((m) => (
+                        <span
+                          key={m.id}
+                          className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] ${
+                            m.banned
+                              ? 'bg-rose-500/15 text-rose-300 line-through'
+                              : 'bg-slate-900 text-slate-300'
+                          }`}
+                        >
+                          <span>{m.username}</span>
+                          <button
+                            type="button"
+                            disabled={adminBusy}
+                            title={`Remove ${m.username} from ${org.name}`}
+                            onClick={() =>
+                              void runAdminAction(
+                                () => adminRemoveUserFromOrg(m.id, org.id),
+                                `Removed ${m.username} from ${org.name}.`,
+                              )
+                            }
+                            className="text-slate-500 hover:text-rose-300"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SECTION 3: PATCH-DAY BLUEPRINT SYNC */}
+      {section === 'catalog' && (
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Left: Patch-Day Import (JSON / CSV / Remote URL / Sample Pack) */}
         <section className="space-y-4 xl:col-span-7">
@@ -491,6 +1275,7 @@ export function AdminTab({ catalog, onSyncCatalog }: AdminTabProps) {
           </div>
         </aside>
       </div>
+      )}
     </div>
   );
 }
