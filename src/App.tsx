@@ -282,6 +282,9 @@ export function App() {
   async function handleRemoveMinerBlueprint(minerId: string, blueprintId: string) {
     const updated = await removeMinerBlueprint(minerId, blueprintId, activeOrgId);
     setMiners((prev) => prev.map((m) => (m.id === minerId ? updated : m)));
+    if (activeOrgId) {
+      void refreshBoard(activeOrgId);
+    }
   }
 
   async function handleCreateOrder(input: CreateOrderInput) {

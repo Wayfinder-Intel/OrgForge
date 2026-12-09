@@ -656,6 +656,15 @@ export async function removeMinerBlueprint(
   const next = [...miners];
   next[idx] = updated;
   writeLocal(STORAGE_KEYS.miners, next);
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const ownerUser = users.find(
+    (u) =>
+      (existing.discordId && u.discordId === existing.discordId) ||
+      u.username.trim().toLowerCase() === existing.name.trim().toLowerCase(),
+  );
+  reconcileLocalOrphanedOrgOrders(ownerUser ? ownerUser.orgIds : orgId ? [orgId] : ['org-vanguard']);
+
   return updated;
 }
 
@@ -1069,6 +1078,10 @@ export async function adminBanUsers(
       : u,
   );
   writeLocal(STORAGE_KEYS.users, nextUsers);
+  if (ban) {
+    const affectedOrgIds = users.filter((u) => idSet.has(u.id)).flatMap((u) => u.orgIds);
+    reconcileLocalOrphanedOrgOrders(affectedOrgIds);
+  }
   return buildLocalAdminOverview();
 }
 
@@ -1138,6 +1151,7 @@ export async function adminRemoveUserFromOrg(
     return { ...u, orgIds: nextOrgIds, activeOrgId: nextActive };
   });
   writeLocal(STORAGE_KEYS.users, nextUsers);
+  reconcileLocalOrphanedOrgOrders([orgId]);
   return buildLocalAdminOverview();
 }
 
@@ -1414,6 +1428,7 @@ export async function kickOrgMember(orgId: string, userId: string): Promise<OrgM
         : o,
     ),
   );
+  reconcileLocalOrphanedOrgOrders([orgId]);
   return buildLocalOrgManageData(orgId);
 }
 
@@ -1552,4 +1567,116 @@ export async function clearNotifications(): Promise<UserNotification[]> {
   );
   writeLocal(STORAGE_KEYS.users, nextUsers);
   return [];
+}
+
+function reconcileLocalOrphanedOrgOrders(orgIds: string[]): void {
+  const uniqueOrgIds = Array.from(new Set(orgIds.map((id) => id.trim()).filter(Boolean)));
+  if (uniqueOrgIds.length === 0) return;
+
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const miners = readLocal<MinerProfile[]>(STORAGE_KEYS.miners, SEED_MINERS);
+  let orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  let wishlist = readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+  const now = new Date().toISOString();
+  let ordersChanged = false;
+  let wishlistChanged = false;
+
+  for (const orgId of uniqueOrgIds) {
+    const activeMembers = users.filter((u) => !u.banned && u.orgIds.includes(orgId));
+    const memberDiscordIds = new Set(activeMembers.map((u) => u.discordId).filter(Boolean));
+    const memberUsernames = new Set(activeMembers.map((u) => u.username.trim().toLowerCase()));
+
+    const orgMiners = miners.filter(
+      (m) =>
+        (m.discordId && memberDiscordIds.has(m.discordId)) ||
+        memberUsernames.has(m.name.trim().toLowerCase()),
+    );
+
+    const availableBpIds = new Set<string>();
+    const holdersByBp = new Map<string, Set<string>>();
+    for (const m of orgMiners) {
+      for (const bpId of m.blueprintIds) {
+        availableBpIds.add(bpId);
+        const set = holdersByBp.get(bpId) ?? new Set<string>();
+        if (m.discordId) set.add(m.discordId);
+        set.add(m.name.trim().toLowerCase());
+        holdersByBp.set(bpId, set);
+      }
+    }
+
+    const nextOrders: CraftingOrder[] = [];
+    for (const order of orders) {
+      if (order.orgId !== orgId || (order.status !== 'Queued' && order.status !== 'Claimed')) {
+        nextOrders.push(order);
+        continue;
+      }
+
+      if (!availableBpIds.has(order.blueprintId)) {
+        ordersChanged = true;
+        const alreadyWishlisted = wishlist.some(
+          (w) =>
+            w.orgId === orgId &&
+            w.blueprintId === order.blueprintId &&
+            ((order.requesterDiscordId && w.requesterDiscordId === order.requesterDiscordId) ||
+              w.requesterName.trim().toLowerCase() === order.requesterName.trim().toLowerCase()),
+        );
+        if (!alreadyWishlisted) {
+          const cleanNote = order.note.replace(/\s*\(auto-ordered from wishlist\)\s*/gi, '').trim();
+          const wishNote = cleanNote
+            ? `${cleanNote} (moved from order — no crafter available)`
+            : 'Moved from order — no crafter currently holds this BP';
+          wishlist = [
+            {
+              id: `wish-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+              orgId,
+              blueprintId: order.blueprintId,
+              itemName: order.itemName,
+              requesterName: order.requesterName,
+              requesterDiscordId: order.requesterDiscordId,
+              note: wishNote,
+              createdAt: now,
+            },
+            ...wishlist,
+          ];
+          wishlistChanged = true;
+        }
+        pushLocalNotifications(
+          {
+            discordIds: order.requesterDiscordId ? [order.requesterDiscordId] : [],
+            usernames: !order.requesterDiscordId ? [order.requesterName] : [],
+          },
+          {
+            kind: 'order_wishlisted',
+            message: `Your order for ${order.quantity}× ${order.itemName} was moved to the Wishlist because no crafter in your org currently holds this blueprint.`,
+            orgId,
+          },
+        );
+      } else if (order.status === 'Claimed' && order.assignedCrafter) {
+        const holders = holdersByBp.get(order.blueprintId);
+        const crafterStillEligible = Boolean(
+          holders &&
+            ((order.assignedCrafterDiscordId && holders.has(order.assignedCrafterDiscordId)) ||
+              holders.has(order.assignedCrafter.trim().toLowerCase())),
+        );
+        if (!crafterStillEligible) {
+          ordersChanged = true;
+          nextOrders.push({
+            ...order,
+            status: 'Queued',
+            assignedCrafter: undefined,
+            assignedCrafterDiscordId: undefined,
+            updatedAt: now,
+          });
+        } else {
+          nextOrders.push(order);
+        }
+      } else {
+        nextOrders.push(order);
+      }
+    }
+    orders = nextOrders;
+  }
+
+  if (ordersChanged) writeLocal(STORAGE_KEYS.orders, orders);
+  if (wishlistChanged) writeLocal(STORAGE_KEYS.wishlist, wishlist);
 }

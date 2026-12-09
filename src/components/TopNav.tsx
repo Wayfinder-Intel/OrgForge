@@ -320,7 +320,9 @@ export function TopNav({
                                   ? CheckCircle2
                                   : n.kind === 'wishlist_unlocked'
                                     ? BookmarkCheck
-                                    : UserPlus;
+                                    : n.kind === 'order_wishlisted'
+                                      ? Bookmark
+                                      : UserPlus;
                           const iconTint =
                             n.kind === 'order_claimed'
                               ? 'bg-emerald-500/15 text-emerald-300'
@@ -330,7 +332,9 @@ export function TopNav({
                                   ? 'bg-sky-500/15 text-sky-300'
                                   : n.kind === 'wishlist_unlocked'
                                     ? 'bg-amber-500/20 text-amber-200'
-                                    : 'bg-indigo-500/15 text-indigo-300';
+                                    : n.kind === 'order_wishlisted'
+                                      ? 'bg-amber-500/15 text-amber-300'
+                                      : 'bg-indigo-500/15 text-indigo-300';
                           return (
                             <button
                               key={n.id}
@@ -340,6 +344,9 @@ export function TopNav({
                                 if (n.kind === 'member_joined' && canManageActiveOrg) {
                                   setNotifOpen(false);
                                   onOpenOrgAdminModal();
+                                } else if (n.kind === 'order_wishlisted') {
+                                  setNotifOpen(false);
+                                  onChangeMode('wishlist');
                                 } else if (
                                   n.kind === 'order_claimed' ||
                                   n.kind === 'order_crafted' ||

@@ -48,6 +48,7 @@ export type NotificationKind =
   | 'order_crafted'
   | 'order_delivered'
   | 'wishlist_unlocked'
+  | 'order_wishlisted'
   | 'member_joined';
 
 export interface UserNotification {

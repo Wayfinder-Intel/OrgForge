@@ -16,6 +16,7 @@ import {
   mapOrgUser,
   mapWishlist,
   queryAll,
+  reconcileOrphanedOrgOrders,
 } from './_lib/wixServer';
 
 interface AdminPostBody {
@@ -173,11 +174,15 @@ export default async function handler(req: Request): Promise<Response> {
       const idSet = new Set(ids);
       let updatedCount = 0;
 
+      const affectedOrgIds: string[] = [];
       for (const doc of userDocs) {
         if (!idSet.has(doc._id)) continue;
         const discordId = String(doc.discordId ?? '');
         if (ban && discordId && isAdminDiscordId(discordId)) {
           return jsonResponse({ error: 'You cannot ban an admin account.' }, 400);
+        }
+        if (ban) {
+          affectedOrgIds.push(...mapOrgUser(doc).orgIds);
         }
         await wixClient.items.update(COLLECTIONS.users, {
           ...doc,
@@ -187,6 +192,10 @@ export default async function handler(req: Request): Promise<Response> {
           bannedReason: ban ? reason : '',
         });
         updatedCount += 1;
+      }
+
+      if (ban && affectedOrgIds.length > 0) {
+        await reconcileOrphanedOrgOrders(wixClient, affectedOrgIds);
       }
 
       const overview = await buildAdminOverview(wixClient);
@@ -203,14 +212,20 @@ export default async function handler(req: Request): Promise<Response> {
       const idSet = new Set(ids);
       let deletedCount = 0;
 
+      const affectedOrgIds: string[] = [];
       for (const doc of userDocs) {
         if (!idSet.has(doc._id)) continue;
         const discordId = String(doc.discordId ?? '');
         if (discordId && isAdminDiscordId(discordId)) {
           return jsonResponse({ error: 'You cannot delete an admin account.' }, 400);
         }
+        affectedOrgIds.push(...mapOrgUser(doc).orgIds);
         await wixClient.items.remove(COLLECTIONS.users, doc._id);
         deletedCount += 1;
+      }
+
+      if (affectedOrgIds.length > 0) {
+        await reconcileOrphanedOrgOrders(wixClient, affectedOrgIds);
       }
 
       const overview = await buildAdminOverview(wixClient);
@@ -250,6 +265,8 @@ export default async function handler(req: Request): Promise<Response> {
         activeOrgId: nextActive,
       });
 
+      await reconcileOrphanedOrgOrders(wixClient, [orgId]);
+
       const overview = await buildAdminOverview(wixClient);
       return jsonResponse({ overview });
     }
@@ -278,6 +295,8 @@ export default async function handler(req: Request): Promise<Response> {
         orgIds: nextOrgIds,
         activeOrgId: nextActive,
       });
+
+      await reconcileOrphanedOrgOrders(wixClient, [orgId]);
 
       const overview = await buildAdminOverview(wixClient);
       return jsonResponse({ overview });

@@ -17,6 +17,7 @@ import {
   parseJsonArray,
   pushUserNotifications,
   queryAll,
+  reconcileOrphanedOrgOrders,
 } from './_lib/wixServer';
 
 export default async function handler(req: Request): Promise<Response> {
@@ -567,6 +568,10 @@ export default async function handler(req: Request): Promise<Response> {
         blueprintIds: nextBps,
         updatedAt: now,
       });
+
+      // If this crafter was the last holder of that BP in any of their orgs, move active orders to Wishlist
+      await reconcileOrphanedOrgOrders(wixClient, user.orgIds);
+
       return jsonResponse({ miner: mapMiner(updated as Record<string, unknown>) });
     }
 

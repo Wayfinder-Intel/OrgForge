@@ -17,6 +17,7 @@ import {
   parseJsonArray,
   pushUserNotifications,
   queryAll,
+  reconcileOrphanedOrgOrders,
 } from './_lib/wixServer';
 
 interface OrgsPostBody {
@@ -362,6 +363,7 @@ export default async function handler(req: Request): Promise<Response> {
         orgIds: nextOrgIds,
         activeOrgId: nextActive,
       })) as Record<string, unknown>;
+      await reconcileOrphanedOrgOrders(wixClient, [orgId]);
       return jsonResponse({ user: mapOrgUser(updatedUserDoc) });
     }
 
@@ -442,6 +444,8 @@ export default async function handler(req: Request): Promise<Response> {
           adminDiscordIds: adminIds.filter((id) => id !== targetUser.discordId),
         })) as Record<string, unknown> & { _id: string };
       }
+
+      await reconcileOrphanedOrgOrders(wixClient, [orgId]);
 
       const data = await buildOrgManageData(wixClient, latestOrgDoc, session.discordId, globalAdmin);
       return jsonResponse(data);

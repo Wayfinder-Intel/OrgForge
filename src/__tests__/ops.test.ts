@@ -631,6 +631,61 @@ describe('claimOrder blueprint enforcement', () => {
     const cleared = await clearNotifications();
     expect(cleared).toHaveLength(0);
   });
+
+  it('converts orphaned Queued/Claimed orders to Wishlist when sole crafter removes BP or leaves org, but preserves Crafted orders', async () => {
+    // Bob is the sole holder of bp-quadracell-js300 in org-vanguard (ord-103 is Queued for Kaelen).
+    // Also create a second order for bp-quadracell-js300 and mark it Crafted to verify Crafted orders stay untouched.
+    await registerUser('Sora');
+    const craftedOrder = await createOrder({
+      orgId: 'org-vanguard',
+      blueprintId: 'bp-quadracell-js300',
+      quantity: 1,
+      requesterName: 'Sora',
+      note: 'Already built',
+    });
+    await updateOrderStatus(craftedOrder.id, 'Crafted', 'Bob');
+
+    // Bob removes bp-quadracell-js300 from his profile -> ord-103 moves to Wishlist, craftedOrder stays Crafted
+    await removeMinerBlueprint('miner-bob', 'bp-quadracell-js300', 'org-vanguard');
+
+    const ordersAfterRemove = await getOrders();
+    expect(ordersAfterRemove.some((o) => o.id === 'ord-103')).toBe(false);
+    expect(
+      ordersAfterRemove.find((o) => o.id === craftedOrder.id)?.status,
+    ).toBe('Crafted');
+
+    const wishlistAfterRemove = await getWishlist();
+    expect(
+      wishlistAfterRemove.some(
+        (w) =>
+          w.orgId === 'org-vanguard' &&
+          w.blueprintId === 'bp-quadracell-js300' &&
+          w.requesterName === 'Kaelen',
+      ),
+    ).toBe(true);
+
+    // Kaelen received an order_wishlisted notification
+    await registerUser('Kaelen');
+    const kaelenSession = await getAuthSession();
+    expect(
+      kaelenSession.user?.notifications?.some((n) => n.kind === 'order_wishlisted'),
+    ).toBe(true);
+
+    // Booting Alice (sole holder of bp-vk00 in org-vanguard) moves ord-105 (VK-00) to Wishlist
+    await registerUser('Alice');
+    const overview = await getAdminOverview();
+    const bobUser = overview.users.find((u) => u.username === 'Bob');
+    expect(bobUser).toBeTruthy();
+    // Bob is the sole holder of bp-quadracell-js300 in org-stanton-miners (ord-201); removing Bob from Stanton Miners moves ord-201 to Wishlist
+    await registerMiner({ name: 'Bob', blueprintIds: ['bp-quadracell-js300'] });
+    await adminRemoveUserFromOrg(bobUser!.id, 'org-stanton-miners');
+
+    const stantonBoard = await getOrgBoardData('org-stanton-miners');
+    expect(stantonBoard.orders.some((o) => o.id === 'ord-201')).toBe(false);
+    expect(
+      stantonBoard.wishlist.some((w) => w.blueprintId === 'bp-quadracell-js300'),
+    ).toBe(true);
+  });
 });
 
 describe('Netlify session crypto & org password hashing', () => {

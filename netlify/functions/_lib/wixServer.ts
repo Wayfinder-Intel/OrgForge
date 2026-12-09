@@ -282,3 +282,126 @@ export async function pushUserNotifications(
     // Non-fatal: never fail the primary action if a notification write errors
   }
 }
+
+/**
+ * Checks each affected org for Queued/Claimed orders whose blueprint no longer has
+ * any remaining crafter in that org. Converts those orphaned orders into Wishlist
+ * entries and notifies their requesters. Never touches Crafted or Delivered orders.
+ * Also unclaims any Claimed order whose assigned crafter is no longer in the org
+ * (when another crafter in the org still holds the blueprint).
+ */
+export async function reconcileOrphanedOrgOrders(
+  client: ReturnType<typeof getWixServerClient>,
+  orgIds: string[],
+): Promise<void> {
+  const uniqueOrgIds = Array.from(new Set(orgIds.map((id) => id.trim()).filter(Boolean)));
+  if (uniqueOrgIds.length === 0) return;
+
+  const [userDocs, minerDocs, orderDocs, wishlistDocs] = await Promise.all([
+    queryAll(client, COLLECTIONS.users),
+    queryAll(client, COLLECTIONS.miners),
+    queryAll(client, COLLECTIONS.orders),
+    queryAll(client, COLLECTIONS.wishlist),
+  ]);
+
+  const allUsers = userDocs.map(mapOrgUser);
+  const allMiners = minerDocs.map(mapMiner);
+  const allOrders = orderDocs.map(mapOrder);
+  const allWishlist = wishlistDocs.map(mapWishlist);
+  const now = new Date().toISOString();
+
+  for (const orgId of uniqueOrgIds) {
+    const activeMembers = allUsers.filter((u) => !u.banned && u.orgIds.includes(orgId));
+    const memberDiscordIds = new Set(activeMembers.map((u) => u.discordId).filter(Boolean));
+    const memberUsernames = new Set(activeMembers.map((u) => u.username.trim().toLowerCase()));
+
+    const orgMiners = allMiners.filter(
+      (m) =>
+        (m.discordId && memberDiscordIds.has(m.discordId)) ||
+        memberUsernames.has(m.name.trim().toLowerCase()),
+    );
+
+    const availableBpIds = new Set<string>();
+    const holdersByBp = new Map<string, Set<string>>();
+    for (const m of orgMiners) {
+      for (const bpId of m.blueprintIds) {
+        availableBpIds.add(bpId);
+        const set = holdersByBp.get(bpId) ?? new Set<string>();
+        if (m.discordId) set.add(m.discordId);
+        set.add(m.name.trim().toLowerCase());
+        holdersByBp.set(bpId, set);
+      }
+    }
+
+    const orgActiveOrders = allOrders.filter(
+      (o) => o.orgId === orgId && (o.status === 'Queued' || o.status === 'Claimed'),
+    );
+
+    for (const order of orgActiveOrders) {
+      if (!availableBpIds.has(order.blueprintId)) {
+        // No crafter in this org holds this BP anymore -> move order to Wishlist
+        const alreadyWishlisted = allWishlist.some(
+          (w) =>
+            w.orgId === orgId &&
+            w.blueprintId === order.blueprintId &&
+            ((order.requesterDiscordId && w.requesterDiscordId === order.requesterDiscordId) ||
+              w.requesterName.trim().toLowerCase() === order.requesterName.trim().toLowerCase()),
+        );
+
+        if (!alreadyWishlisted) {
+          const cleanNote = order.note.replace(/\s*\(auto-ordered from wishlist\)\s*/gi, '').trim();
+          const wishNote = cleanNote
+            ? `${cleanNote} (moved from order — no crafter available)`
+            : 'Moved from order — no crafter currently holds this BP';
+
+          const inserted = (await client.items.insert(COLLECTIONS.wishlist, {
+            orgId,
+            blueprintId: order.blueprintId,
+            itemName: order.itemName,
+            requesterName: order.requesterName,
+            requesterDiscordId: order.requesterDiscordId ?? '',
+            note: wishNote,
+            createdAt: now,
+          } as never)) as Record<string, unknown>;
+          allWishlist.push(mapWishlist(inserted));
+        }
+
+        await client.items.remove(COLLECTIONS.orders, order.id);
+
+        await pushUserNotifications(
+          client,
+          {
+            discordIds: order.requesterDiscordId ? [order.requesterDiscordId] : [],
+            usernames: !order.requesterDiscordId ? [order.requesterName] : [],
+          },
+          {
+            kind: 'order_wishlisted',
+            message: `Your order for ${order.quantity}× ${order.itemName} was moved to the Wishlist because no crafter in your org currently holds this blueprint.`,
+            orgId,
+          },
+        );
+      } else if (order.status === 'Claimed' && order.assignedCrafter) {
+        // Another crafter still holds this BP, but check if the assigned crafter left or removed their BP
+        const holders = holdersByBp.get(order.blueprintId);
+        const crafterStillEligible = Boolean(
+          holders &&
+            ((order.assignedCrafterDiscordId && holders.has(order.assignedCrafterDiscordId)) ||
+              holders.has(order.assignedCrafter.trim().toLowerCase())),
+        );
+        if (!crafterStillEligible) {
+          const rawDoc = orderDocs.find((d) => d._id === order.id);
+          if (rawDoc) {
+            await client.items.update(COLLECTIONS.orders, {
+              ...rawDoc,
+              _id: rawDoc._id,
+              status: 'Queued',
+              assignedCrafter: '',
+              assignedCrafterDiscordId: '',
+              updatedAt: now,
+            });
+          }
+        }
+      }
+    }
+  }
+}
