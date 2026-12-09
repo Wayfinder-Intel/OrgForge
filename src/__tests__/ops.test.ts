@@ -595,7 +595,20 @@ describe('claimOrder blueprint enforcement', () => {
     expect(kaelenAfter.user?.notifications?.some((n) => n.kind === 'order_crafted')).toBe(true);
     expect(kaelenAfter.user?.notifications?.some((n) => n.kind === 'order_delivered')).toBe(true);
 
-    // 3. Mark read and clear
+    // 3. Kaelen wishlists bp-mirage, Alice unlocks bp-mirage -> Kaelen gets wishlist_unlocked notification
+    await registerUser('Kaelen');
+    await addWishlistEntry({ blueprintId: 'bp-mirage', requesterName: 'Kaelen', orgId: 'org-vanguard' });
+    await registerUser('Alice');
+    await registerMiner({ name: 'Alice', blueprintIds: ['bp-mirage'] });
+    await registerUser('Kaelen');
+    const kaelenWish = await getAuthSession();
+    expect(
+      kaelenWish.user?.notifications?.some(
+        (n) => n.kind === 'wishlist_unlocked' && n.message.includes('Alice can now craft Mirage'),
+      ),
+    ).toBe(true);
+
+    // 4. Mark read and clear
     const readList = await markNotificationsRead();
     expect(readList.every((n) => n.read)).toBe(true);
     const cleared = await clearNotifications();

@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Bookmark,
+  BookmarkCheck,
   BookOpen,
   Building2,
   CheckCheck,
   CheckCircle2,
   Hammer,
   Hand,
+  Info,
   LogIn,
   LogOut,
   Pickaxe,
@@ -47,6 +49,7 @@ interface TopNavProps {
   onOpenOrgModal: () => void;
   onOpenOrgAdminModal: () => void;
   onOpenSignInModal: () => void;
+  onOpenAboutModal: () => void;
   onLogout: () => void;
   notifications: UserNotification[];
   onMarkNotificationsRead: (ids?: string[]) => void;
@@ -73,6 +76,7 @@ export function TopNav({
   onOpenOrgModal,
   onOpenOrgAdminModal,
   onOpenSignInModal,
+  onOpenAboutModal,
   onLogout,
   notifications,
   onMarkNotificationsRead,
@@ -162,6 +166,15 @@ export function TopNav({
             <h1 className="font-display text-lg font-bold tracking-wide text-slate-100 sm:text-xl">
               OrgForge
             </h1>
+            <button
+              type="button"
+              onClick={onOpenAboutModal}
+              title="About OrgForge & Changelog"
+              className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-400 transition hover:border-sky-500/50 hover:text-sky-200"
+            >
+              <Info className="h-3 w-3" />
+              <span>v1.0</span>
+            </button>
             {backendMode === 'local' && (
               <span className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-400">
                 Local Preview
@@ -305,7 +318,9 @@ export function TopNav({
                                 ? Hammer
                                 : n.kind === 'order_delivered'
                                   ? CheckCircle2
-                                  : UserPlus;
+                                  : n.kind === 'wishlist_unlocked'
+                                    ? BookmarkCheck
+                                    : UserPlus;
                           const iconTint =
                             n.kind === 'order_claimed'
                               ? 'bg-emerald-500/15 text-emerald-300'
@@ -313,7 +328,9 @@ export function TopNav({
                                 ? 'bg-amber-500/15 text-amber-300'
                                 : n.kind === 'order_delivered'
                                   ? 'bg-sky-500/15 text-sky-300'
-                                  : 'bg-indigo-500/15 text-indigo-300';
+                                  : n.kind === 'wishlist_unlocked'
+                                    ? 'bg-amber-500/20 text-amber-200'
+                                    : 'bg-indigo-500/15 text-indigo-300';
                           return (
                             <button
                               key={n.id}
@@ -326,7 +343,8 @@ export function TopNav({
                                 } else if (
                                   n.kind === 'order_claimed' ||
                                   n.kind === 'order_crafted' ||
-                                  n.kind === 'order_delivered'
+                                  n.kind === 'order_delivered' ||
+                                  n.kind === 'wishlist_unlocked'
                                 ) {
                                   setNotifOpen(false);
                                   onChangeMode('orders');

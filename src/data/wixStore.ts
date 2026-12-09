@@ -502,9 +502,11 @@ export async function registerMiner(
 
   if (existingIdx >= 0) {
     const existing = miners[existingIdx];
+    const previousSet = new Set(existing.blueprintIds);
     const mergedBlueprints = Array.from(
       new Set([...existing.blueprintIds, ...uniqueBlueprintIds]),
     );
+    const newlyUnlockedIds = mergedBlueprints.filter((id) => !previousSet.has(id));
     const updated: MinerProfile = {
       ...existing,
       discordId: user.discordId,
@@ -515,6 +517,29 @@ export async function registerMiner(
     const next = [...miners];
     next[existingIdx] = updated;
     writeLocal(STORAGE_KEYS.miners, next);
+
+    if (newlyUnlockedIds.length > 0 && user.orgIds.length > 0) {
+      const newlySet = new Set(newlyUnlockedIds);
+      const userOrgSet = new Set(user.orgIds);
+      const wishlist = readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+      for (const w of wishlist) {
+        if (userOrgSet.has(w.orgId) && newlySet.has(w.blueprintId)) {
+          pushLocalNotifications(
+            {
+              discordIds: w.requesterDiscordId ? [w.requesterDiscordId] : [],
+              usernames: !w.requesterDiscordId ? [w.requesterName] : [],
+            },
+            {
+              kind: 'wishlist_unlocked',
+              message: `${updated.name} can now craft ${w.itemName} (from your wishlist)!`,
+              orgId: w.orgId,
+            },
+            user.discordId,
+          );
+        }
+      }
+    }
+
     return updated;
   }
 
@@ -526,6 +551,29 @@ export async function registerMiner(
     updatedAt: now,
   };
   writeLocal(STORAGE_KEYS.miners, [created, ...miners]);
+
+  if (uniqueBlueprintIds.length > 0 && user.orgIds.length > 0) {
+    const newlySet = new Set(uniqueBlueprintIds);
+    const userOrgSet = new Set(user.orgIds);
+    const wishlist = readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+    for (const w of wishlist) {
+      if (userOrgSet.has(w.orgId) && newlySet.has(w.blueprintId)) {
+        pushLocalNotifications(
+          {
+            discordIds: w.requesterDiscordId ? [w.requesterDiscordId] : [],
+            usernames: !w.requesterDiscordId ? [w.requesterName] : [],
+          },
+          {
+            kind: 'wishlist_unlocked',
+            message: `${created.name} can now craft ${w.itemName} (from your wishlist)!`,
+            orgId: w.orgId,
+          },
+          user.discordId,
+        );
+      }
+    }
+  }
+
   return created;
 }
 

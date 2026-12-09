@@ -9,6 +9,7 @@ import {
   ShoppingBag,
   Upload,
 } from 'lucide-react';
+import { AboutModal } from './components/AboutModal';
 import { AdminTab } from './components/AdminTab';
 import { AuthOrgGate } from './components/AuthOrgGate';
 import { ClaimedMiningTab } from './components/ClaimedMiningTab';
@@ -72,6 +73,7 @@ export function App() {
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [orgAdminModalOpen, setOrgAdminModalOpen] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
+  const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -405,6 +407,7 @@ export function App() {
         onOpenOrgModal={() => setOrgModalOpen(true)}
         onOpenOrgAdminModal={() => setOrgAdminModalOpen(true)}
         onOpenSignInModal={() => setSignInModalOpen(true)}
+        onOpenAboutModal={() => setAboutModalOpen(true)}
         onLogout={() => void handleLogout()}
         notifications={session.user?.notifications ?? []}
         onMarkNotificationsRead={(ids) => void handleMarkNotificationsRead(ids)}
@@ -672,6 +675,7 @@ export function App() {
           <MinersBpsTab
             catalog={catalog}
             miners={miners}
+            wishlist={wishlist}
             currentUsername={currentUsername}
             onSaveMiner={handleSaveMiner}
             onRemoveMinerBlueprint={handleRemoveMinerBlueprint}
@@ -718,6 +722,7 @@ export function App() {
           }}
         />
       )}
+      {aboutModalOpen && <AboutModal onClose={() => setAboutModalOpen(false)} />}
     </div>
   );
 }

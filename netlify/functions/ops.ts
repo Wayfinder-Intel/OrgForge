@@ -470,29 +470,60 @@ export default async function handler(req: Request): Promise<Response> {
           String(m.name ?? '').trim().toLowerCase() === user.username.toLowerCase(),
       );
 
+      const previousIds = existing ? parseJsonArray<string>(existing.blueprintIds, []) : [];
+      const previousSet = new Set(previousIds);
+      const merged = Array.from(new Set([...previousIds, ...incomingIds]));
+      const newlyUnlockedIds = merged.filter((id) => !previousSet.has(id));
+
+      let savedMinerDoc: Record<string, unknown>;
+      let statusCode = 200;
+
       if (existing) {
-        // Strictly additive
-        const merged = Array.from(
-          new Set([...parseJsonArray<string>(existing.blueprintIds, []), ...incomingIds]),
-        );
-        const updated = await wixClient.items.update(COLLECTIONS.miners, {
+        savedMinerDoc = (await wixClient.items.update(COLLECTIONS.miners, {
           ...existing,
           _id: existing._id,
           discordId: user.discordId,
           name: user.username,
           blueprintIds: merged,
           updatedAt: now,
-        });
-        return jsonResponse({ miner: mapMiner(updated as Record<string, unknown>) });
+        })) as Record<string, unknown>;
+      } else {
+        savedMinerDoc = (await wixClient.items.insert(COLLECTIONS.miners, {
+          discordId: user.discordId,
+          name: user.username,
+          blueprintIds: merged,
+          updatedAt: now,
+        })) as Record<string, unknown>;
+        statusCode = 201;
       }
 
-      const inserted = await wixClient.items.insert(COLLECTIONS.miners, {
-        discordId: user.discordId,
-        name: user.username,
-        blueprintIds: Array.from(new Set(incomingIds)),
-        updatedAt: now,
-      });
-      return jsonResponse({ miner: mapMiner(inserted as Record<string, unknown>) }, 201);
+      // Notify orgmates who wishlisted any of the newly unlocked blueprints
+      if (newlyUnlockedIds.length > 0 && user.orgIds.length > 0) {
+        const newlySet = new Set(newlyUnlockedIds);
+        const userOrgSet = new Set(user.orgIds);
+        const wishlistDocs = await queryAll(wixClient, COLLECTIONS.wishlist);
+        const matches = wishlistDocs
+          .map(mapWishlist)
+          .filter((w) => userOrgSet.has(w.orgId) && newlySet.has(w.blueprintId));
+
+        for (const w of matches) {
+          await pushUserNotifications(
+            wixClient,
+            {
+              discordIds: w.requesterDiscordId ? [w.requesterDiscordId] : [],
+              usernames: !w.requesterDiscordId ? [w.requesterName] : [],
+            },
+            {
+              kind: 'wishlist_unlocked',
+              message: `${user.username} can now craft ${w.itemName} (from your wishlist)!`,
+              orgId: w.orgId,
+            },
+            user.discordId,
+          );
+        }
+      }
+
+      return jsonResponse({ miner: mapMiner(savedMinerDoc) }, statusCode);
     }
 
     if (action === 'removeMinerBlueprint') {

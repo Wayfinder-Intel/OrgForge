@@ -1,31 +1,37 @@
-# OrgForge — Star Citizen Org Crafting & Mining Operations Board
+# OrgForge — Star Citizen Org Crafting & Mining Ops
 
-A responsive single-page web application (React + TypeScript + Tailwind CSS) for Star Citizen organizations to coordinate blueprint ownership, crafting requests, fair-share order fulfillment, and Low-Quality vs. High-Quality mining logistics. Designed for **Wix Headless** backed by **Wix CMS** (`@wix/sdk` + `@wix/data`), with seamless `localStorage` + seed data fallback for immediate local testing.
+**OrgForge** is a web app for Star Citizen organizations to coordinate blueprint ownership, crafting orders, wishlists, and ore/gem mining logistics inside private, password- or invite-protected org workspaces.
 
-## Quick Start (Local Preview Mode)
+**Live App:** https://zingy-baklava-9d0342.netlify.app/
+
+---
+
+## What OrgForge Does
+
+- **Browse 460+ Star Citizen Blueprints** — Ship components in authentic SC `Class/Size/Grade` notation (`Mil/1/A`, `Ind/3/B`, `Stl/1/A`, `Civ/2/C`), ship weapons, mining lasers, and FPS gear, complete with descriptions and material recipes.
+- **Private Multi-Org Workspaces** — Sign in with Discord (`identify` scope only), join one or more orgs via password or a Discord-style direct invite link, or start your own org. Orders, wishlists, and crafter rosters stay isolated per org while your unlocked blueprints follow your Discord account everywhere.
+- **Orders & Wishlist** — Request craftable items from teammates who own the blueprint, or wishlist missing blueprints so your org knows what to hunt next. When a crafter unlocks a wishlisted blueprint, everyone who wishlisted it gets an automatic Bell notification.
+- **Fair-Share Crafter Logbook** — View queued orders with per-order ingredient bills and fair-share priority so crafters with matching blueprints can claim them.
+- **Crafter Dashboard & Mining Bill** — Track claimed orders through **`Queued` → `Claimed` → `Crafted` → `Delivered`**. Automatically totals High-Q (800+q) and Low-Q (500–800q) ores and gems (SCU / cSCU / units), with **Stanton / Pyro / Nyx mining location popups** and **In-Hangar toggles** on every ingredient.
+- **Local Game Log Scanner** — Point your browser at your Star Citizen `logbackups` folder (`Received Blueprint:` lines are read 100% locally in your browser — never uploaded) for an instant **"What's New"** report and org wishlist match highlights.
+- **Org Admin Controls** — Org Founders and promoted Org Admins can copy/reset direct invite links, view members, boot users, delegate Org Admin rights, and transfer ownership.
+
+---
+
+## Tech Stack
+
+- **Frontend:** React 19, TypeScript, Tailwind CSS v4, Vite
+- **Auth & API:** Netlify Functions (Discord OAuth2 + HMAC-SHA256 `HttpOnly` session cookies)
+- **Database:** Wix Headless CMS (`Orgs`, `OrgUsers`, `BlueprintsCatalog`, `Miners`, `CraftingOrders`, `BlueprintWishlist`)
+- **Game Data:** Enriched from `StarCitizenWiki/scunpacked-data`
+
+## Local Development
 
 ```bash
 npm install
-npm run dev
+npm run dev       # Local Preview mode with seeded multi-org demo data
+npm test          # Run Vitest unit suite
+npm run build     # TypeScript check + Vite production bundle
 ```
 
-When `VITE_WIX_CLIENT_ID` is unset, `src/data/wixStore.ts` automatically runs in **Local Preview** mode using `localStorage` pre-seeded with the 5 initial Star Citizen blueprints, sample miners, and sample orders.
-
-## Running Tests & Production Build
-
-```bash
-npm test
-npm run build
-```
-
-## Wix Headless CMS Configuration
-
-1. Copy `.env.example` to `.env` and set your Wix Headless OAuth Client ID:
-   ```env
-   VITE_WIX_CLIENT_ID=your-wix-headless-client-id
-   ```
-2. Create three Wix CMS collections (or customize names via `VITE_WIX_COLLECTION_*` env vars):
-   - **`BlueprintsCatalog`**: `blueprintId` (Text), `name` (Text), `aliases` (Array/JSON), `category` (Text), `size` (Text), `grade` (Text), `description` (Text), `recipe` (Array/JSON of `RecipeSlot`)
-   - **`Miners`**: `name` (Text), `discordHandle` (Text), `blueprintIds` (Array/JSON), `updatedAt` (Text)
-   - **`CraftingOrders`**: `blueprintId` (Text), `itemName` (Text), `quantity` (Number), `requesterName` (Text), `note` (Text), `status` (Text: `Queued` | `Mining` | `Crafting` | `Delivered`), `assignedCrafter` (Text), `createdAt` (Text), `updatedAt` (Text)
-3. Configure collection permissions in Wix CMS as appropriate for your org members/headless client.
+See [`.env.example`](.env.example) for the Netlify environment variables required for production deployment.
