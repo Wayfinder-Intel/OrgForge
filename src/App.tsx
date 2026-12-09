@@ -272,6 +272,10 @@ export function App() {
       }
       return [saved, ...prev];
     });
+    // Refresh board so any auto-converted wishlist -> Logbook orders appear immediately
+    if (activeOrgId) {
+      void refreshBoard(activeOrgId);
+    }
     return saved;
   }
 

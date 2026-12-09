@@ -522,8 +522,28 @@ export async function registerMiner(
       const newlySet = new Set(newlyUnlockedIds);
       const userOrgSet = new Set(user.orgIds);
       const wishlist = readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+      const orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+      const convertedWishIds = new Set<string>();
+      const newOrders: CraftingOrder[] = [];
+
       for (const w of wishlist) {
         if (userOrgSet.has(w.orgId) && newlySet.has(w.blueprintId)) {
+          convertedWishIds.add(w.id);
+          newOrders.push({
+            id: `ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+            orgId: w.orgId,
+            blueprintId: w.blueprintId,
+            itemName: w.itemName,
+            quantity: 1,
+            requesterName: w.requesterName,
+            requesterDiscordId: w.requesterDiscordId,
+            note: w.note
+              ? `${w.note} (auto-ordered from wishlist)`
+              : 'Auto-ordered from wishlist',
+            status: 'Queued',
+            createdAt: now,
+            updatedAt: now,
+          });
           pushLocalNotifications(
             {
               discordIds: w.requesterDiscordId ? [w.requesterDiscordId] : [],
@@ -531,12 +551,20 @@ export async function registerMiner(
             },
             {
               kind: 'wishlist_unlocked',
-              message: `${updated.name} can now craft ${w.itemName} (from your wishlist)!`,
+              message: `${updated.name} can now craft ${w.itemName}! Your wishlist item was automatically added to the Logbook as an order.`,
               orgId: w.orgId,
             },
             user.discordId,
           );
         }
+      }
+
+      if (convertedWishIds.size > 0) {
+        writeLocal(STORAGE_KEYS.orders, [...newOrders, ...orders]);
+        writeLocal(
+          STORAGE_KEYS.wishlist,
+          wishlist.filter((w) => !convertedWishIds.has(w.id)),
+        );
       }
     }
 
@@ -556,8 +584,26 @@ export async function registerMiner(
     const newlySet = new Set(uniqueBlueprintIds);
     const userOrgSet = new Set(user.orgIds);
     const wishlist = readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST);
+    const orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+    const convertedWishIds = new Set<string>();
+    const newOrders: CraftingOrder[] = [];
+
     for (const w of wishlist) {
       if (userOrgSet.has(w.orgId) && newlySet.has(w.blueprintId)) {
+        convertedWishIds.add(w.id);
+        newOrders.push({
+          id: `ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          orgId: w.orgId,
+          blueprintId: w.blueprintId,
+          itemName: w.itemName,
+          quantity: 1,
+          requesterName: w.requesterName,
+          requesterDiscordId: w.requesterDiscordId,
+          note: w.note ? `${w.note} (auto-ordered from wishlist)` : 'Auto-ordered from wishlist',
+          status: 'Queued',
+          createdAt: now,
+          updatedAt: now,
+        });
         pushLocalNotifications(
           {
             discordIds: w.requesterDiscordId ? [w.requesterDiscordId] : [],
@@ -565,12 +611,20 @@ export async function registerMiner(
           },
           {
             kind: 'wishlist_unlocked',
-            message: `${created.name} can now craft ${w.itemName} (from your wishlist)!`,
+            message: `${created.name} can now craft ${w.itemName}! Your wishlist item was automatically added to the Logbook as an order.`,
             orgId: w.orgId,
           },
           user.discordId,
         );
       }
+    }
+
+    if (convertedWishIds.size > 0) {
+      writeLocal(STORAGE_KEYS.orders, [...newOrders, ...orders]);
+      writeLocal(
+        STORAGE_KEYS.wishlist,
+        wishlist.filter((w) => !convertedWishIds.has(w.id)),
+      );
     }
   }
 

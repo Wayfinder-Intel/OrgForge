@@ -595,9 +595,14 @@ describe('claimOrder blueprint enforcement', () => {
     expect(kaelenAfter.user?.notifications?.some((n) => n.kind === 'order_crafted')).toBe(true);
     expect(kaelenAfter.user?.notifications?.some((n) => n.kind === 'order_delivered')).toBe(true);
 
-    // 3. Kaelen wishlists bp-mirage, Alice unlocks bp-mirage -> Kaelen gets wishlist_unlocked notification
+    // 3. Kaelen wishlists bp-mirage, Alice unlocks bp-mirage -> auto-converts wish to Queued order + notifies Kaelen
     await registerUser('Kaelen');
-    await addWishlistEntry({ blueprintId: 'bp-mirage', requesterName: 'Kaelen', orgId: 'org-vanguard' });
+    const wishEntry = await addWishlistEntry({
+      blueprintId: 'bp-mirage',
+      requesterName: 'Kaelen',
+      orgId: 'org-vanguard',
+      note: 'Stealth Eclipse fit',
+    });
     await registerUser('Alice');
     await registerMiner({ name: 'Alice', blueprintIds: ['bp-mirage'] });
     await registerUser('Kaelen');
@@ -605,6 +610,18 @@ describe('claimOrder blueprint enforcement', () => {
     expect(
       kaelenWish.user?.notifications?.some(
         (n) => n.kind === 'wishlist_unlocked' && n.message.includes('Alice can now craft Mirage'),
+      ),
+    ).toBe(true);
+    const wishlistAfter = await getWishlist();
+    expect(wishlistAfter.some((w) => w.id === wishEntry.id)).toBe(false);
+    const ordersAfterWish = await getOrders();
+    expect(
+      ordersAfterWish.some(
+        (o) =>
+          o.blueprintId === 'bp-mirage' &&
+          o.requesterName === 'Kaelen' &&
+          o.status === 'Queued' &&
+          o.note.includes('auto-ordered from wishlist'),
       ),
     ).toBe(true);
 

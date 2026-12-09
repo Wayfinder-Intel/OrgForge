@@ -393,7 +393,9 @@ export function MinersBpsTab({
                   <div className="flex items-center gap-1.5 font-semibold text-amber-200">
                     <BookmarkCheck className="h-4 w-4 shrink-0" />
                     <span>
-                      Matches Org Wishlist! Saving will notify{' '}
+                      Matches Org Wishlist! Saving will auto-convert{' '}
+                      {newWishlistMatches.length === 1 ? 'this wish' : 'these wishes'} into Logbook
+                      orders and notify{' '}
                       {newWishlistMatches.length === 1 ? 'your teammate' : 'your teammates'}:
                     </span>
                   </div>

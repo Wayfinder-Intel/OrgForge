@@ -497,7 +497,7 @@ export default async function handler(req: Request): Promise<Response> {
         statusCode = 201;
       }
 
-      // Notify orgmates who wishlisted any of the newly unlocked blueprints
+      // Auto-convert matching org wishlist entries into Queued Logbook orders & notify requesters
       if (newlyUnlockedIds.length > 0 && user.orgIds.length > 0) {
         const newlySet = new Set(newlyUnlockedIds);
         const userOrgSet = new Set(user.orgIds);
@@ -507,6 +507,27 @@ export default async function handler(req: Request): Promise<Response> {
           .filter((w) => userOrgSet.has(w.orgId) && newlySet.has(w.blueprintId));
 
         for (const w of matches) {
+          const orderNote = w.note
+            ? `${w.note} (auto-ordered from wishlist)`
+            : 'Auto-ordered from wishlist';
+
+          await wixClient.items.insert(COLLECTIONS.orders, {
+            orgId: w.orgId,
+            blueprintId: w.blueprintId,
+            itemName: w.itemName,
+            quantity: 1,
+            requesterName: w.requesterName,
+            requesterDiscordId: w.requesterDiscordId ?? '',
+            note: orderNote,
+            status: 'Queued',
+            assignedCrafter: '',
+            assignedCrafterDiscordId: '',
+            createdAt: now,
+            updatedAt: now,
+          });
+
+          await wixClient.items.remove(COLLECTIONS.wishlist, w.id);
+
           await pushUserNotifications(
             wixClient,
             {
@@ -515,7 +536,7 @@ export default async function handler(req: Request): Promise<Response> {
             },
             {
               kind: 'wishlist_unlocked',
-              message: `${user.username} can now craft ${w.itemName} (from your wishlist)!`,
+              message: `${user.username} can now craft ${w.itemName}! Your wishlist item was automatically added to the Logbook as an order.`,
               orgId: w.orgId,
             },
             user.discordId,
