@@ -93,50 +93,78 @@ function mapScunpackedCategory(
   return outputType || 'Component';
 }
 
+function collectScunpackedSlots(
+  node: unknown,
+  inheritedSlotName: string,
+  out: RecipeSlot[],
+): void {
+  if (!node || typeof node !== 'object') return;
+  const obj = node as Record<string, unknown>;
+  const kind = String(obj.Kind ?? '').toLowerCase();
+  const nodeName = String(obj.Name ?? obj.Key ?? '').trim();
+  const nextSlotName =
+    kind === 'group' && nodeName ? nodeName : inheritedSlotName || nodeName || 'Component';
+
+  const scu = Number(obj.QuantityScu);
+  const qty = Number(obj.Quantity);
+  const minQuality = Number(obj.MinQuality);
+
+  if (kind === 'resource' || (Number.isFinite(scu) && scu > 0) || (Number.isFinite(qty) && qty > 0)) {
+    const matName = String(obj.Name ?? '').trim();
+    if (matName) {
+      const qualityBucket: 'low' | 'high' =
+        Number.isFinite(minQuality) && minQuality > 0
+          ? minQuality < 800
+            ? 'low'
+            : 'high'
+          : LOW_Q_SLOT_REGEX.test(nextSlotName)
+            ? 'low'
+            : 'high';
+
+      if (Number.isFinite(scu) && scu > 0) {
+        out.push({
+          slotName: nextSlotName,
+          qualityBucket,
+          material: matName,
+          materialType: 'ore',
+          amount: Math.round(scu * 1000) / 1000,
+          unit: 'SCU',
+        });
+        return;
+      }
+      if (Number.isFinite(qty) && qty > 0) {
+        out.push({
+          slotName: nextSlotName,
+          qualityBucket,
+          material: matName,
+          materialType: 'gem',
+          amount: qty,
+          unit: 'units',
+        });
+        return;
+      }
+    }
+  }
+
+  if (Array.isArray(obj.Children)) {
+    for (const child of obj.Children) {
+      collectScunpackedSlots(child, nextSlotName, out);
+    }
+  }
+}
+
 function normalizeScunpackedTiers(tiers: unknown): RecipeSlot[] {
   if (!Array.isArray(tiers) || tiers.length === 0) return [];
   const firstTier = tiers[0];
   if (!firstTier || typeof firstTier !== 'object') return [];
   const tierObj = firstTier as Record<string, unknown>;
 
-  // Live scunpacked-data format: Tiers[0].Requirements.Children (slot groups -> resource children)
+  // Live scunpacked-data format: recursive walk over Tiers[0].Requirements.Children
   const req = tierObj.Requirements as Record<string, unknown> | undefined;
   if (req && Array.isArray(req.Children)) {
     const slots: RecipeSlot[] = [];
-    for (const group of req.Children) {
-      if (!group || typeof group !== 'object') continue;
-      const g = group as Record<string, unknown>;
-      const slotName = String(g.Name ?? g.Key ?? 'Component').trim();
-      const qualityBucket: 'low' | 'high' = LOW_Q_SLOT_REGEX.test(slotName) ? 'low' : 'high';
-      const children = Array.isArray(g.Children) ? g.Children : [];
-
-      for (const res of children) {
-        if (!res || typeof res !== 'object') continue;
-        const r = res as Record<string, unknown>;
-        const matName = String(r.Name ?? '').trim();
-        if (!matName) continue;
-        const scu = Number(r.QuantityScu);
-        const qty = Number(r.Quantity);
-        if (Number.isFinite(scu) && scu > 0) {
-          slots.push({
-            slotName,
-            qualityBucket,
-            material: matName,
-            materialType: 'ore',
-            amount: Math.round(scu * 1000) / 1000,
-            unit: 'SCU',
-          });
-        } else if (Number.isFinite(qty) && qty > 0) {
-          slots.push({
-            slotName,
-            qualityBucket,
-            material: matName,
-            materialType: 'gem',
-            amount: qty,
-            unit: 'units',
-          });
-        }
-      }
+    for (const child of req.Children) {
+      collectScunpackedSlots(child, '', slots);
     }
     if (slots.length > 0) return slots;
   }
@@ -301,20 +329,7 @@ function coerceBlueprintRecord(raw: unknown): BlueprintItem | null {
     recommendedFor:
       recommendedRaw.length > 0 ? recommendedRaw : (fallbackCopy?.recommendedFor ?? []),
     sourceHint: derivedSource,
-    recipe:
-      recipe.length > 0
-        ? recipe
-        : [
-            {
-              slotName: 'Frame',
-              qualityBucket: 'low',
-              material: 'Iron',
-              materialType: 'ore',
-              amount: 0.25,
-              unit: 'SCU',
-              isEstimate: true,
-            },
-          ],
+    recipe,
   };
 }
 

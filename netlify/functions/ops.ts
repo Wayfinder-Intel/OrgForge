@@ -18,6 +18,7 @@ import {
   pushUserNotifications,
   queryAll,
   reconcileOrphanedOrgOrders,
+  sendOrgDiscordWebhook,
 } from './_lib/wixServer';
 
 export default async function handler(req: Request): Promise<Response> {
@@ -87,7 +88,15 @@ export default async function handler(req: Request): Promise<Response> {
         .map(mapWishlist)
         .filter((w) => w.orgId === orgId);
 
-      return jsonResponse({ catalog, miners, orders, wishlist });
+      const crafterScores: Record<string, number> = {};
+      for (const u of orgUsers) {
+        if ((u.crafterScore ?? 0) > 0) {
+          crafterScores[u.username.trim().toLowerCase()] = u.crafterScore ?? 0;
+          if (u.discordId) crafterScores[u.discordId] = u.crafterScore ?? 0;
+        }
+      }
+
+      return jsonResponse({ catalog, miners, orders, wishlist, crafterScores });
     }
 
     if (!session) {
@@ -238,6 +247,8 @@ export default async function handler(req: Request): Promise<Response> {
       const blueprintId = String(body.blueprintId || '').trim();
       const quantity = Math.max(1, Math.floor(Number(body.quantity) || 1));
       const note = String(body.note || '').trim();
+      const qualityPreference =
+        body.qualityPreference === 'High-Q (800+q)' ? 'High-Q (800+q)' : 'Standard';
       if (!note) {
         return jsonResponse({ error: 'Please explain what this order is for.' }, 400);
       }
@@ -255,11 +266,24 @@ export default async function handler(req: Request): Promise<Response> {
         requesterName: user.username,
         requesterDiscordId: user.discordId,
         note,
+        qualityPreference,
         status: 'Queued',
         createdAt: now,
         updatedAt: now,
       });
-      return jsonResponse({ order: mapOrder(inserted as Record<string, unknown>) }, 201);
+
+      const createdOrder = mapOrder(inserted as Record<string, unknown>);
+      await sendOrgDiscordWebhook(wixClient, orgId, {
+        title: `📦 New Crafting Order: ${createdOrder.quantity}× ${createdOrder.itemName}`,
+        description: `Requested by **${user.username}**`,
+        color: 0x0ea5e9,
+        fields: [
+          { name: 'Quality', value: qualityPreference, inline: true },
+          { name: 'Player Note', value: note, inline: false },
+        ],
+      });
+
+      return jsonResponse({ order: createdOrder }, 201);
     }
 
     if (action === 'deleteOrder') {
@@ -360,15 +384,28 @@ export default async function handler(req: Request): Promise<Response> {
       if (!doc || String(doc.orgId ?? '') !== orgId) {
         return jsonResponse({ error: 'Order not found in this org.' }, 404);
       }
+      const pickupLocation =
+        body.pickupLocation !== undefined
+          ? String(body.pickupLocation).trim().slice(0, 80)
+          : String(doc.pickupLocation ?? '');
+      const crafterNote =
+        body.crafterNote !== undefined
+          ? String(body.crafterNote).trim().slice(0, 240)
+          : String(doc.crafterNote ?? '');
+
       const updated = await wixClient.items.update(COLLECTIONS.orders, {
         ...doc,
         _id: doc._id,
         status,
+        pickupLocation,
+        crafterNote,
         updatedAt: now,
       });
 
       const mappedOrder = mapOrder(updated as Record<string, unknown>);
       if (status === 'Crafted' && String(doc.status ?? '') !== 'Crafted') {
+        const pickupText = pickupLocation ? ` Pickup: ${pickupLocation}.` : '';
+        const noteText = crafterNote ? ` Note: "${crafterNote}"` : '';
         await pushUserNotifications(
           wixClient,
           {
@@ -377,11 +414,21 @@ export default async function handler(req: Request): Promise<Response> {
           },
           {
             kind: 'order_crafted',
-            message: `${user.username} finished crafting your ${mappedOrder.quantity}× ${mappedOrder.itemName} — ready for pickup!`,
+            message: `${user.username} finished crafting your ${mappedOrder.quantity}× ${mappedOrder.itemName}!${pickupText}${noteText}`,
             orgId,
           },
           user.discordId,
         );
+
+        const fields: { name: string; value: string; inline?: boolean }[] = [];
+        if (pickupLocation) fields.push({ name: 'Pickup Location', value: pickupLocation, inline: true });
+        if (crafterNote) fields.push({ name: 'Crafter Note', value: crafterNote, inline: false });
+        await sendOrgDiscordWebhook(wixClient, orgId, {
+          title: `🔨 Ready for Pickup: ${mappedOrder.quantity}× ${mappedOrder.itemName}`,
+          description: `**${user.username}** finished crafting for **${mappedOrder.requesterName}**.`,
+          color: 0xf59e0b,
+          fields: fields.length > 0 ? fields : undefined,
+        });
       } else if (status === 'Delivered' && String(doc.status ?? '') !== 'Delivered') {
         const targetDiscordIds: string[] = [];
         const targetUsernames: string[] = [];
@@ -409,6 +456,83 @@ export default async function handler(req: Request): Promise<Response> {
       }
 
       return jsonResponse({ order: mappedOrder });
+    }
+
+    if (action === 'confirmDelivery') {
+      const orderId = String(body.orderId || '').trim();
+      const thumbsUp = Boolean(body.thumbsUp);
+      const doc = (await wixClient.items.get(COLLECTIONS.orders, orderId)) as
+        | (Record<string, unknown> & { _id: string })
+        | null;
+      if (!doc || String(doc.orgId ?? '') !== orgId) {
+        return jsonResponse({ error: 'Order not found in this org.' }, 404);
+      }
+      const mapped = mapOrder(doc);
+      const isRequester =
+        mapped.requesterDiscordId === user.discordId ||
+        mapped.requesterName.trim().toLowerCase() === user.username.toLowerCase();
+      if (!isRequester && !isAdmin) {
+        return jsonResponse(
+          { error: 'Only the person who placed this order can confirm delivery.' },
+          403,
+        );
+      }
+      if (mapped.deliveryConfirmed) {
+        return jsonResponse({ order: mapped });
+      }
+
+      const updatedOrderDoc = await wixClient.items.update(COLLECTIONS.orders, {
+        ...doc,
+        _id: doc._id,
+        status: 'Delivered',
+        deliveryConfirmed: true,
+        thumbsUpGiven: thumbsUp,
+        updatedAt: now,
+      });
+
+      const finalOrder = mapOrder(updatedOrderDoc as Record<string, unknown>);
+
+      // Award +1 crafterScore if requester gave a thumbs-up (and didn't craft their own order)
+      if (
+        thumbsUp &&
+        finalOrder.assignedCrafter &&
+        finalOrder.assignedCrafterDiscordId !== user.discordId
+      ) {
+        const allUsers = await queryAll(wixClient, COLLECTIONS.users);
+        const crafterDoc = allUsers.find(
+          (u) =>
+            (finalOrder.assignedCrafterDiscordId &&
+              String(u.discordId ?? '') === finalOrder.assignedCrafterDiscordId) ||
+            String(u.username ?? '').trim().toLowerCase() ===
+              finalOrder.assignedCrafter!.trim().toLowerCase(),
+        );
+        if (crafterDoc) {
+          const nextScore = (Number(crafterDoc.crafterScore ?? 0) || 0) + 1;
+          await wixClient.items.update(COLLECTIONS.users, {
+            ...crafterDoc,
+            _id: crafterDoc._id,
+            crafterScore: nextScore,
+          });
+        }
+
+        await pushUserNotifications(
+          wixClient,
+          {
+            discordIds: finalOrder.assignedCrafterDiscordId
+              ? [finalOrder.assignedCrafterDiscordId]
+              : [],
+            usernames: !finalOrder.assignedCrafterDiscordId ? [finalOrder.assignedCrafter] : [],
+          },
+          {
+            kind: 'delivery_confirmed',
+            message: `${user.username} confirmed delivery of ${finalOrder.quantity}× ${finalOrder.itemName} and gave you a 👍!`,
+            orgId,
+          },
+          user.discordId,
+        );
+      }
+
+      return jsonResponse({ order: finalOrder });
     }
 
     if (action === 'addWishlist') {
@@ -542,6 +666,12 @@ export default async function handler(req: Request): Promise<Response> {
             },
             user.discordId,
           );
+
+          await sendOrgDiscordWebhook(wixClient, w.orgId, {
+            title: `✨ Wishlist Unlocked → Auto-Ordered: ${w.itemName}`,
+            description: `**${user.username}** synced the **${w.itemName}** blueprint! **${w.requesterName}**'s wishlist request was automatically added to the Logbook.`,
+            color: 0x10b981,
+          });
         }
       }
 

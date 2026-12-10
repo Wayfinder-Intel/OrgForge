@@ -6,6 +6,8 @@ export type MaterialUnit = 'SCU' | 'units';
 
 export type OrderStatus = 'Queued' | 'Claimed' | 'Crafted' | 'Delivered';
 
+export type OrderQualityPreference = 'Standard' | 'High-Q (800+q)';
+
 export type DashboardMode = 'orders' | 'wishlist' | 'logbook' | 'claimed' | 'miners' | 'admin';
 
 export type BlueprintCategoryGroup = 'All' | 'Components' | 'Mining' | 'Weapons' | 'FPS / Gear';
@@ -22,6 +24,10 @@ export interface OrgSummary {
   name: string;
   ownerDiscordId: string;
   adminDiscordIds?: string[];
+  bio?: string;
+  logoUrl?: string;
+  memberCount?: number;
+  hasDiscordWebhook?: boolean;
   createdAt: string;
 }
 
@@ -32,13 +38,33 @@ export interface OrgMemberInfo {
   avatarUrl?: string;
   role: 'founder' | 'admin' | 'member';
   blueprintCount: number;
+  crafterScore?: number;
   createdAt: string;
+}
+
+export interface OrgDashboardStats {
+  totalOrders: number;
+  activeOrders: number;
+  craftedOrders: number;
+  deliveredOrders: number;
+  wishlistCount: number;
+  blueprintCoverageCount: number;
+  totalCatalogCount: number;
+  topCrafters: {
+    username: string;
+    discordId?: string;
+    deliveredCount: number;
+    thumbsUpCount: number;
+    crafterScore: number;
+  }[];
 }
 
 export interface OrgManageData {
   org: OrgSummary;
   inviteCode: string;
+  discordWebhookUrl?: string;
   members: OrgMemberInfo[];
+  stats: OrgDashboardStats;
   isFounder: boolean;
   canManage: boolean;
 }
@@ -47,6 +73,7 @@ export type NotificationKind =
   | 'order_claimed'
   | 'order_crafted'
   | 'order_delivered'
+  | 'delivery_confirmed'
   | 'wishlist_unlocked'
   | 'order_wishlisted'
   | 'member_joined';
@@ -71,6 +98,7 @@ export interface OrgUser {
   banned?: boolean;
   bannedAt?: string;
   bannedReason?: string;
+  crafterScore?: number;
   notifications?: UserNotification[];
   createdAt: string;
 }
@@ -153,6 +181,11 @@ export interface CraftingOrder {
   requesterName: string;
   requesterDiscordId?: string;
   note: string;
+  qualityPreference?: OrderQualityPreference;
+  pickupLocation?: string;
+  crafterNote?: string;
+  deliveryConfirmed?: boolean;
+  thumbsUpGiven?: boolean;
   status: OrderStatus;
   assignedCrafter?: string;
   assignedCrafterDiscordId?: string;
@@ -183,6 +216,7 @@ export interface CreateOrderInput {
   quantity: number;
   requesterName: string;
   note: string;
+  qualityPreference?: OrderQualityPreference;
 }
 
 export interface CreateWishlistInput {

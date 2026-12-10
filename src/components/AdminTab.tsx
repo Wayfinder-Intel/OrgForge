@@ -28,9 +28,16 @@ import {
   adminRemoveUserFromOrg,
   adminRenameOrg,
   adminResetOrgPassword,
+  adminUpdateBlueprintRecipe,
   getAdminOverview,
 } from '../data/wixStore';
-import type { AdminOverviewData, BlueprintItem, CatalogSyncResult } from '../types/ops';
+import type {
+  AdminOverviewData,
+  BlueprintItem,
+  CatalogSyncResult,
+  RecipeSlot,
+} from '../types/ops';
+import { formatBlueprintMeta } from '../utils/blueprintCopy';
 import {
   SCUNPACKED_BLUEPRINTS_URL,
   parseCatalogImportText,
@@ -40,14 +47,26 @@ import {
 interface AdminTabProps {
   catalog: BlueprintItem[];
   onSyncCatalog: (incoming: BlueprintItem[]) => Promise<CatalogSyncResult>;
+  onBlueprintUpdated?: (updated: BlueprintItem) => void;
   onOrgsOrUsersChanged?: () => void;
 }
 
-type AdminSection = 'users' | 'orgs' | 'catalog';
+type AdminSection = 'users' | 'orgs' | 'recipes' | 'catalog';
 type UserFilter = 'all' | 'active' | 'banned' | 'legacy';
 
-export function AdminTab({ catalog, onSyncCatalog, onOrgsOrUsersChanged }: AdminTabProps) {
+export function AdminTab({
+  catalog,
+  onSyncCatalog,
+  onBlueprintUpdated,
+  onOrgsOrUsersChanged,
+}: AdminTabProps) {
   const [section, setSection] = useState<AdminSection>('users');
+
+  // Recipe editor state
+  const [recipeSearch, setRecipeSearch] = useState('');
+  const [editingBpId, setEditingBpId] = useState<string>('');
+  const [editingSlots, setEditingSlots] = useState<RecipeSlot[]>([]);
+  const [savingRecipe, setSavingRecipe] = useState(false);
 
   // Admin moderation & org overview state
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
@@ -141,6 +160,47 @@ export function AdminTab({ catalog, onSyncCatalog, onOrgsOrUsersChanged }: Admin
         o.members.some((m) => m.username.toLowerCase().includes(q)),
     );
   }, [overview, orgSearch]);
+
+  const filteredRecipeCatalog = useMemo(() => {
+    const q = recipeSearch.trim().toLowerCase();
+    const list = q
+      ? catalog.filter((c) => `${c.name} ${formatBlueprintMeta(c)}`.toLowerCase().includes(q))
+      : catalog;
+    return list.slice(0, 80);
+  }, [catalog, recipeSearch]);
+
+  const editingBlueprint = useMemo(
+    () => catalog.find((c) => c.id === editingBpId) ?? null,
+    [catalog, editingBpId],
+  );
+
+  function selectBlueprintForRecipeEdit(bp: BlueprintItem) {
+    setEditingBpId(bp.id);
+    setEditingSlots(bp.recipe.map((s) => ({ ...s })));
+    setAdminError(null);
+    setAdminMessage(null);
+  }
+
+  async function handleSaveRecipe() {
+    if (!editingBlueprint) return;
+    setSavingRecipe(true);
+    setAdminError(null);
+    setAdminMessage(null);
+    try {
+      const updated = await adminUpdateBlueprintRecipe(editingBlueprint.id, editingSlots);
+      onBlueprintUpdated?.(updated);
+      setEditingSlots(updated.recipe.map((s) => ({ ...s })));
+      setAdminMessage(
+        updated.recipe.length > 0
+          ? `Saved ${updated.recipe.length} recipe slot(s) for ${updated.name}.`
+          : `Cleared recipe for ${updated.name} (now marked Unknown).`,
+      );
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'Failed to save recipe.');
+    } finally {
+      setSavingRecipe(false);
+    }
+  }
 
   function toggleSelectUser(userId: string) {
     setSelectedUserIds((prev) => {
@@ -480,8 +540,14 @@ export function AdminTab({ catalog, onSyncCatalog, onOrgsOrUsersChanged }: Admin
               icon: Building2,
             },
             {
+              id: 'recipes',
+              label: 'Recipe Editor',
+              count: catalog.filter((c) => c.recipe.length === 0).length,
+              icon: Pencil,
+            },
+            {
               id: 'catalog',
-              label: 'Patch-Day Catalog Sync',
+              label: 'Catalog Sync',
               count: catalog.length,
               icon: Database,
             },
@@ -1036,7 +1102,221 @@ export function AdminTab({ catalog, onSyncCatalog, onOrgsOrUsersChanged }: Admin
         </div>
       )}
 
-      {/* SECTION 3: PATCH-DAY BLUEPRINT SYNC */}
+      {/* SECTION 3: INLINE RECIPE EDITOR */}
+      {section === 'recipes' && (
+        <div className="grid grid-cols-1 gap-5 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-5">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <input
+                type="text"
+                value={recipeSearch}
+                onChange={(e) => setRecipeSearch(e.target.value)}
+                placeholder="Search any blueprint (e.g. FS-9, FR-66)..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+            <div className="max-h-[460px] space-y-1.5 overflow-y-auto pr-1">
+              {filteredRecipeCatalog.map((bp) => {
+                const selected = bp.id === editingBpId;
+                return (
+                  <button
+                    key={bp.id}
+                    type="button"
+                    onClick={() => selectBlueprintForRecipeEdit(bp)}
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition ${
+                      selected
+                        ? 'border-sky-500 bg-sky-500/15 text-slate-100'
+                        : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold">{bp.name}</div>
+                      <div className="truncate text-[11px] text-slate-500">
+                        {formatBlueprintMeta(bp)}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                        bp.recipe.length === 0
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {bp.recipe.length === 0 ? 'Unknown' : `${bp.recipe.length} slots`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            {!editingBlueprint ? (
+              <div className="flex h-full min-h-[260px] items-center justify-center rounded-xl border border-dashed border-slate-800 p-6 text-center text-xs text-slate-400">
+                Select a blueprint on the left to inspect or fix its recipe slots.
+              </div>
+            ) : (
+              <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-100">
+                      {editingBlueprint.name}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      {formatBlueprintMeta(editingBlueprint)} · Enter SCU (e.g. 0.06 = 6 cSCU) or Gem
+                      units
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingSlots((prev) => [
+                        ...prev,
+                        {
+                          slotName: 'Frame',
+                          qualityBucket: 'low',
+                          material: '',
+                          materialType: 'ore',
+                          amount: 0.05,
+                          unit: 'SCU',
+                        },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/25"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Slot</span>
+                  </button>
+                </div>
+
+                {editingSlots.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-slate-800 p-5 text-center text-xs text-slate-400">
+                    No recipe slots — saving will mark this blueprint&rsquo;s recipe as{' '}
+                    <strong>Unknown</strong>.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {editingSlots.map((slot, idx) => (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-12 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 p-2 text-xs"
+                      >
+                        <input
+                          type="text"
+                          value={slot.slotName}
+                          onChange={(e) =>
+                            setEditingSlots((prev) =>
+                              prev.map((s, i) =>
+                                i === idx ? { ...s, slotName: e.target.value } : s,
+                              ),
+                            )
+                          }
+                          placeholder="Slot (Frame)"
+                          className="col-span-3 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                        />
+                        <input
+                          type="text"
+                          value={slot.material}
+                          onChange={(e) =>
+                            setEditingSlots((prev) =>
+                              prev.map((s, i) =>
+                                i === idx ? { ...s, material: e.target.value } : s,
+                              ),
+                            )
+                          }
+                          placeholder="Material (Lindinium)"
+                          className="col-span-3 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                        />
+                        <input
+                          type="number"
+                          step="0.001"
+                          min="0"
+                          value={slot.amount}
+                          onChange={(e) =>
+                            setEditingSlots((prev) =>
+                              prev.map((s, i) =>
+                                i === idx ? { ...s, amount: Number(e.target.value) || 0 } : s,
+                              ),
+                            )
+                          }
+                          className="font-mono-tech col-span-2 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                        />
+                        <select
+                          value={slot.unit}
+                          onChange={(e) => {
+                            const unit = e.target.value === 'units' ? 'units' : 'SCU';
+                            setEditingSlots((prev) =>
+                              prev.map((s, i) =>
+                                i === idx
+                                  ? { ...s, unit, materialType: unit === 'units' ? 'gem' : 'ore' }
+                                  : s,
+                              ),
+                            );
+                          }}
+                          className="col-span-2 rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-xs text-slate-100"
+                        >
+                          <option value="SCU">SCU</option>
+                          <option value="units">units</option>
+                        </select>
+                        <select
+                          value={slot.qualityBucket}
+                          onChange={(e) =>
+                            setEditingSlots((prev) =>
+                              prev.map((s, i) =>
+                                i === idx
+                                  ? {
+                                      ...s,
+                                      qualityBucket: e.target.value === 'low' ? 'low' : 'high',
+                                    }
+                                  : s,
+                              ),
+                            )
+                          }
+                          className="col-span-1 rounded border border-slate-700 bg-slate-950 px-1 py-1 text-[11px] text-slate-100"
+                        >
+                          <option value="low">Low</option>
+                          <option value="high">High</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingSlots((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          aria-label="Remove slot"
+                          className="col-span-1 flex justify-center text-slate-500 hover:text-rose-300"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setEditingSlots([])}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
+                  >
+                    Mark Unknown (Clear)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingRecipe}
+                    onClick={() => void handleSaveRecipe()}
+                    className="rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                  >
+                    {savingRecipe ? 'Saving...' : 'Save Recipe'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SECTION 4: PATCH-DAY BLUEPRINT SYNC */}
       {section === 'catalog' && (
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Left: Patch-Day Import (JSON / CSV / Remote URL / Sample Pack) */}

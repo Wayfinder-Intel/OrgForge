@@ -1,6 +1,6 @@
 import { ExternalLink, Info, Sparkles, X } from 'lucide-react';
 
-export const APP_VERSION = 'v1.0';
+export const APP_VERSION = 'v1.1';
 export const GITHUB_REPO_URL = 'https://github.com/Wayfinder-Intel/OrgForge';
 
 interface ChangelogEntry {
@@ -10,6 +10,17 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v1.1',
+    date: 'Dec 2026',
+    items: [
+      'Fixed all 460+ recipes directly from Star Citizen game files (no more guessed Iron placeholders — unknown recipes show "Unknown") + added Admin Recipe Editor.',
+      'Per-org Discord #OrgForge webhook integration with step-by-step setup guide in Org Admin (posts new orders, crafted pickup alerts, notes, wishlist unlocks, and new members).',
+      'Added Pickup Location + optional Crafter Note when marking Crafted, Quality Target selector on Orders, and "Craftable in Org" filter.',
+      'Added Delivery Confirmation & Crafter 👍 Thumbs-Up Achievements (tiered crafter rank badges across the site).',
+      'Added Wishlist "Where to Hunt" Mission Guide, Founder Org Password Change, Org Profiles (logo & bio), Org Activity Dashboard, and Public Orgs Directory.',
+    ],
+  },
   {
     version: 'v1.0',
     date: 'Dec 2026',

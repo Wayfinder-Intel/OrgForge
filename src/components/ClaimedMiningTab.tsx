@@ -18,7 +18,18 @@ import type {
   StockpileMap,
 } from '../types/ops';
 import { computeMiningBill, formatMaterialAmount } from '../utils/miningBill';
+import { CrafterRankBadge } from './CrafterRankBadge';
 import { StatusBadge } from './StatusPipeline';
+
+const PICKUP_STATION_PRESETS = [
+  'Seraphim',
+  'Everus Harbor',
+  'Baijini Point',
+  'Port Tressler',
+  'Checkmate',
+  'Orbituary',
+  'Ruin Station',
+];
 
 const HANGAR_STORAGE_KEY = 'orgforge_hangar_ready_v1';
 
@@ -46,11 +57,13 @@ interface ClaimedMiningTabProps {
   miners: MinerProfile[];
   orders: CraftingOrder[];
   currentUsername: string;
+  crafterScores?: Record<string, number>;
   stockpile: StockpileMap;
   onUpdateOrderStatus: (
     orderId: string,
     status: OrderStatus,
     assignedCrafter?: string,
+    meta?: { pickupLocation?: string; crafterNote?: string },
   ) => Promise<void>;
   onUnclaimOrder: (orderId: string) => Promise<void>;
   onChangeStockpile: (key: string, scuOrUnitAmount: number) => void;
@@ -65,6 +78,7 @@ export function ClaimedMiningTab({
   miners,
   orders,
   currentUsername,
+  crafterScores = {},
   stockpile,
   onUpdateOrderStatus,
   onUnclaimOrder,
@@ -77,6 +91,9 @@ export function ClaimedMiningTab({
   const [billScope, setBillScope] = useState<BillScope>('all-claimed');
   const [useCscu, setUseCscu] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [craftingPromptOrderId, setCraftingPromptOrderId] = useState<string | null>(null);
+  const [pickupInput, setPickupInput] = useState('');
+  const [crafterNoteInput, setCrafterNoteInput] = useState('');
   const [hangarKeys, setHangarKeys] = useState<Set<string>>(() => readHangarKeys());
   const [locationModal, setLocationModal] = useState<MineralLocationInfo | null>(null);
 
@@ -193,10 +210,19 @@ export function ClaimedMiningTab({
     [miningBillRows],
   );
 
-  async function handleStatusChange(orderId: string, status: OrderStatus) {
+  async function handleStatusChange(
+    orderId: string,
+    status: OrderStatus,
+    meta?: { pickupLocation?: string; crafterNote?: string },
+  ) {
     setBusyOrderId(orderId);
     try {
-      await onUpdateOrderStatus(orderId, status);
+      await onUpdateOrderStatus(orderId, status, undefined, meta);
+      if (craftingPromptOrderId === orderId) {
+        setCraftingPromptOrderId(null);
+        setPickupInput('');
+        setCrafterNoteInput('');
+      }
     } finally {
       setBusyOrderId(null);
     }
@@ -220,7 +246,17 @@ export function ClaimedMiningTab({
   function renderOrderIngredients(order: CraftingOrder) {
     if (order.status === 'Crafted' || order.status === 'Delivered') return null;
     const bp = catalogById.get(order.blueprintId);
-    if (!bp || bp.recipe.length === 0) return null;
+    if (!bp) return null;
+    if (bp.recipe.length === 0) {
+      return (
+        <div className="mt-2 flex items-center gap-1.5 text-[11px]">
+          <span className="font-medium text-slate-500">Ingredients:</span>
+          <span className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 text-slate-400">
+            Unknown
+          </span>
+        </div>
+      );
+    }
 
     const combined = new Map<
       string,
@@ -454,7 +490,13 @@ export function ClaimedMiningTab({
                 className="rounded-xl border border-slate-800 bg-slate-900 p-4"
               >
                 <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2.5">
-                  <h3 className="font-semibold text-slate-100">{crafterName}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold text-slate-100">{crafterName}</h3>
+                    <CrafterRankBadge
+                      score={crafterScores[crafterName.trim().toLowerCase()]}
+                      showTitle
+                    />
+                  </div>
                   <span className="text-xs text-slate-400">
                     {crafterOrders.length} order(s)
                   </span>
@@ -479,11 +521,23 @@ export function ClaimedMiningTab({
                               <span className="text-sm font-semibold text-slate-100">
                                 {order.itemName}
                               </span>
+                              {order.qualityPreference === 'High-Q (800+q)' && (
+                                <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                                  High-Q
+                                </span>
+                              )}
                             </div>
                             <p className="mt-0.5 text-xs text-slate-400">
                               For {order.requesterName}
                               {order.note ? ` · “${order.note}”` : ''}
                             </p>
+                            {(order.pickupLocation || order.crafterNote) && (
+                              <p className="mt-1 text-xs text-amber-200/90">
+                                {order.pickupLocation ? `Pickup: ${order.pickupLocation}` : ''}
+                                {order.pickupLocation && order.crafterNote ? ' · ' : ''}
+                                {order.crafterNote ? `“${order.crafterNote}”` : ''}
+                              </p>
+                            )}
                             {renderOrderIngredients(order)}
                           </div>
                           <StatusBadge status={order.status} showIcon={false} />
@@ -511,7 +565,15 @@ export function ClaimedMiningTab({
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() => void handleStatusChange(order.id, 'Crafted')}
+                                  onClick={() => {
+                                    if (craftingPromptOrderId === order.id) {
+                                      setCraftingPromptOrderId(null);
+                                    } else {
+                                      setCraftingPromptOrderId(order.id);
+                                      setPickupInput(order.pickupLocation ?? '');
+                                      setCrafterNoteInput(order.crafterNote ?? '');
+                                    }
+                                  }}
                                   className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-xs font-semibold text-slate-950 hover:bg-amber-400"
                                 >
                                   <Hammer className="h-3.5 w-3.5" />
@@ -551,6 +613,68 @@ export function ClaimedMiningTab({
                             )}
                           </div>
                         </div>
+
+                        {craftingPromptOrderId === order.id && order.status === 'Claimed' && (
+                          <div className="mt-3 space-y-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                            <div className="text-xs font-semibold text-amber-200">
+                              Mark as Crafted — Optional Pickup Location &amp; Note
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {PICKUP_STATION_PRESETS.map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  onClick={() => setPickupInput(st)}
+                                  className={`rounded px-2 py-0.5 text-[11px] transition ${
+                                    pickupInput === st
+                                      ? 'bg-amber-500 text-slate-950 font-semibold'
+                                      : 'border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-500/50'
+                                  }`}
+                                >
+                                  {st}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <input
+                                type="text"
+                                value={pickupInput}
+                                onChange={(e) => setPickupInput(e.target.value)}
+                                placeholder="Pickup location (e.g. Seraphim)"
+                                className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                              />
+                              <input
+                                type="text"
+                                value={crafterNoteInput}
+                                onChange={(e) => setCrafterNoteInput(e.target.value)}
+                                placeholder="Optional note (e.g. Come grab it Friday night)"
+                                className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                              />
+                            </div>
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setCraftingPromptOrderId(null)}
+                                className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleStatusChange(order.id, 'Crafted', {
+                                    pickupLocation: pickupInput,
+                                    crafterNote: crafterNoteInput,
+                                  })
+                                }
+                                className="rounded-md bg-amber-500 px-3 py-1 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                              >
+                                Confirm Crafted &amp; Notify Buyer
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

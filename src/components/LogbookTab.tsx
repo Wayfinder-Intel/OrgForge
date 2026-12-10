@@ -156,7 +156,17 @@ export function LogbookTab({
 
   function renderIngredientsBill(blueprintId: string, quantity: number) {
     const bp = catalogById.get(blueprintId);
-    if (!bp || bp.recipe.length === 0) return null;
+    if (!bp) return null;
+    if (bp.recipe.length === 0) {
+      return (
+        <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
+          <span className="font-medium text-slate-500">Ingredients:</span>
+          <span className="rounded border border-slate-800 bg-slate-950 px-1.5 py-0.5 text-slate-400">
+            Unknown
+          </span>
+        </div>
+      );
+    }
 
     // Combine identical (qualityBucket + material + unit) rows for this order
     const combined = new Map<
@@ -415,6 +425,11 @@ export function LogbookTab({
                       </span>
                       <span className="font-semibold text-slate-100">{order.itemName}</span>
                       <StatusBadge status={order.status} />
+                      {order.qualityPreference === 'High-Q (800+q)' && (
+                        <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                          High-Q
+                        </span>
+                      )}
                       {isPriority && (
                         <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
                           Fair-Share Priority

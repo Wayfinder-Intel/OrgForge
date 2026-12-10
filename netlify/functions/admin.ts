@@ -1,4 +1,9 @@
-import type { AdminOrgRow, AdminOverviewData, AdminUserRow } from '../../src/types/ops';
+import type {
+  AdminOrgRow,
+  AdminOverviewData,
+  AdminUserRow,
+  RecipeSlot,
+} from '../../src/types/ops';
 import {
   hashOrgPassword,
   isAdminDiscordId,
@@ -28,13 +33,16 @@ interface AdminPostBody {
     | 'removeUserFromOrg'
     | 'deleteOrg'
     | 'resetOrgPassword'
-    | 'renameOrg';
+    | 'renameOrg'
+    | 'updateBlueprintRecipe';
   userIds?: string[];
   userId?: string;
   orgId?: string;
   reason?: string;
   newPassword?: string;
   newName?: string;
+  blueprintId?: string;
+  recipe?: RecipeSlot[];
 }
 
 async function buildAdminOverview(
@@ -403,6 +411,40 @@ export default async function handler(req: Request): Promise<Response> {
 
       const overview = await buildAdminOverview(wixClient);
       return jsonResponse({ overview });
+    }
+
+    if (body.action === 'updateBlueprintRecipe') {
+      const blueprintId = (body.blueprintId || '').trim();
+      if (!blueprintId) {
+        return jsonResponse({ error: 'blueprintId is required.' }, 400);
+      }
+      const incomingRecipe = Array.isArray(body.recipe) ? body.recipe : [];
+      const cleanRecipe: RecipeSlot[] = incomingRecipe
+        .filter((s) => s && typeof s === 'object' && String(s.material ?? '').trim())
+        .map((s) => ({
+          slotName: String(s.slotName ?? 'Component').trim() || 'Component',
+          qualityBucket: s.qualityBucket === 'low' ? 'low' : 'high',
+          material: String(s.material).trim(),
+          materialType: s.unit === 'units' || s.materialType === 'gem' ? 'gem' : 'ore',
+          amount: Math.max(0.001, Math.round(Number(s.amount || 0) * 1000) / 1000),
+          unit: s.unit === 'units' ? 'units' : 'SCU',
+        }));
+
+      const catalogDocs = await queryAll(wixClient, COLLECTIONS.catalog);
+      const targetDoc = catalogDocs.find(
+        (d) => String(d.blueprintId ?? d._id ?? '') === blueprintId,
+      );
+      if (!targetDoc) {
+        return jsonResponse({ error: 'Blueprint not found in master catalog.' }, 404);
+      }
+
+      const updatedDoc = (await wixClient.items.update(COLLECTIONS.catalog, {
+        ...targetDoc,
+        _id: targetDoc._id,
+        recipe: cleanRecipe,
+      })) as Record<string, unknown>;
+
+      return jsonResponse({ blueprint: mapCatalogItem(updatedDoc) });
     }
 
     return jsonResponse({ error: 'Unsupported admin action.' }, 400);

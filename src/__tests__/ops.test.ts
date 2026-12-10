@@ -8,8 +8,10 @@ import {
   adminRemoveUserFromOrg,
   adminRenameOrg,
   adminResetOrgPassword,
+  adminUpdateBlueprintRecipe,
   claimOrder,
   clearNotifications,
+  confirmOrderDelivery,
   createOrder,
   createOrg,
   deleteOrder,
@@ -37,6 +39,7 @@ import {
   transferOrgOwnership,
   unclaimOrder,
   updateOrderStatus,
+  updateOrgSettings,
 } from '../data/wixStore';
 import {
   hashOrgPassword,
@@ -685,6 +688,56 @@ describe('claimOrder blueprint enforcement', () => {
     expect(
       stantonBoard.wishlist.some((w) => w.blueprintId === 'bp-quadracell-js300'),
     ).toBe(true);
+  });
+
+  it('supports delivery confirmation thumbs-up achievements, org profile/password/webhook settings, and admin recipe edits', async () => {
+    // 1. Kaelen confirms Bob's delivered order with a thumbs-up -> Bob earns crafterScore = 1
+    await registerUser('Bob');
+    await claimOrder('ord-103', 'miner-bob');
+    const crafted = await updateOrderStatus('ord-103', 'Crafted', 'Bob', 'org-vanguard', {
+      pickupLocation: 'Seraphim',
+      crafterNote: 'Come grab it Friday night',
+    });
+    expect(crafted.pickupLocation).toBe('Seraphim');
+    expect(crafted.crafterNote).toBe('Come grab it Friday night');
+
+    await updateOrderStatus('ord-103', 'Delivered', 'Bob', 'org-vanguard');
+    await registerUser('Kaelen');
+    const confirmed = await confirmOrderDelivery('ord-103', true, 'org-vanguard');
+    expect(confirmed.deliveryConfirmed).toBe(true);
+    expect(confirmed.thumbsUpGiven).toBe(true);
+
+    const board = await getOrgBoardData('org-vanguard');
+    expect(board.crafterScores['bob']).toBe(1);
+
+    // 2. Founder updates org bio, logo, webhook, and join password
+    await registerUser('Alice');
+    const managed = await updateOrgSettings('org-vanguard', {
+      bio: 'Elite combat crafting org',
+      logoUrl: 'https://example.com/vanguard.png',
+      discordWebhookUrl: 'https://discord.com/api/webhooks/123456/abcdef',
+      newPassword: 'new-vanguard-pw',
+    });
+    expect(managed.org.bio).toBe('Elite combat crafting org');
+    expect(managed.discordWebhookUrl).toContain('discord.com/api/webhooks');
+    expect(managed.stats.deliveredOrders).toBeGreaterThan(0);
+
+    // 3. Admin recipe editor updates and clears recipes cleanly (empty = Unknown, no guessed Iron)
+    const updatedBp = await adminUpdateBlueprintRecipe('bp-fr66', [
+      {
+        slotName: 'Frame',
+        qualityBucket: 'low',
+        material: 'Lindinium',
+        materialType: 'ore',
+        amount: 0.06,
+        unit: 'SCU',
+      },
+    ]);
+    expect(updatedBp.recipe).toHaveLength(1);
+    expect(updatedBp.recipe[0].material).toBe('Lindinium');
+
+    const clearedBp = await adminUpdateBlueprintRecipe('bp-fr66', []);
+    expect(clearedBp.recipe).toHaveLength(0);
   });
 });
 

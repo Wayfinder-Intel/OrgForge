@@ -14,9 +14,21 @@ import {
 export default async function handler(req: Request): Promise<Response> {
   try {
     const wixClient = getWixServerClient();
-    const orgDocs = await queryAll(wixClient, COLLECTIONS.orgs);
+    const [orgDocs, userDocs] = await Promise.all([
+      queryAll(wixClient, COLLECTIONS.orgs),
+      queryAll(wixClient, COLLECTIONS.users),
+    ]);
+    const memberCountByOrg = new Map<string, number>();
+    for (const u of userDocs) {
+      if (Boolean(u.banned)) continue;
+      const orgIds = Array.isArray(u.orgIds) ? u.orgIds : [];
+      for (const oid of orgIds) {
+        const key = String(oid);
+        memberCountByOrg.set(key, (memberCountByOrg.get(key) ?? 0) + 1);
+      }
+    }
     const allOrgs = orgDocs
-      .map(mapOrgSummary)
+      .map((doc) => mapOrgSummary(doc, memberCountByOrg.get(doc._id) ?? 0))
       .sort((a, b) => a.name.localeCompare(b.name));
 
     const session = readSessionFromRequest(req);

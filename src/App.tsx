@@ -17,12 +17,14 @@ import { LogbookTab } from './components/LogbookTab';
 import { MinersBpsTab } from './components/MinersBpsTab';
 import { OrdersTab } from './components/OrdersTab';
 import { OrgAdminModal } from './components/OrgAdminModal';
+import { OrgsDirectoryModal } from './components/OrgsDirectoryModal';
 import { TopNav } from './components/TopNav';
 import { WishlistTab } from './components/WishlistTab';
 import {
   addWishlistEntry,
   claimOrder,
   clearNotifications,
+  confirmOrderDelivery,
   createOrder,
   createOrg,
   deleteOrder,
@@ -72,6 +74,7 @@ export function App() {
   });
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [orgAdminModalOpen, setOrgAdminModalOpen] = useState(false);
+  const [orgsDirectoryOpen, setOrgsDirectoryOpen] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => {
@@ -95,6 +98,7 @@ export function App() {
   const [miners, setMiners] = useState<MinerProfile[]>([]);
   const [orders, setOrders] = useState<CraftingOrder[]>([]);
   const [wishlist, setWishlist] = useState<WishlistEntry[]>([]);
+  const [crafterScores, setCrafterScores] = useState<Record<string, number>>({});
   const [stockpile, setStockpile] = useState<StockpileMap>({});
 
   const [loadingSession, setLoadingSession] = useState(true);
@@ -138,6 +142,7 @@ export function App() {
       setMiners(data.miners);
       setOrders(data.orders);
       setWishlist(data.wishlist);
+      setCrafterScores(data.crafterScores ?? {});
       setStockpile(getLocalStockpile());
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load org board data.');
@@ -330,9 +335,18 @@ export function App() {
     orderId: string,
     status: OrderStatus,
     assignedCrafter?: string,
+    meta?: { pickupLocation?: string; crafterNote?: string },
   ) {
-    const updated = await updateOrderStatus(orderId, status, assignedCrafter, activeOrgId);
+    const updated = await updateOrderStatus(orderId, status, assignedCrafter, activeOrgId, meta);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+  }
+
+  async function handleConfirmDelivery(orderId: string, thumbsUp: boolean) {
+    const updated = await confirmOrderDelivery(orderId, thumbsUp, activeOrgId);
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+    if (thumbsUp && activeOrgId) {
+      void refreshBoard(activeOrgId);
+    }
   }
 
   function handleChangeStockpile(key: string, amount: number) {
@@ -413,6 +427,7 @@ export function App() {
         onSwitchOrg={(id) => void handleSwitchOrg(id)}
         onOpenOrgModal={() => setOrgModalOpen(true)}
         onOpenOrgAdminModal={() => setOrgAdminModalOpen(true)}
+        onOpenOrgsDirectoryModal={() => setOrgsDirectoryOpen(true)}
         onOpenSignInModal={() => setSignInModalOpen(true)}
         onOpenAboutModal={() => setAboutModalOpen(true)}
         onLogout={() => void handleLogout()}
@@ -505,6 +520,9 @@ export function App() {
           <AdminTab
             catalog={catalog}
             onSyncCatalog={handleSyncCatalog}
+            onBlueprintUpdated={(updated) =>
+              setCatalog((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+            }
             onOrgsOrUsersChanged={() => void refreshSession()}
           />
         ) : loadingBoard && catalog.length === 0 ? (
@@ -603,11 +621,13 @@ export function App() {
               orders={orders}
               wishlist={wishlist}
               currentUsername={currentUsername}
+              crafterScores={crafterScores}
               hasActiveOrg={hasActiveOrg}
               onOpenOrgModal={() => setOrgModalOpen(true)}
               onRegisterUsername={(name) => handleLocalSignIn(name)}
               onCreateOrder={handleCreateOrder}
               onDeleteOrder={handleDeleteOrder}
+              onConfirmDelivery={handleConfirmDelivery}
               onAddWishlist={handleAddWishlist}
               onGoToWishlistTab={() => setMode('wishlist')}
             />
@@ -671,6 +691,7 @@ export function App() {
             miners={miners}
             orders={orders}
             currentUsername={currentUsername}
+            crafterScores={crafterScores}
             stockpile={stockpile}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUnclaimOrder={handleUnclaimOrder}
@@ -729,6 +750,16 @@ export function App() {
           }}
         />
       )}
+      {orgsDirectoryOpen && (
+        <OrgsDirectoryModal
+          orgs={session.allOrgs}
+          memberOrgIds={session.user?.orgIds ?? []}
+          isSignedIn={Boolean(session.user)}
+          onClose={() => setOrgsDirectoryOpen(false)}
+          onSelectJoinOrg={() => setOrgModalOpen(true)}
+        />
+      )}
+
       {aboutModalOpen && <AboutModal onClose={() => setAboutModalOpen(false)} />}
     </div>
   );

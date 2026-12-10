@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
-import { Bookmark, CheckCircle2, Compass, ExternalLink, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Bookmark, CheckCircle2, Compass, ExternalLink, Map as MapIcon, Trash2 } from 'lucide-react';
 import type { BlueprintItem, MinerProfile, WishlistEntry } from '../types/ops';
 import { formatBlueprintMeta } from '../utils/blueprintCopy';
+
+type WishlistView = 'by-blueprint' | 'mission-guide';
 
 interface WishlistTabProps {
   catalog: BlueprintItem[];
@@ -20,6 +22,8 @@ export function WishlistTab({
   onRemoveWishlistEntry,
   onGoToOrdersTab,
 }: WishlistTabProps) {
+  const [viewMode, setViewMode] = useState<WishlistView>('by-blueprint');
+
   const holdersByBlueprint = useMemo(() => {
     const map = new Map<string, MinerProfile[]>();
     for (const miner of miners) {
@@ -68,30 +72,154 @@ export function WishlistTab({
     });
   }, [wishlist, catalog, holdersByBlueprint]);
 
+  // Mission Guide: group unowned wishlisted blueprints by drop source / mission pool
+  const missionHuntGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        source: string;
+        totalRequests: number;
+        items: typeof groupedWishlist;
+      }
+    >();
+
+    for (const g of groupedWishlist) {
+      if (g.holders.length > 0) continue;
+      const source = g.blueprint?.sourceHint?.trim() || 'General Loot / Check SCMDB';
+      const existing = map.get(source);
+      if (existing) {
+        existing.totalRequests += g.entries.length;
+        existing.items.push(g);
+      } else {
+        map.set(source, {
+          source,
+          totalRequests: g.entries.length,
+          items: [g],
+        });
+      }
+    }
+
+    return Array.from(map.values()).sort(
+      (a, b) => b.items.length - a.items.length || b.totalRequests - a.totalRequests,
+    );
+  }, [groupedWishlist]);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
         <div>
           <h2 className="text-base font-semibold text-slate-100">Blueprint Wishlist</h2>
           <p className="text-xs text-slate-400">
-            Craftable blueprints requested by org mates that no builder holds yet — ranked by demand
-            so crafters know which contracts to farm.
+            Blueprints requested by orgmates that no crafter holds yet. When someone unlocks one,
+            wishes auto-convert into Logbook orders.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onGoToOrdersTab}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
-        >
-          Browse Catalog
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('by-blueprint')}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium ${
+                viewMode === 'by-blueprint'
+                  ? 'bg-slate-800 text-slate-100'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              <span>By Blueprint</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('mission-guide')}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium ${
+                viewMode === 'mission-guide'
+                  ? 'bg-amber-500/20 text-amber-200'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              <span>Where to Hunt</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onGoToOrdersTab}
+            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
+          >
+            Browse Catalog
+          </button>
+        </div>
       </div>
 
       {groupedWishlist.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-400">
           No blueprints on the wishlist yet. Greyed-out items in the Orders tab can be wishlisted.
         </div>
+      ) : viewMode === 'mission-guide' ? (
+        missionHuntGroups.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-400">
+            All wishlisted blueprints are already unlocked by your org!
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {missionHuntGroups.map((hunt) => (
+              <section
+                key={hunt.source}
+                className="rounded-xl border border-amber-500/25 bg-slate-900 p-4"
+              >
+                <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-amber-200">
+                      <Compass className="h-4 w-4 shrink-0" />
+                      <span>{hunt.source}</span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      {hunt.items.length} wishlisted blueprint{hunt.items.length === 1 ? '' : 's'} ·{' '}
+                      {hunt.totalRequests} total org request{hunt.totalRequests === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <a
+                    href="https://scmdb.net/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
+                  >
+                    <span>SCMDB</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  {hunt.items.map((g) => (
+                    <div
+                      key={g.blueprintId}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <div className="font-semibold text-slate-100">{g.itemName}</div>
+                        {g.blueprint && (
+                          <div className="text-[11px] text-slate-500">
+                            {formatBlueprintMeta(g.blueprint)}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+                          {g.entries.length} wanted
+                        </span>
+                        <div className="mt-0.5 text-[10px] text-slate-500">
+                          {g.entries.map((e) => e.requesterName).join(', ')}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {groupedWishlist.map((group) => {

@@ -73,12 +73,16 @@ export function parseJsonArray<T>(value: unknown, fallback: T[]): T[] {
   return fallback;
 }
 
-export function mapOrgSummary(doc: Record<string, unknown>): OrgSummary {
+export function mapOrgSummary(doc: Record<string, unknown>, memberCount?: number): OrgSummary {
   return {
     id: String(doc._id ?? doc.orgId ?? ''),
     name: String(doc.name ?? doc.title ?? 'Unnamed Org'),
     ownerDiscordId: String(doc.ownerDiscordId ?? ''),
     adminDiscordIds: parseJsonArray<string>(doc.adminDiscordIds, []),
+    bio: doc.bio ? String(doc.bio) : undefined,
+    logoUrl: doc.logoUrl ? String(doc.logoUrl) : undefined,
+    memberCount,
+    hasDiscordWebhook: Boolean(String(doc.discordWebhookUrl ?? '').trim()),
     createdAt: String(doc.createdAt ?? doc._createdDate ?? new Date().toISOString()),
   };
 }
@@ -94,6 +98,7 @@ export function mapOrgUser(doc: Record<string, unknown>): OrgUser {
     banned: Boolean(doc.banned),
     bannedAt: doc.bannedAt ? String(doc.bannedAt) : undefined,
     bannedReason: doc.bannedReason ? String(doc.bannedReason) : undefined,
+    crafterScore: Number(doc.crafterScore ?? 0) || 0,
     notifications: parseJsonArray<UserNotification>(doc.notifications, []),
     createdAt: String(doc.createdAt ?? doc._createdDate ?? new Date().toISOString()),
   };
@@ -170,6 +175,12 @@ export function mapOrder(doc: Record<string, unknown>): CraftingOrder {
     requesterName: String(doc.requesterName ?? 'Pilot'),
     requesterDiscordId: doc.requesterDiscordId ? String(doc.requesterDiscordId) : undefined,
     note: String(doc.note ?? ''),
+    qualityPreference:
+      doc.qualityPreference === 'High-Q (800+q)' ? 'High-Q (800+q)' : 'Standard',
+    pickupLocation: doc.pickupLocation ? String(doc.pickupLocation) : undefined,
+    crafterNote: doc.crafterNote ? String(doc.crafterNote) : undefined,
+    deliveryConfirmed: Boolean(doc.deliveryConfirmed),
+    thumbsUpGiven: Boolean(doc.thumbsUpGiven),
     status,
     assignedCrafter,
     assignedCrafterDiscordId: doc.assignedCrafterDiscordId
@@ -403,5 +414,50 @@ export async function reconcileOrphanedOrgOrders(
         }
       }
     }
+  }
+}
+
+export function isValidDiscordWebhookUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true; // empty = cleared/disabled
+  return /^https:\/\/(discord\.com|discordapp\.com|canary\.discord\.com|ptb\.discord\.com)\/api\/webhooks\/\d+\/[A-Za-z0-9._-]+$/.test(
+    trimmed,
+  );
+}
+
+export async function sendOrgDiscordWebhook(
+  client: ReturnType<typeof getWixServerClient>,
+  orgId: string,
+  embed: {
+    title: string;
+    description: string;
+    color: number;
+    fields?: { name: string; value: string; inline?: boolean }[];
+  },
+): Promise<void> {
+  if (!orgId) return;
+  try {
+    const orgDoc = (await client.items.get(COLLECTIONS.orgs, orgId)) as
+      | (Record<string, unknown> & { _id: string })
+      | null;
+    const webhookUrl = String(orgDoc?.discordWebhookUrl ?? '').trim();
+    if (!webhookUrl || !isValidDiscordWebhookUrl(webhookUrl)) return;
+
+    await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'OrgForge',
+        embeds: [
+          {
+            ...embed,
+            footer: { text: `OrgForge · ${String(orgDoc?.name ?? 'Crafting Ops')}` },
+            timestamp: new Date().toISOString(),
+          },
+        ],
+      }),
+    });
+  } catch {
+    // Non-fatal: never block user actions if Discord webhook fails
   }
 }

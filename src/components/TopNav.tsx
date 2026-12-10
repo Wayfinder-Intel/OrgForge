@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Settings,
   ShoppingBag,
+  ThumbsUp,
   Trash2,
   User,
   UserPlus,
@@ -48,6 +49,7 @@ interface TopNavProps {
   onSwitchOrg: (orgId: string) => void;
   onOpenOrgModal: () => void;
   onOpenOrgAdminModal: () => void;
+  onOpenOrgsDirectoryModal: () => void;
   onOpenSignInModal: () => void;
   onOpenAboutModal: () => void;
   onLogout: () => void;
@@ -75,6 +77,7 @@ export function TopNav({
   onSwitchOrg,
   onOpenOrgModal,
   onOpenOrgAdminModal,
+  onOpenOrgsDirectoryModal,
   onOpenSignInModal,
   onOpenAboutModal,
   onLogout,
@@ -173,7 +176,16 @@ export function TopNav({
               className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-400 transition hover:border-sky-500/50 hover:text-sky-200"
             >
               <Info className="h-3 w-3" />
-              <span>v1.0</span>
+              <span>v1.1</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenOrgsDirectoryModal}
+              title="Browse Orgs on OrgForge"
+              className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-indigo-300 transition hover:border-indigo-500/50 hover:bg-indigo-500/10"
+            >
+              <Building2 className="h-3 w-3" />
+              <span>Orgs</span>
             </button>
             {backendMode === 'local' && (
               <span className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-400">
@@ -318,11 +330,13 @@ export function TopNav({
                                 ? Hammer
                                 : n.kind === 'order_delivered'
                                   ? CheckCircle2
-                                  : n.kind === 'wishlist_unlocked'
-                                    ? BookmarkCheck
-                                    : n.kind === 'order_wishlisted'
-                                      ? Bookmark
-                                      : UserPlus;
+                                  : n.kind === 'delivery_confirmed'
+                                    ? ThumbsUp
+                                    : n.kind === 'wishlist_unlocked'
+                                      ? BookmarkCheck
+                                      : n.kind === 'order_wishlisted'
+                                        ? Bookmark
+                                        : UserPlus;
                           const iconTint =
                             n.kind === 'order_claimed'
                               ? 'bg-emerald-500/15 text-emerald-300'
@@ -330,11 +344,13 @@ export function TopNav({
                                 ? 'bg-amber-500/15 text-amber-300'
                                 : n.kind === 'order_delivered'
                                   ? 'bg-sky-500/15 text-sky-300'
-                                  : n.kind === 'wishlist_unlocked'
-                                    ? 'bg-amber-500/20 text-amber-200'
-                                    : n.kind === 'order_wishlisted'
-                                      ? 'bg-amber-500/15 text-amber-300'
-                                      : 'bg-indigo-500/15 text-indigo-300';
+                                  : n.kind === 'delivery_confirmed'
+                                    ? 'bg-emerald-500/20 text-emerald-200'
+                                    : n.kind === 'wishlist_unlocked'
+                                      ? 'bg-amber-500/20 text-amber-200'
+                                      : n.kind === 'order_wishlisted'
+                                        ? 'bg-amber-500/15 text-amber-300'
+                                        : 'bg-indigo-500/15 text-indigo-300';
                           return (
                             <button
                               key={n.id}

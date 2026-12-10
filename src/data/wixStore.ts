@@ -15,6 +15,7 @@ import type {
   OrgMemberInfo,
   OrgSummary,
   OrgUser,
+  RecipeSlot,
   RegisterMinerInput,
   StockpileMap,
   UserNotification,
@@ -148,12 +149,16 @@ export function setLocalIsAdmin(isAdmin: boolean): void {
   }
 }
 
-function toPublicOrg(org: LocalOrgRecord): OrgSummary {
+function toPublicOrg(org: LocalOrgRecord, memberCount?: number): OrgSummary {
   return {
     id: org.id,
     name: org.name,
     ownerDiscordId: org.ownerDiscordId,
     adminDiscordIds: org.adminDiscordIds ?? [],
+    bio: org.bio,
+    logoUrl: org.logoUrl,
+    memberCount,
+    hasDiscordWebhook: Boolean(org.discordWebhookUrl?.trim()),
     createdAt: org.createdAt,
   };
 }
@@ -164,13 +169,22 @@ export async function getAuthSession(): Promise<AuthSession> {
   }
 
   const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
-  const allOrgs = orgs.map(toPublicOrg).sort((a, b) => a.name.localeCompare(b.name));
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const memberCountByOrg = new Map<string, number>();
+  for (const u of users) {
+    if (u.banned) continue;
+    for (const oid of u.orgIds) {
+      memberCountByOrg.set(oid, (memberCountByOrg.get(oid) ?? 0) + 1);
+    }
+  }
+  const allOrgs = orgs
+    .map((o) => toPublicOrg(o, memberCountByOrg.get(o.id) ?? 0))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const currentName = getRememberedUsername();
   if (!currentName) {
     return { user: null, isAdmin: false, memberOrgs: [], allOrgs };
   }
 
-  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
   const user =
     users.find((u) => u.username.trim().toLowerCase() === currentName.toLowerCase()) ?? null;
   if (!user) {
@@ -384,9 +398,17 @@ export async function getOrgBoardData(orgId: string): Promise<{
   miners: MinerProfile[];
   orders: CraftingOrder[];
   wishlist: WishlistEntry[];
+  crafterScores: Record<string, number>;
 }> {
   if (isNetlifyApiMode()) {
-    return apiFetch(`/api/ops?orgId=${encodeURIComponent(orgId)}`);
+    const res = await apiFetch<{
+      catalog: BlueprintItem[];
+      miners: MinerProfile[];
+      orders: CraftingOrder[];
+      wishlist: WishlistEntry[];
+      crafterScores?: Record<string, number>;
+    }>(`/api/ops?orgId=${encodeURIComponent(orgId)}`);
+    return { ...res, crafterScores: res.crafterScores ?? {} };
   }
 
   const [catalog, allMiners, allOrders, allWishlist, allUsers] = await Promise.all([
@@ -397,7 +419,7 @@ export async function getOrgBoardData(orgId: string): Promise<{
     getUsers(),
   ]);
 
-  const orgUsers = allUsers.filter((u) => u.orgIds.includes(orgId));
+  const orgUsers = allUsers.filter((u) => !u.banned && u.orgIds.includes(orgId));
   const orgDiscordIds = new Set(orgUsers.map((u) => u.discordId).filter(Boolean));
   const orgUsernames = new Set(orgUsers.map((u) => u.username.toLowerCase()));
 
@@ -408,8 +430,15 @@ export async function getOrgBoardData(orgId: string): Promise<{
   );
   const orders = allOrders.filter((o) => !o.orgId || o.orgId === orgId);
   const wishlist = allWishlist.filter((w) => !w.orgId || w.orgId === orgId);
+  const crafterScores: Record<string, number> = {};
+  for (const u of orgUsers) {
+    if ((u.crafterScore ?? 0) > 0) {
+      crafterScores[u.username.trim().toLowerCase()] = u.crafterScore ?? 0;
+      if (u.discordId) crafterScores[u.discordId] = u.crafterScore ?? 0;
+    }
+  }
 
-  return { catalog, miners, orders, wishlist };
+  return { catalog, miners, orders, wishlist, crafterScores };
 }
 
 export async function getCatalog(): Promise<BlueprintItem[]> {
@@ -678,6 +707,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CraftingOrde
         blueprintId: input.blueprintId,
         quantity: input.quantity,
         note: input.note,
+        qualityPreference: input.qualityPreference ?? 'Standard',
       }),
     });
     return res.order;
@@ -703,6 +733,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CraftingOrde
     requesterName: user.username,
     requesterDiscordId: user.discordId,
     note: cleanReason,
+    qualityPreference: input.qualityPreference ?? 'Standard',
     status: 'Queued',
     createdAt: now,
     updatedAt: now,
@@ -787,11 +818,19 @@ export async function updateOrderStatus(
   status: OrderStatus,
   assignedCrafter?: string,
   orgId?: string,
+  meta?: { pickupLocation?: string; crafterNote?: string },
 ): Promise<CraftingOrder> {
   if (isNetlifyApiMode()) {
     const res = await apiFetch<{ order: CraftingOrder }>('/api/ops', {
       method: 'POST',
-      body: JSON.stringify({ action: 'updateOrderStatus', orgId, orderId, status }),
+      body: JSON.stringify({
+        action: 'updateOrderStatus',
+        orgId,
+        orderId,
+        status,
+        pickupLocation: meta?.pickupLocation,
+        crafterNote: meta?.crafterNote,
+      }),
     });
     return res.order;
   }
@@ -807,6 +846,14 @@ export async function updateOrderStatus(
     ...orders[index],
     status,
     assignedCrafter: nextCrafter,
+    pickupLocation:
+      meta?.pickupLocation !== undefined
+        ? meta.pickupLocation.trim() || undefined
+        : orders[index].pickupLocation,
+    crafterNote:
+      meta?.crafterNote !== undefined
+        ? meta.crafterNote.trim() || undefined
+        : orders[index].crafterNote,
     updatedAt: new Date().toISOString(),
   };
   const prevStatus = orders[index].status;
@@ -818,6 +865,8 @@ export async function updateOrderStatus(
     const actorName = getRememberedUsername() || nextCrafter || 'A crafter';
     const allUsers = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
     const actorUser = allUsers.find((u) => u.username.toLowerCase() === actorName.toLowerCase());
+    const pickupText = updated.pickupLocation ? ` Pickup: ${updated.pickupLocation}.` : '';
+    const noteText = updated.crafterNote ? ` Note: "${updated.crafterNote}"` : '';
     pushLocalNotifications(
       {
         discordIds: updated.requesterDiscordId ? [updated.requesterDiscordId] : [],
@@ -825,7 +874,7 @@ export async function updateOrderStatus(
       },
       {
         kind: 'order_crafted',
-        message: `${actorName} finished crafting your ${updated.quantity}× ${updated.itemName} — ready for pickup!`,
+        message: `${actorName} finished crafting your ${updated.quantity}× ${updated.itemName}!${pickupText}${noteText}`,
         orgId: updated.orgId,
       },
       actorUser?.discordId,
@@ -1295,6 +1344,7 @@ function buildLocalOrgManageData(orgId: string): OrgManageData {
         avatarUrl: u.avatarUrl,
         role,
         blueprintCount,
+        crafterScore: u.crafterScore ?? 0,
         createdAt: u.createdAt,
       };
     })
@@ -1304,13 +1354,217 @@ function buildLocalOrgManageData(orgId: string): OrgManageData {
       return a.username.localeCompare(b.username);
     });
 
+  const orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS).filter(
+    (o) => !o.orgId || o.orgId === orgId,
+  );
+  const wishlist = readLocal<WishlistEntry[]>(STORAGE_KEYS.wishlist, SEED_WISHLIST).filter(
+    (w) => !w.orgId || w.orgId === orgId,
+  );
+  const catalog = dedupeCatalogById(readLocal<BlueprintItem[]>(STORAGE_KEYS.catalog, SEED_CATALOG));
+  const memberDiscordSet = new Set(members.map((m) => m.discordId).filter(Boolean));
+  const memberNameSet = new Set(members.map((m) => m.username.trim().toLowerCase()));
+  const coveredBps = new Set<string>();
+  for (const m of miners) {
+    if (
+      (m.discordId && memberDiscordSet.has(m.discordId)) ||
+      memberNameSet.has(m.name.trim().toLowerCase())
+    ) {
+      for (const bpId of m.blueprintIds) coveredBps.add(bpId);
+    }
+  }
+  const crafterStatsMap = new Map<
+    string,
+    { username: string; discordId?: string; deliveredCount: number; thumbsUpCount: number; crafterScore: number }
+  >();
+  for (const m of members) {
+    crafterStatsMap.set(m.username.trim().toLowerCase(), {
+      username: m.username,
+      discordId: m.discordId,
+      deliveredCount: 0,
+      thumbsUpCount: 0,
+      crafterScore: m.crafterScore ?? 0,
+    });
+  }
+  for (const o of orders) {
+    if (o.status === 'Delivered' && o.assignedCrafter) {
+      const key = o.assignedCrafter.trim().toLowerCase();
+      const entry = crafterStatsMap.get(key) ?? {
+        username: o.assignedCrafter,
+        discordId: o.assignedCrafterDiscordId,
+        deliveredCount: 0,
+        thumbsUpCount: 0,
+        crafterScore: 0,
+      };
+      entry.deliveredCount += 1;
+      if (o.thumbsUpGiven) entry.thumbsUpCount += 1;
+      crafterStatsMap.set(key, entry);
+    }
+  }
+  const topCrafters = Array.from(crafterStatsMap.values())
+    .filter((c) => c.deliveredCount > 0 || c.crafterScore > 0)
+    .sort((a, b) => b.crafterScore - a.crafterScore || b.deliveredCount - a.deliveredCount)
+    .slice(0, 6);
+
   return {
-    org: toPublicOrg(target),
+    org: toPublicOrg(target, members.length),
     inviteCode: target.inviteCode!,
+    discordWebhookUrl: target.discordWebhookUrl ?? '',
     members,
+    stats: {
+      totalOrders: orders.length,
+      activeOrders: orders.filter((o) => o.status === 'Queued' || o.status === 'Claimed').length,
+      craftedOrders: orders.filter((o) => o.status === 'Crafted').length,
+      deliveredOrders: orders.filter((o) => o.status === 'Delivered').length,
+      wishlistCount: wishlist.length,
+      blueprintCoverageCount: coveredBps.size,
+      totalCatalogCount: catalog.length,
+      topCrafters,
+    },
     isFounder,
     canManage,
   };
+}
+
+export async function confirmOrderDelivery(
+  orderId: string,
+  thumbsUp: boolean,
+  orgId?: string,
+): Promise<CraftingOrder> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ order: CraftingOrder }>('/api/ops', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'confirmDelivery', orgId, orderId, thumbsUp }),
+    });
+    return res.order;
+  }
+
+  const orders = readLocal<CraftingOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  const idx = orders.findIndex((o) => o.id === orderId);
+  if (idx === -1) throw new Error('Order not found.');
+  if (orders[idx].deliveryConfirmed) return orders[idx];
+
+  const updated: CraftingOrder = {
+    ...orders[idx],
+    status: 'Delivered',
+    deliveryConfirmed: true,
+    thumbsUpGiven: thumbsUp,
+    updatedAt: new Date().toISOString(),
+  };
+  const nextOrders = [...orders];
+  nextOrders[idx] = updated;
+  writeLocal(STORAGE_KEYS.orders, nextOrders);
+
+  const actorName = getRememberedUsername() || updated.requesterName;
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const actorUser = users.find((u) => u.username.toLowerCase() === actorName.toLowerCase());
+
+  if (
+    thumbsUp &&
+    updated.assignedCrafter &&
+    updated.assignedCrafter.trim().toLowerCase() !== actorName.trim().toLowerCase()
+  ) {
+    const nextUsers = users.map((u) => {
+      const match =
+        (updated.assignedCrafterDiscordId && u.discordId === updated.assignedCrafterDiscordId) ||
+        u.username.trim().toLowerCase() === updated.assignedCrafter!.trim().toLowerCase();
+      return match ? { ...u, crafterScore: (u.crafterScore ?? 0) + 1 } : u;
+    });
+    writeLocal(STORAGE_KEYS.users, nextUsers);
+
+    pushLocalNotifications(
+      {
+        discordIds: updated.assignedCrafterDiscordId ? [updated.assignedCrafterDiscordId] : [],
+        usernames: !updated.assignedCrafterDiscordId ? [updated.assignedCrafter] : [],
+      },
+      {
+        kind: 'delivery_confirmed',
+        message: `${actorName} confirmed delivery of ${updated.quantity}× ${updated.itemName} and gave you a 👍!`,
+        orgId: updated.orgId,
+      },
+      actorUser?.discordId,
+    );
+  }
+
+  return updated;
+}
+
+export async function updateOrgSettings(
+  orgId: string,
+  settings: {
+    bio?: string;
+    logoUrl?: string;
+    discordWebhookUrl?: string;
+    newPassword?: string;
+  },
+): Promise<OrgManageData> {
+  if (isNetlifyApiMode()) {
+    return apiFetch<OrgManageData>('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'updateOrgSettings', orgId, ...settings }),
+    });
+  }
+
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  if (settings.newPassword && settings.newPassword.trim().length > 0 && settings.newPassword.trim().length < 4) {
+    throw new Error('Org password must be at least 4 characters.');
+  }
+  writeLocal(
+    STORAGE_KEYS.orgs,
+    orgs.map((o) => {
+      if (o.id !== orgId) return o;
+      return {
+        ...o,
+        bio: settings.bio !== undefined ? settings.bio.trim() : o.bio,
+        logoUrl: settings.logoUrl !== undefined ? settings.logoUrl.trim() : o.logoUrl,
+        discordWebhookUrl:
+          settings.discordWebhookUrl !== undefined
+            ? settings.discordWebhookUrl.trim()
+            : o.discordWebhookUrl,
+        password:
+          settings.newPassword && settings.newPassword.trim()
+            ? settings.newPassword.trim()
+            : o.password,
+      };
+    }),
+  );
+  return buildLocalOrgManageData(orgId);
+}
+
+export async function testOrgWebhook(orgId: string): Promise<void> {
+  if (isNetlifyApiMode()) {
+    await apiFetch('/api/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'testWebhook', orgId }),
+    });
+    return;
+  }
+  const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
+  const target = orgs.find((o) => o.id === orgId);
+  if (!target?.discordWebhookUrl?.trim()) {
+    throw new Error('Save a Discord Webhook URL first before testing.');
+  }
+}
+
+export async function adminUpdateBlueprintRecipe(
+  blueprintId: string,
+  recipe: RecipeSlot[],
+): Promise<BlueprintItem> {
+  if (isNetlifyApiMode()) {
+    const res = await apiFetch<{ blueprint: BlueprintItem }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'updateBlueprintRecipe', blueprintId, recipe }),
+    });
+    return res.blueprint;
+  }
+
+  const catalog = await getCatalog();
+  const idx = catalog.findIndex((c) => c.id === blueprintId);
+  if (idx === -1) throw new Error('Blueprint not found.');
+  const updated: BlueprintItem = { ...catalog[idx], recipe };
+  const next = [...catalog];
+  next[idx] = updated;
+  writeLocal(STORAGE_KEYS.catalog, next);
+  return updated;
 }
 
 export async function joinOrgByInvite(

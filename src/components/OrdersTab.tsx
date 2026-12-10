@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   List,
   Search,
+  ThumbsUp,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -16,8 +17,10 @@ import type {
   CreateOrderInput,
   CreateWishlistInput,
   MinerProfile,
+  OrderQualityPreference,
   WishlistEntry,
 } from '../types/ops';
+import { CrafterRankBadge } from './CrafterRankBadge';
 import { StatusBadge } from './StatusPipeline';
 import { formatBlueprintMeta } from '../utils/blueprintCopy';
 
@@ -27,17 +30,20 @@ interface OrdersTabProps {
   orders: CraftingOrder[];
   wishlist: WishlistEntry[];
   currentUsername: string;
+  crafterScores?: Record<string, number>;
   hasActiveOrg?: boolean;
   onOpenOrgModal?: () => void;
   onRegisterUsername: (username: string) => Promise<void>;
   onCreateOrder: (input: CreateOrderInput) => Promise<void>;
   onDeleteOrder: (orderId: string) => Promise<void>;
+  onConfirmDelivery?: (orderId: string, thumbsUp: boolean) => Promise<void>;
   onAddWishlist: (input: CreateWishlistInput) => Promise<void>;
   onGoToWishlistTab: () => void;
 }
 
 type BrowseLayout = 'tile' | 'list';
 type OrderScope = 'mine' | 'all';
+type AvailabilityFilter = 'all' | 'craftable' | 'unowned';
 
 const CATEGORY_GROUPS: BlueprintCategoryGroup[] = [
   'All',
@@ -84,16 +90,19 @@ export function OrdersTab({
   orders,
   wishlist,
   currentUsername,
+  crafterScores = {},
   hasActiveOrg = true,
   onOpenOrgModal,
   onCreateOrder,
   onDeleteOrder,
+  onConfirmDelivery,
   onAddWishlist,
   onGoToWishlistTab,
 }: OrdersTabProps) {
   const isGuestBrowse = !currentUsername || !hasActiveOrg;
   const [categoryGroup, setCategoryGroup] = useState<BlueprintCategoryGroup>('All');
   const [subCategory, setSubCategory] = useState<string>('All');
+  const [availabilityFilter, setAvailabilityFilter] = useState<AvailabilityFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [layout, setLayout] = useState<BrowseLayout>('tile');
   const [orderScope, setOrderScope] = useState<OrderScope>('mine');
@@ -101,7 +110,9 @@ export function OrdersTab({
   // Highlighted blueprint (starts empty so nothing is pre-selected)
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
+  const [qualityPreference, setQualityPreference] = useState<OrderQualityPreference>('Standard');
   const [reason, setReason] = useState('');
+  const [confirmingOrderId, setConfirmingOrderId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -160,6 +171,11 @@ export function OrdersTab({
         if (subCategory !== 'All' && item.category !== subCategory) {
           return false;
         }
+        if (!isGuestBrowse) {
+          const hasHolders = (holdersByBlueprint.get(item.id)?.length ?? 0) > 0;
+          if (availabilityFilter === 'craftable' && !hasHolders) return false;
+          if (availabilityFilter === 'unowned' && hasHolders) return false;
+        }
         if (!q) return true;
         const searchable = [
           item.name,
@@ -180,7 +196,7 @@ export function OrdersTab({
         if (aHasHolder !== bHasHolder) return aHasHolder - bHasHolder;
         return a.name.localeCompare(b.name);
       });
-  }, [catalog, categoryGroup, subCategory, searchQuery, holdersByBlueprint]);
+  }, [catalog, categoryGroup, subCategory, availabilityFilter, isGuestBrowse, searchQuery, holdersByBlueprint]);
 
   const userWishlistedIds = useMemo(() => {
     if (!currentUsername) return new Set<string>();
@@ -259,6 +275,7 @@ export function OrdersTab({
         quantity: Math.max(1, quantity || 1),
         requesterName: currentUsername,
         note: reason.trim(),
+        qualityPreference,
       });
       setSubmitMessage(
         `Submitted ${Math.max(1, quantity || 1)}× ${selectedBlueprint.name}.`,
@@ -266,6 +283,7 @@ export function OrdersTab({
       setOrderScope('mine');
       setSelectedBlueprintId('');
       setQuantity(1);
+      setQualityPreference('Standard');
       setReason('');
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Failed to submit order.');
@@ -394,6 +412,40 @@ export function OrdersTab({
               ))}
             </div>
           </div>
+
+          {/* Availability ("Who Can Craft This?") Filter when signed into an org */}
+          {!isGuestBrowse && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2.5">
+              <span className="text-[11px] font-medium text-slate-500">Availability:</span>
+              {(
+                [
+                  { id: 'all', label: `All (${catalog.length})` },
+                  { id: 'craftable', label: `Craftable in Org (${craftableCatalog.length})` },
+                  {
+                    id: 'unowned',
+                    label: `Unowned / Wishlist (${Math.max(0, catalog.length - craftableCatalog.length)})`,
+                  },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setAvailabilityFilter(f.id)}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                    availabilityFilter === f.id
+                      ? f.id === 'craftable'
+                        ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40'
+                        : f.id === 'unowned'
+                          ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/40'
+                          : 'bg-slate-800 text-slate-100'
+                      : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Sub-category Pills */}
           {availableSubCategories.length > 1 && (
@@ -693,11 +745,11 @@ export function OrdersTab({
                     </a>
                   </div>
                   <p className="mt-2 text-slate-300">{selectedBlueprint.description}</p>
-                  {selectedBlueprint.recipe.length > 0 && (
-                    <div className="mt-3 border-t border-slate-800 pt-2.5">
-                      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                        Crafting Materials
-                      </div>
+                  <div className="mt-3 border-t border-slate-800 pt-2.5">
+                    <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      Crafting Materials
+                    </div>
+                    {selectedBlueprint.recipe.length > 0 ? (
                       <ul className="space-y-1">
                         {selectedBlueprint.recipe.map((slot, idx) => (
                           <li
@@ -714,8 +766,10 @@ export function OrdersTab({
                           </li>
                         ))}
                       </ul>
-                    </div>
-                  )}
+                    ) : (
+                      <p className="text-xs text-slate-500">Unknown</p>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div>
@@ -893,19 +947,50 @@ export function OrdersTab({
 
                 {selectedBlueprint && selectedHolders.length > 0 && (
                   <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-400">
-                    <div>
-                      Builders:{' '}
-                      <span className="text-slate-200">
-                        {selectedHolders.map((h) => h.name).join(', ')}
-                      </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span>Builders:</span>
+                      {selectedHolders.map((h) => (
+                        <span key={h.id} className="inline-flex items-center gap-1 text-slate-200">
+                          <span>{h.name}</span>
+                          <CrafterRankBadge
+                            score={crafterScores[h.name.trim().toLowerCase()]}
+                          />
+                        </span>
+                      ))}
                     </div>
                     <div className="font-mono-tech mt-0.5 text-[11px] text-slate-400">
-                      {selectedBlueprint.recipe
-                        .map((s) => `${s.amount} ${s.unit} ${s.material}`)
-                        .join(' · ')}
+                      {selectedBlueprint.recipe.length > 0
+                        ? selectedBlueprint.recipe
+                            .map((s) => `${s.amount} ${s.unit} ${s.material}`)
+                            .join(' · ')
+                        : 'Recipe: Unknown'}
                     </div>
                   </div>
                 )}
+
+                <div>
+                  <span className="mb-1 block text-xs font-medium text-slate-300">
+                    Quality Target
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(['Standard', 'High-Q (800+q)'] as const).map((qOpt) => (
+                      <button
+                        key={qOpt}
+                        type="button"
+                        onClick={() => setQualityPreference(qOpt)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          qualityPreference === qOpt
+                            ? qOpt === 'High-Q (800+q)'
+                              ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+                              : 'border-sky-500/60 bg-sky-500/15 text-sky-200'
+                            : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {qOpt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
                 <div>
                   <label
@@ -1001,19 +1086,31 @@ export function OrdersTab({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono-tech text-xs font-semibold text-sky-300">
                             {order.quantity}×
                           </span>
                           <span className="text-sm font-semibold text-slate-100">
                             {order.itemName}
                           </span>
+                          {order.qualityPreference === 'High-Q (800+q)' && (
+                            <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                              High-Q
+                            </span>
+                          )}
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-400">
-                          {order.requesterName}
-                          {order.assignedCrafter
-                            ? ` · Claimed by ${order.assignedCrafter}`
-                            : ' · Queued'}
+                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+                          <span>{order.requesterName}</span>
+                          {order.assignedCrafter ? (
+                            <span className="inline-flex items-center gap-1">
+                              <span>· Crafter: {order.assignedCrafter}</span>
+                              <CrafterRankBadge
+                                score={crafterScores[order.assignedCrafter.trim().toLowerCase()]}
+                              />
+                            </span>
+                          ) : (
+                            <span>· Queued</span>
+                          )}
                         </p>
                       </div>
 
@@ -1034,6 +1131,61 @@ export function OrdersTab({
                       </div>
                     </div>
                     {order.note && <p className="mt-2 text-xs text-slate-300">“{order.note}”</p>}
+                    {(order.pickupLocation || order.crafterNote) && (
+                      <p className="mt-1.5 text-xs text-amber-200/90">
+                        {order.pickupLocation ? `Pickup: ${order.pickupLocation}` : ''}
+                        {order.pickupLocation && order.crafterNote ? ' · ' : ''}
+                        {order.crafterNote ? `Crafter note: “${order.crafterNote}”` : ''}
+                      </p>
+                    )}
+                    {isOwnOrder &&
+                      order.status === 'Delivered' &&
+                      !order.deliveryConfirmed &&
+                      onConfirmDelivery && (
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+                          <span className="text-emerald-200">Did you receive this item?</span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={confirmingOrderId === order.id}
+                              onClick={async () => {
+                                setConfirmingOrderId(order.id);
+                                try {
+                                  await onConfirmDelivery(order.id, true);
+                                } finally {
+                                  setConfirmingOrderId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                            >
+                              <ThumbsUp className="h-3 w-3" />
+                              <span>
+                                Confirm &amp; Thank {order.assignedCrafter || 'Crafter'}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={confirmingOrderId === order.id}
+                              onClick={async () => {
+                                setConfirmingOrderId(order.id);
+                                try {
+                                  await onConfirmDelivery(order.id, false);
+                                } finally {
+                                  setConfirmingOrderId(null);
+                                }
+                              }}
+                              className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 hover:text-white disabled:opacity-50"
+                            >
+                              Confirm Only
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    {order.deliveryConfirmed && (
+                      <div className="mt-1.5 text-[11px] text-emerald-400">
+                        ✓ Receipt confirmed{order.thumbsUpGiven ? ' · 👍 Crafter thanked' : ''}
+                      </div>
+                    )}
                   </div>
                 );
               })}

@@ -11,6 +11,7 @@ import type {
 export interface LocalOrgRecord extends OrgSummary {
   password: string;
   inviteCode?: string;
+  discordWebhookUrl?: string;
 }
 
 export const SEED_ORGS: LocalOrgRecord[] = [
@@ -19,6 +20,7 @@ export const SEED_ORGS: LocalOrgRecord[] = [
     name: 'UEE Vanguard',
     ownerDiscordId: 'disc-alice',
     adminDiscordIds: [],
+    bio: 'Combat & logistics wing operating out of Seraphim and Pyro.',
     password: 'vanguard',
     inviteCode: 'vanguard-invite-demo',
     createdAt: '2026-12-04T17:00:00.000Z',
@@ -28,6 +30,7 @@ export const SEED_ORGS: LocalOrgRecord[] = [
     name: 'Stanton Miners',
     ownerDiscordId: 'disc-bob',
     adminDiscordIds: [],
+    bio: 'Industrial mining & refining syndicate supplying Aaron Halo ores.',
     password: 'miners',
     inviteCode: 'stanton-invite-demo',
     createdAt: '2026-12-04T17:30:00.000Z',

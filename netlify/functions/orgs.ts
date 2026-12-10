@@ -9,15 +9,21 @@ import {
 } from './_lib/session';
 import {
   COLLECTIONS,
+  dedupeCatalog,
   findOrCreateDiscordUser,
   getWixServerClient,
+  isValidDiscordWebhookUrl,
+  mapCatalogItem,
   mapMiner,
+  mapOrder,
   mapOrgSummary,
   mapOrgUser,
+  mapWishlist,
   parseJsonArray,
   pushUserNotifications,
   queryAll,
   reconcileOrphanedOrgOrders,
+  sendOrgDiscordWebhook,
 } from './_lib/wixServer';
 
 interface OrgsPostBody {
@@ -30,10 +36,16 @@ interface OrgsPostBody {
     | 'regenerateInvite'
     | 'kickMember'
     | 'setOrgAdmin'
-    | 'transferOwnership';
+    | 'transferOwnership'
+    | 'updateOrgSettings'
+    | 'testWebhook';
   name?: string;
   orgId?: string;
   password?: string;
+  newPassword?: string;
+  bio?: string;
+  logoUrl?: string;
+  discordWebhookUrl?: string;
   inviteCode?: string;
   userId?: string;
   discordId?: string;
@@ -79,9 +91,12 @@ async function buildOrgManageData(
     })) as Record<string, unknown> & { _id: string };
   }
 
-  const [userDocs, minerDocs] = await Promise.all([
+  const [userDocs, minerDocs, orderDocs, wishlistDocs, catalogDocs] = await Promise.all([
     queryAll(wixClient, COLLECTIONS.users),
     queryAll(wixClient, COLLECTIONS.miners),
+    queryAll(wixClient, COLLECTIONS.orders),
+    queryAll(wixClient, COLLECTIONS.wishlist),
+    queryAll(wixClient, COLLECTIONS.catalog),
   ]);
 
   const miners = minerDocs.map(mapMiner);
@@ -122,6 +137,7 @@ async function buildOrgManageData(
         avatarUrl: u.avatarUrl,
         role,
         blueprintCount,
+        crafterScore: u.crafterScore ?? 0,
         createdAt: u.createdAt,
       };
     })
@@ -131,12 +147,72 @@ async function buildOrgManageData(
       return a.username.localeCompare(b.username);
     });
 
+  // Compute Org Activity Dashboard stats
+  const orgOrders = orderDocs.map(mapOrder).filter((o) => o.orgId === org.id);
+  const orgWishlist = wishlistDocs.map(mapWishlist).filter((w) => w.orgId === org.id);
+  const memberDiscordSet = new Set(members.map((m) => m.discordId).filter(Boolean));
+  const memberNameSet = new Set(members.map((m) => m.username.trim().toLowerCase()));
+  const coveredBpSet = new Set<string>();
+  for (const m of miners) {
+    if (
+      (m.discordId && memberDiscordSet.has(m.discordId)) ||
+      memberNameSet.has(m.name.trim().toLowerCase())
+    ) {
+      for (const bpId of m.blueprintIds) coveredBpSet.add(bpId);
+    }
+  }
+
+  const crafterStatsMap = new Map<
+    string,
+    { username: string; discordId?: string; deliveredCount: number; thumbsUpCount: number; crafterScore: number }
+  >();
+  for (const m of members) {
+    crafterStatsMap.set(m.username.trim().toLowerCase(), {
+      username: m.username,
+      discordId: m.discordId,
+      deliveredCount: 0,
+      thumbsUpCount: 0,
+      crafterScore: m.crafterScore ?? 0,
+    });
+  }
+  for (const o of orgOrders) {
+    if (o.status === 'Delivered' && o.assignedCrafter) {
+      const key = o.assignedCrafter.trim().toLowerCase();
+      const entry = crafterStatsMap.get(key) ?? {
+        username: o.assignedCrafter,
+        discordId: o.assignedCrafterDiscordId,
+        deliveredCount: 0,
+        thumbsUpCount: 0,
+        crafterScore: 0,
+      };
+      entry.deliveredCount += 1;
+      if (o.thumbsUpGiven) entry.thumbsUpCount += 1;
+      crafterStatsMap.set(key, entry);
+    }
+  }
+  const topCrafters = Array.from(crafterStatsMap.values())
+    .filter((c) => c.deliveredCount > 0 || c.crafterScore > 0)
+    .sort((a, b) => b.crafterScore - a.crafterScore || b.deliveredCount - a.deliveredCount)
+    .slice(0, 6);
+
+  const totalCatalogCount = dedupeCatalog(catalogDocs.map(mapCatalogItem)).length;
   const { isFounder, canManage } = getOrgRole(latestOrgDoc, callerDiscordId, globalAdmin);
 
   return {
-    org,
+    org: { ...org, memberCount: members.length },
     inviteCode,
+    discordWebhookUrl: String(latestOrgDoc.discordWebhookUrl ?? '').trim(),
     members,
+    stats: {
+      totalOrders: orgOrders.length,
+      activeOrders: orgOrders.filter((o) => o.status === 'Queued' || o.status === 'Claimed').length,
+      craftedOrders: orgOrders.filter((o) => o.status === 'Crafted').length,
+      deliveredOrders: orgOrders.filter((o) => o.status === 'Delivered').length,
+      wishlistCount: orgWishlist.length,
+      blueprintCoverageCount: coveredBpSet.size,
+      totalCatalogCount,
+      topCrafters,
+    },
     isFounder: isFounder || globalAdmin,
     canManage,
   };
@@ -291,6 +367,11 @@ export default async function handler(req: Request): Promise<Response> {
           },
           user.discordId,
         );
+        await sendOrgDiscordWebhook(wixClient, org.id, {
+          title: '👋 New Org Member',
+          description: `**${user.username}** joined **${org.name}**.`,
+          color: 0x6366f1,
+        });
       }
 
       return jsonResponse({ org, user: mapOrgUser(updatedUserDoc) });
@@ -334,6 +415,11 @@ export default async function handler(req: Request): Promise<Response> {
           },
           user.discordId,
         );
+        await sendOrgDiscordWebhook(wixClient, org.id, {
+          title: '👋 New Org Member',
+          description: `**${user.username}** joined **${org.name}** via invite link.`,
+          color: 0x6366f1,
+        });
       }
 
       return jsonResponse({ org, user: mapOrgUser(updatedUserDoc) });
@@ -508,6 +594,88 @@ export default async function handler(req: Request): Promise<Response> {
 
       const data = await buildOrgManageData(wixClient, updatedOrg, session.discordId, globalAdmin);
       return jsonResponse(data);
+    }
+
+    if (body.action === 'updateOrgSettings') {
+      const nextBio =
+        body.bio !== undefined ? String(body.bio).trim().slice(0, 280) : String(orgDoc.bio ?? '');
+      const nextLogoUrl =
+        body.logoUrl !== undefined
+          ? String(body.logoUrl).trim().slice(0, 500)
+          : String(orgDoc.logoUrl ?? '');
+      const nextWebhook =
+        body.discordWebhookUrl !== undefined
+          ? String(body.discordWebhookUrl).trim()
+          : String(orgDoc.discordWebhookUrl ?? '');
+
+      if (nextLogoUrl && !/^https?:\/\//i.test(nextLogoUrl)) {
+        return jsonResponse({ error: 'Logo URL must start with https:// or http://' }, 400);
+      }
+      if (!isValidDiscordWebhookUrl(nextWebhook)) {
+        return jsonResponse(
+          { error: 'Enter a valid Discord Webhook URL (https://discord.com/api/webhooks/...).' },
+          400,
+        );
+      }
+
+      let nextPasswordHash = String(orgDoc.passwordHash ?? '');
+      if (body.newPassword && body.newPassword.trim()) {
+        if (!roleInfo.isFounder && !globalAdmin) {
+          return jsonResponse(
+            { error: 'Only the Org Founder can change the org join password.' },
+            403,
+          );
+        }
+        const cleanPw = body.newPassword.trim();
+        if (cleanPw.length < 4) {
+          return jsonResponse({ error: 'Org password must be at least 4 characters.' }, 400);
+        }
+        nextPasswordHash = hashOrgPassword(cleanPw);
+      }
+
+      const updatedOrg = (await wixClient.items.update(COLLECTIONS.orgs, {
+        ...orgDoc,
+        _id: orgDoc._id,
+        bio: nextBio,
+        logoUrl: nextLogoUrl,
+        discordWebhookUrl: nextWebhook,
+        passwordHash: nextPasswordHash,
+      })) as Record<string, unknown> & { _id: string };
+
+      const data = await buildOrgManageData(wixClient, updatedOrg, session.discordId, globalAdmin);
+      return jsonResponse(data);
+    }
+
+    if (body.action === 'testWebhook') {
+      const webhookUrl = String(orgDoc.discordWebhookUrl ?? '').trim();
+      if (!webhookUrl || !isValidDiscordWebhookUrl(webhookUrl)) {
+        return jsonResponse(
+          { error: 'Save a valid Discord Webhook URL first before sending a test.' },
+          400,
+        );
+      }
+      const res = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'OrgForge',
+          embeds: [
+            {
+              title: '✅ #OrgForge Webhook Connected!',
+              description: `**${String(orgDoc.name ?? 'Your Org')}** is now linked to OrgForge. New orders, crafted pickup alerts, wishlist unlocks, and new member joins will post right here.`,
+              color: 0x10b981,
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        return jsonResponse(
+          { error: `Discord returned HTTP ${res.status}. Double-check the webhook URL.` },
+          502,
+        );
+      }
+      return jsonResponse({ ok: true });
     }
 
     return jsonResponse({ error: 'Unsupported org action.' }, 400);
