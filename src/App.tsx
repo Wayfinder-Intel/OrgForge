@@ -533,73 +533,75 @@ export function App() {
         ) : mode === 'orders' ? (
           <div className="space-y-5">
             {!session.user ? (
-              <section className="exp-glass overflow-hidden">
-                <div className="exp-bar">
-                  <span className="flex items-center gap-2">
-                    <span className="optical-dot bg-sky-300 text-sky-300" />
-                    HAND TERMINAL // LOGISTICS NETWORK
+              <section className="belt-panel overflow-hidden">
+                <div className="belt-bar">
+                  <span className="flex items-center gap-2 text-[#EFE9DD]">
+                    <span className="belt-led bg-[#EA580C]" />
+                    BELT-NET // FABRICATION &amp; SALVAGE OPS
                   </span>
-                  <span className="text-sky-200/80">{catalog.length} SCHEMATICS</span>
+                  <span className="text-[#EAB308]">{catalog.length} SCHEMATICS</span>
                 </div>
-                <div className="p-5 sm:p-7">
-                  <div className="border-b border-sky-200/10 pb-5">
-                    <h2 className="font-display text-2xl font-light tracking-[0.12em] text-[#F0F9FF] uppercase sm:text-3xl">
-                      Org Crafting, Schematics &amp; Extraction
+                <div className="p-5 sm:p-6">
+                  <div className="border-b border-[#D6BD9E]/15 pb-4">
+                    <h2 className="font-display text-2xl font-bold tracking-[0.08em] text-[#EFE9DD] uppercase sm:text-3xl">
+                      Crew Crafting, Blueprints &amp; Ore Manifests
                     </h2>
-                    <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-sky-100/60 sm:text-sm">
-                      Browse {catalog.length} obtainable Star Citizen schematics below — or tap{' '}
-                      <span className="font-mono-tech text-sky-300 uppercase">Connect Discord</span>{' '}
-                      in the top bar to link your organization channel.
+                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#9B8F80] sm:text-sm">
+                      Browse {catalog.length} Star Citizen schematics below — or hit{' '}
+                      <span className="font-mono-tech font-bold text-[#F97316] uppercase">
+                        Link Discord
+                      </span>{' '}
+                      at the top right to connect your crew workspace.
                     </p>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {[
                       {
                         idx: '01',
                         icon: Building2,
-                        accent: 'text-sky-300',
-                        title: 'Link Org Channel',
-                        desc: 'Authenticate with Discord, join via invite or password, or open a private org channel.',
+                        accent: 'text-[#F97316]',
+                        title: 'Link Your Crew',
+                        desc: 'Auth with Discord, join via invite or password, or spin up a private crew deck.',
                       },
                       {
                         idx: '02',
                         icon: ShoppingBag,
-                        accent: 'text-sky-300',
-                        title: 'Submit Orders',
-                        desc: 'Request any craftable schematic in Standard or High-Q (800+q), or wishlist missing BPs.',
+                        accent: 'text-[#A3E635]',
+                        title: 'Place Orders',
+                        desc: 'Order any owned schematic in Standard or High-Q (800+q), or wishlist missing BPs.',
                       },
                       {
                         idx: '03',
                         icon: Upload,
-                        accent: 'text-[#FF8A3D]',
-                        title: 'Sync Local Logs',
-                        desc: 'Scan your Star Citizen logbackups folder locally in-browser to sync unlocked blueprints.',
+                        accent: 'text-[#EAB308]',
+                        title: 'Sync Game Logs',
+                        desc: 'Scan your local Star Citizen logbackups folder in-browser to sync unlocked blueprints.',
                       },
                       {
                         idx: '04',
                         icon: Pickaxe,
-                        accent: 'text-teal-300',
-                        title: 'Claim & Extract',
-                        desc: 'Claim fair-share orders and generate an aggregated High-Q / Low-Q mining manifest.',
+                        accent: 'text-[#F97316]',
+                        title: 'Claim & Rock-Hop',
+                        desc: 'Claim fair-share orders and get a live High-Q / Low-Q ore & gem extraction manifest.',
                       },
                     ].map((step) => {
                       const Icon = step.icon;
                       return (
                         <div
                           key={step.title}
-                          className="border-t border-sky-200/10 pt-3.5"
+                          className="rounded-[2px] border border-[#D6BD9E]/14 border-t-2 border-t-[#EA580C]/60 bg-[#0F0C0A] p-3.5"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-mono-tech text-[10px] tracking-[0.2em] text-sky-200/40">
-                              {step.idx}
+                            <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#574E44]">
+                              OP // {step.idx}
                             </span>
                             <Icon className={`h-4 w-4 ${step.accent}`} />
                           </div>
-                          <h3 className="font-display mt-2.5 text-sm font-medium tracking-[0.12em] text-[#F0F9FF] uppercase">
+                          <h3 className="font-display mt-2 text-base font-bold tracking-[0.08em] text-[#EFE9DD] uppercase">
                             {step.title}
                           </h3>
-                          <p className="mt-1 text-xs leading-relaxed text-sky-100/55">
+                          <p className="mt-1 text-xs leading-relaxed text-[#9B8F80]">
                             {step.desc}
                           </p>
                         </div>
@@ -609,26 +611,26 @@ export function App() {
                 </div>
               </section>
             ) : !hasActiveOrg ? (
-              <div className="exp-glass flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+              <div className="belt-panel flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#EA580C] px-5 py-4">
                 <div className="max-w-2xl">
-                  <div className="font-mono-tech text-[10px] tracking-[0.18em] text-sky-300/80 uppercase">
-                    NO ACTIVE CHANNEL
+                  <div className="font-mono-tech text-[10px] font-bold tracking-widest text-[#F97316] uppercase">
+                    NO ACTIVE CREW LINKED
                   </div>
-                  <h2 className="font-display mt-1 text-lg font-medium tracking-[0.1em] text-[#F0F9FF] uppercase">
-                    Welcome, {session.user.username} — Link an Org Channel
+                  <h2 className="font-display mt-1 text-xl font-bold tracking-[0.08em] text-[#EFE9DD] uppercase">
+                    Welcome, {session.user.username} — Join or Start a Crew
                   </h2>
-                  <p className="mt-1 text-xs text-sky-100/60">
-                    Join an existing org with its password or create your own private channel to
-                    place orders, track wishlists, and sync blueprints.
+                  <p className="mt-1 text-xs text-[#9B8F80]">
+                    Join an existing crew with its password or create your own private workspace to
+                    place orders, track wishlists, and sync schematics.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOrgModalOpen(true)}
-                  className="exp-btn-cyan font-mono-tech inline-flex items-center gap-2 px-4 py-2 text-[11px] font-medium tracking-[0.14em] uppercase"
+                  className="belt-btn-rust font-mono-tech inline-flex items-center gap-2 px-4 py-2 text-[11px] tracking-wider uppercase"
                 >
                   <Building2 className="h-4 w-4" />
-                  <span>Join or Create Org</span>
+                  <span>Join or Create Crew</span>
                 </button>
               </div>
             ) : null}

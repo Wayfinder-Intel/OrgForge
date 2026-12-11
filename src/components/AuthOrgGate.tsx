@@ -96,15 +96,16 @@ export function AuthOrgGate({
   }
 
   const content = !signedInUsername ? (
-    <div className="exp-glass relative w-full max-w-md overflow-hidden">
-      <div className="exp-bar">
-        <span>HAND TERMINAL · AUTH</span>
+    <div className="belt-panel relative w-full max-w-md overflow-hidden">
+      <div className="belt-hazard-stripe w-full" />
+      <div className="belt-bar">
+        <span className="text-[#EFE9DD]">BELT-NET // DISCORD AUTH</span>
         {isModal && onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-full border border-sky-200/15 p-1 text-sky-200/60 hover:text-white"
+            className="belt-btn-ghost p-1"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -112,11 +113,11 @@ export function AuthOrgGate({
       </div>
       <div className="p-6">
         <div className="text-center">
-          <h1 className="font-display text-3xl font-light tracking-[0.22em] text-[#F0F9FF] uppercase">
+          <h1 className="font-display text-3xl font-bold tracking-[0.14em] text-[#EFE9DD] uppercase">
             OrgForge
           </h1>
-          <p className="mt-1.5 text-xs text-sky-100/60">
-            Star Citizen Org Crafting, Blueprint Logbook &amp; Mining Ops
+          <p className="mt-1.5 text-xs text-[#9B8F80]">
+            Star Citizen Crew Crafting, Blueprint Logbook &amp; Mining Ops
           </p>
         </div>
 
@@ -196,9 +197,9 @@ export function AuthOrgGate({
             <button
               type="submit"
               disabled={busy}
-              className="exp-btn-cyan font-mono-tech w-full px-4 py-2.5 text-[11px] font-medium tracking-[0.16em] uppercase disabled:opacity-60"
+              className="belt-btn-rust font-mono-tech w-full px-4 py-2.5 text-[11px] tracking-wider uppercase disabled:opacity-60"
             >
-              {busy ? 'Connecting...' : 'Continue (Local Preview)'}
+              {busy ? 'CONNECTING...' : 'CONTINUE (LOCAL PREVIEW)'}
             </button>
           </form>
         </div>

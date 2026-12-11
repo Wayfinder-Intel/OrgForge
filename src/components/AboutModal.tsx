@@ -64,39 +64,40 @@ interface AboutModalProps {
 export function AboutModal({ onClose }: AboutModalProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#02050A]/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0907]/85 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="About OrgForge"
       onClick={onClose}
     >
       <div
-        className="exp-glass max-h-[88vh] w-full max-w-lg overflow-y-auto"
+        className="belt-panel max-h-[88vh] w-full max-w-lg overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="exp-bar">
-          <span>SYSTEM INFO · ORGFORGE {APP_VERSION}</span>
+        <div className="belt-hazard-stripe w-full" />
+        <div className="belt-bar">
+          <span className="text-[#EFE9DD]">SYSTEM INFO // ORGFORGE {APP_VERSION}</span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-full border border-sky-200/15 p-1 text-sky-200/60 hover:text-white"
+            className="belt-btn-ghost p-1"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
         <div className="p-5 sm:p-6">
-          <div className="flex items-center gap-3 border-b border-sky-200/10 pb-4">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-300/35 bg-sky-300/10 text-sky-300">
+          <div className="flex items-center gap-3 border-b border-[#D6BD9E]/15 pb-4">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-[#EA580C]/50 bg-[#EA580C]/15 text-[#F97316]">
               <Info className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="font-display text-xl font-light tracking-[0.16em] text-[#F0F9FF] uppercase">
+              <h2 className="font-display text-xl font-bold tracking-[0.12em] text-[#EFE9DD] uppercase">
                 OrgForge
               </h2>
-              <p className="text-xs text-sky-100/55">
-                Star Citizen Org Crafting, Blueprint Logbook &amp; Mining Ops
+              <p className="text-xs text-[#9B8F80]">
+                Star Citizen Crew Crafting, Blueprint Logbook &amp; Mining Ops
               </p>
             </div>
           </div>

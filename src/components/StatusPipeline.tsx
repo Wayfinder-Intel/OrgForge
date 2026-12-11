@@ -8,27 +8,27 @@ const STAGE_STYLES: Record<
   { badge: string; dot: string; activeText: string; icon: typeof Clock }
 > = {
   Queued: {
-    badge: 'border-sky-200/20 bg-sky-950/35 text-sky-100/75',
-    dot: 'bg-sky-200/60',
-    activeText: 'text-sky-100',
+    badge: 'border-[#9B8F80]/35 bg-[#1B1713] text-[#C8BBA8]',
+    dot: 'bg-[#9B8F80]',
+    activeText: 'border-[#9B8F80]/60 bg-[#241E18] text-[#EFE9DD]',
     icon: Clock,
   },
   Claimed: {
-    badge: 'border-sky-300/40 bg-sky-400/12 text-sky-200',
-    dot: 'bg-sky-300 shadow-[0_0_6px_#7dd3fc]',
-    activeText: 'text-sky-200',
+    badge: 'border-[#EA580C]/60 bg-[#EA580C]/15 text-[#FDBA74]',
+    dot: 'bg-[#F97316]',
+    activeText: 'border-[#F97316] bg-[#EA580C]/20 text-[#FFEDD5]',
     icon: UserCheck,
   },
   Crafted: {
-    badge: 'border-[#FF8A3D]/45 bg-[#FF8A3D]/12 text-[#FFC196]',
-    dot: 'bg-[#FF8A3D] shadow-[0_0_6px_#ff8a3d]',
-    activeText: 'text-[#FFB07C]',
+    badge: 'border-[#EAB308]/60 bg-[#EAB308]/15 text-[#FDE047]',
+    dot: 'bg-[#EAB308]',
+    activeText: 'border-[#EAB308] bg-[#EAB308]/20 text-[#FEF08A]',
     icon: Hammer,
   },
   Delivered: {
-    badge: 'border-teal-300/40 bg-teal-400/12 text-teal-200',
-    dot: 'bg-teal-300 shadow-[0_0_6px_#5eead4]',
-    activeText: 'text-teal-200',
+    badge: 'border-[#84CC16]/60 bg-[#84CC16]/15 text-[#BEF264]',
+    dot: 'bg-[#A3E635]',
+    activeText: 'border-[#A3E635] bg-[#84CC16]/20 text-[#D9F99D]',
     icon: CheckCircle2,
   },
 };
@@ -44,10 +44,10 @@ export function StatusBadge({
   const Icon = cfg.icon;
   return (
     <span
-      className={`font-mono-tech inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-normal tracking-[0.14em] uppercase ${cfg.badge}`}
+      className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${cfg.badge}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
-      {showIcon && <Icon className="h-3 w-3 opacity-75" />}
+      <span className={`h-1.5 w-1.5 rounded-[1px] ${cfg.dot}`} />
+      {showIcon && <Icon className="h-3 w-3 opacity-85" />}
       {status}
     </span>
   );
@@ -57,36 +57,36 @@ export function StatusPipeline({ status }: { status: OrderStatus }) {
   const currentIdx = ORDER_STAGES.indexOf(status);
 
   return (
-    <div className="font-mono-tech flex flex-wrap items-center gap-1.5 text-[10px] tracking-[0.14em] uppercase">
+    <div className="font-mono-tech flex flex-wrap items-center gap-1 text-[10px] font-semibold tracking-wider uppercase">
       {ORDER_STAGES.map((stage, idx) => {
         const isCurrent = idx === currentIdx;
         const isCompleted = idx < currentIdx;
         return (
-          <div key={stage} className="flex items-center gap-1.5">
+          <div key={stage} className="flex items-center gap-1">
             <span
-              className={`inline-flex items-center gap-1.5 transition ${
+              className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 transition ${
                 isCurrent
                   ? STAGE_STYLES[stage].activeText
                   : isCompleted
-                    ? 'text-teal-300/80'
-                    : 'text-sky-200/30'
+                    ? 'border-[#84CC16]/35 bg-[#84CC16]/10 text-[#A3E635]'
+                    : 'border-[#D6BD9E]/12 bg-[#0E0C0A] text-[#574E44]'
               }`}
             >
               <span
-                className={`h-1.5 w-1.5 rounded-full ${
+                className={`h-1.5 w-1.5 rounded-[1px] ${
                   isCurrent
                     ? STAGE_STYLES[stage].dot
                     : isCompleted
-                      ? 'bg-teal-300/80'
-                      : 'bg-sky-200/20'
+                      ? 'bg-[#A3E635]'
+                      : 'bg-[#362F28]'
                 }`}
               />
               {stage}
             </span>
             {idx < ORDER_STAGES.length - 1 && (
               <span
-                className={`h-px w-4 ${
-                  isCompleted ? 'bg-teal-300/50' : 'bg-sky-200/15'
+                className={`h-[2px] w-3 ${
+                  isCompleted ? 'bg-[#84CC16]/60' : 'bg-[#D6BD9E]/15'
                 }`}
               />
             )}
