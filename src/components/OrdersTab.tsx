@@ -335,155 +335,155 @@ export function OrdersTab({
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Left: Craftable Master Blueprint Catalog Browser */}
       <section className="space-y-4 lg:col-span-7">
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-slate-100">
-                Craftable Blueprints ({filteredCatalog.length} of {catalog.length})
-              </h2>
-              <p className="text-xs text-slate-400">
-                Click an available item to order, or highlight a greyed-out blueprint to wishlist
-                it on the right.
-              </p>
-            </div>
-
-            <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5">
-              <button
-                type="button"
-                onClick={() => setLayout('tile')}
-                aria-label="Tile view"
-                title="Tile view"
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-                  layout === 'tile'
-                    ? 'bg-slate-800 text-slate-100'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                <span>Tiles</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayout('list')}
-                aria-label="List view"
-                title="List view"
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-                  layout === 'list'
-                    ? 'bg-slate-800 text-slate-100'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <List className="h-3.5 w-3.5" />
-                <span>List</span>
-              </button>
+        <div className="exp-glass overflow-hidden">
+          <div className="exp-bar">
+            <span className="flex items-center gap-2">
+              <span className="optical-dot bg-sky-300 text-sky-300" />
+              SCHEMATICS INDEX
+            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-sky-200/80">
+                {filteredCatalog.length} / {catalog.length}
+              </span>
+              <div className="inline-flex rounded-full border border-sky-200/15 bg-sky-950/35 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLayout('tile')}
+                  aria-label="Tile view"
+                  title="Tile view"
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] tracking-[0.14em] uppercase transition ${
+                    layout === 'tile'
+                      ? 'bg-sky-300/20 text-sky-100'
+                      : 'text-sky-200/50 hover:text-sky-100'
+                  }`}
+                >
+                  <LayoutGrid className="h-3 w-3" />
+                  <span>GRID</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLayout('list')}
+                  aria-label="List view"
+                  title="List view"
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] tracking-[0.14em] uppercase transition ${
+                    layout === 'list'
+                      ? 'bg-sky-300/20 text-sky-100'
+                      : 'text-sky-200/50 hover:text-sky-100'
+                  }`}
+                >
+                  <List className="h-3 w-3" />
+                  <span>LIST</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Search + Category Pills */}
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by item, category, or ship (e.g. Gladius, Stealth, Prospector)..."
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 py-2 pr-3 pl-9 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-              />
+          <div className="p-4">
+            {/* Search + Category Strip */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-sky-200/40" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search schematics, class, or hull..."
+                  className="exp-input w-full py-2 pr-3 pl-9 text-xs placeholder:text-sky-200/35"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {CATEGORY_GROUPS.map((group) => (
+                  <button
+                    key={group}
+                    type="button"
+                    onClick={() => {
+                      setCategoryGroup(group);
+                      setSubCategory('All');
+                    }}
+                    className={`font-mono-tech rounded-full border px-2.5 py-1 text-[10px] tracking-[0.14em] uppercase transition ${
+                      categoryGroup === group
+                        ? 'border-sky-300/50 bg-sky-300/15 text-sky-100'
+                        : 'border-transparent text-sky-200/55 hover:border-sky-200/15 hover:text-sky-100'
+                    }`}
+                  >
+                    {group}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-1">
-              {CATEGORY_GROUPS.map((group) => (
-                <button
-                  key={group}
-                  type="button"
-                  onClick={() => {
-                    setCategoryGroup(group);
-                    setSubCategory('All');
-                  }}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                    categoryGroup === group
-                      ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-500/40'
-                      : 'bg-slate-950 text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {group}
-                </button>
-              ))}
+            {/* Availability + Sub-category Row */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-sky-200/10 pt-3">
+              {!isGuestBrowse ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: `All (${catalog.length})` },
+                      { id: 'craftable', label: `Craftable (${craftableCatalog.length})` },
+                      {
+                        id: 'unowned',
+                        label: `Unowned (${Math.max(0, catalog.length - craftableCatalog.length)})`,
+                      },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setAvailabilityFilter(f.id)}
+                      className={`font-mono-tech rounded-full border px-2.5 py-0.5 text-[10px] tracking-[0.12em] uppercase transition ${
+                        availabilityFilter === f.id
+                          ? f.id === 'craftable'
+                            ? 'border-sky-300/55 bg-sky-300/15 text-sky-100'
+                            : f.id === 'unowned'
+                              ? 'border-[#FF8A3D]/55 bg-[#FF8A3D]/15 text-[#FFC196]'
+                              : 'border-sky-200/35 bg-sky-200/10 text-[#F0F9FF]'
+                          : 'border-transparent text-sky-200/50 hover:text-sky-100'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className="font-mono-tech text-[10px] tracking-[0.14em] text-sky-200/45 uppercase">
+                  Select a schematic to inspect recipe slots
+                </span>
+              )}
+
+              {availableSubCategories.length > 1 && (
+                <div className="flex items-center gap-1.5">
+                  <label
+                    htmlFor="sub-category-select"
+                    className="font-mono-tech text-[10px] tracking-[0.14em] text-sky-200/45 uppercase"
+                  >
+                    Class
+                  </label>
+                  <select
+                    id="sub-category-select"
+                    value={subCategory}
+                    onChange={(e) => setSubCategory(e.target.value)}
+                    className="exp-input font-mono-tech px-2.5 py-1 text-[10px] tracking-[0.12em] text-[#E4F2FC] uppercase"
+                  >
+                    <option value="All" className="bg-[#040911]">
+                      All Classes
+                    </option>
+                    {availableSubCategories.map(([sub, count]) => (
+                      <option key={sub} value={sub} className="bg-[#040911]">
+                        {sub} ({count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           </div>
-
-          {/* Availability ("Who Can Craft This?") Filter when signed into an org */}
-          {!isGuestBrowse && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2.5">
-              <span className="text-[11px] font-medium text-slate-500">Availability:</span>
-              {(
-                [
-                  { id: 'all', label: `All (${catalog.length})` },
-                  { id: 'craftable', label: `Craftable in Org (${craftableCatalog.length})` },
-                  {
-                    id: 'unowned',
-                    label: `Unowned / Wishlist (${Math.max(0, catalog.length - craftableCatalog.length)})`,
-                  },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setAvailabilityFilter(f.id)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
-                    availabilityFilter === f.id
-                      ? f.id === 'craftable'
-                        ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40'
-                        : f.id === 'unowned'
-                          ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/40'
-                          : 'bg-slate-800 text-slate-100'
-                      : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Sub-category Pills */}
-          {availableSubCategories.length > 1 && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2.5">
-              <span className="text-[11px] font-medium text-slate-500">Sub-category:</span>
-              <button
-                type="button"
-                onClick={() => setSubCategory('All')}
-                className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
-                  subCategory === 'All'
-                    ? 'bg-slate-800 text-slate-100'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                All
-              </button>
-              {availableSubCategories.map(([sub, count]) => (
-                <button
-                  key={sub}
-                  type="button"
-                  onClick={() => setSubCategory(sub)}
-                  className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
-                    subCategory === sub
-                      ? 'bg-slate-800 text-sky-200 ring-1 ring-sky-500/40'
-                      : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
-                  }`}
-                >
-                  {sub} <span className="text-slate-500">({count})</span>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Blueprint Results */}
         {filteredCatalog.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/50 p-8 text-center text-sm text-slate-400">
-            No craftable blueprints match your search.
+          <div className="exp-glass p-10 text-center font-mono-tech text-xs tracking-[0.16em] text-sky-200/45 uppercase">
+            No schematics match query.
           </div>
         ) : layout === 'tile' ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -506,65 +506,92 @@ export function OrdersTab({
                       handleHighlightBlueprint(item);
                     }
                   }}
-                  className={`flex cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition ${
+                  className={`exp-pane flex cursor-pointer flex-col justify-between p-4 text-left transition duration-150 ${
                     isGuestBrowse
                       ? isSelected
-                        ? 'border-sky-500 bg-slate-900 ring-1 ring-sky-500/30'
-                        : 'border-slate-800 bg-slate-900/85 hover:border-slate-600'
+                        ? 'exp-selected-cyan'
+                        : 'hover:border-sky-300/30 hover:bg-sky-950/35'
                       : !hasHolders
                         ? isSelected
-                          ? 'border-amber-500/70 bg-slate-900/80 opacity-95 ring-1 ring-amber-500/30'
-                          : 'border-slate-800/70 bg-slate-900/40 opacity-65 hover:opacity-85'
+                          ? 'exp-selected-amber'
+                          : 'opacity-75 hover:border-[#FF8A3D]/35 hover:opacity-100'
                         : isSelected
-                          ? 'border-sky-500 bg-slate-900 ring-1 ring-sky-500/30'
-                          : 'border-slate-800 bg-slate-900/85 hover:border-slate-600'
+                          ? 'exp-selected-cyan'
+                          : 'hover:border-sky-300/35 hover:bg-sky-950/35'
                   }`}
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-semibold text-slate-100">{item.name}</h3>
-                        <p className="text-xs text-slate-400">{formatBlueprintMeta(item)}</p>
-                      </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-tech truncate text-[10px] tracking-[0.14em] text-sky-200/55 uppercase">
+                        {formatBlueprintMeta(item)}
+                      </span>
                       {!isGuestBrowse && (
                         <span
-                          className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-medium ${
-                            hasHolders
-                              ? 'bg-emerald-500/15 text-emerald-300'
-                              : 'bg-slate-800 text-slate-400'
+                          className={`font-mono-tech inline-flex shrink-0 items-center gap-1.5 text-[10px] tracking-[0.12em] uppercase ${
+                            hasHolders ? 'text-sky-300' : 'text-[#FF8A3D]/85'
                           }`}
                         >
-                          {hasHolders ? holders.map((h) => h.name).join(', ') : 'No builder yet'}
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              hasHolders
+                                ? 'bg-sky-300 shadow-[0_0_6px_#7dd3fc]'
+                                : 'bg-[#FF8A3D]/80'
+                            }`}
+                          />
+                          {hasHolders ? `${holders.length} org` : 'unowned'}
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-2 text-xs text-slate-300">{item.description}</p>
+                    <h3 className="font-display mt-2 text-lg font-medium tracking-[0.08em] text-[#F0F9FF] uppercase">
+                      {item.name}
+                    </h3>
+
+                    <p className="mt-1 text-xs leading-relaxed text-sky-100/60">
+                      {item.description}
+                    </p>
+
+                    {!isGuestBrowse && hasHolders && (
+                      <p className="font-mono-tech mt-2 truncate text-[10px] text-sky-200/45">
+                        Crafters:{' '}
+                        <span className="text-sky-100/85">
+                          {holders.map((h) => h.name).join(', ')}
+                        </span>
+                      </p>
+                    )}
 
                     {item.recommendedFor.length > 0 && (
-                      <p className="mt-2 text-[11px] text-slate-400">
-                        <span className="font-medium text-slate-300">Recommended for:</span>{' '}
-                        {item.recommendedFor.join(', ')}
+                      <p className="mt-1.5 text-[11px] text-sky-200/45">
+                        <span className="font-mono-tech text-[9px] tracking-[0.14em] uppercase">
+                          Fit
+                        </span>{' '}
+                        <span className="text-sky-100/70">{item.recommendedFor.join(', ')}</span>
                       </p>
                     )}
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-800/80 pt-3">
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                      {!hasHolders && (
+                  <div className="mt-3.5 flex items-center justify-between border-t border-sky-200/10 pt-2.5">
+                    <div className="font-mono-tech flex items-center gap-2 text-[10px] tracking-[0.12em] text-sky-200/40 uppercase">
+                      {!hasHolders ? (
                         <>
-                          <span>{wishCount > 0 ? `${wishCount} on wishlist` : 'Unowned BP'}</span>
+                          <span>{wishCount > 0 ? `${wishCount} wanted` : 'Unowned'}</span>
                           <a
                             href="https://scmdb.net/"
                             target="_blank"
                             rel="noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-0.5 text-slate-400 hover:text-sky-300"
+                            className="inline-flex items-center gap-0.5 text-sky-200/60 hover:text-sky-200"
                           >
                             <span>SCMDB</span>
                             <ExternalLink className="h-2.5 w-2.5" />
                           </a>
                         </>
+                      ) : (
+                        <span>
+                          {item.recipe.length > 0
+                            ? `${item.recipe.length} material${item.recipe.length === 1 ? '' : 's'}`
+                            : 'Recipe TBD'}
+                        </span>
                       )}
                     </div>
 
@@ -575,10 +602,8 @@ export function OrdersTab({
                           e.stopPropagation();
                           handleHighlightBlueprint(item);
                         }}
-                        className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                          isSelected
-                            ? 'bg-sky-500 text-slate-950'
-                            : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                        className={`font-mono-tech px-2.5 py-0.5 text-[10px] tracking-[0.14em] uppercase transition ${
+                          isSelected ? 'exp-btn-cyan' : 'exp-btn-ghost'
                         }`}
                       >
                         {isSelected ? 'Selected' : 'Order'}
@@ -590,22 +615,18 @@ export function OrdersTab({
                           e.stopPropagation();
                           handleHighlightBlueprint(item);
                         }}
-                        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-                          isSelected
-                            ? 'bg-amber-500 text-slate-950'
-                            : alreadyWishlisted
-                              ? 'bg-amber-500/20 text-amber-200'
-                              : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                        className={`font-mono-tech inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] tracking-[0.14em] uppercase transition ${
+                          isSelected || alreadyWishlisted ? 'exp-btn-amber' : 'exp-btn-ghost'
                         }`}
                       >
                         {alreadyWishlisted ? (
                           <>
-                            <Check className="h-3 w-3" />
-                            <span>Wishlisted</span>
+                            <Check className="h-2.5 w-2.5" />
+                            <span>Tracked</span>
                           </>
                         ) : (
                           <>
-                            <Bookmark className="h-3 w-3" />
+                            <Bookmark className="h-2.5 w-2.5" />
                             <span>{isSelected ? 'Selected' : 'Wishlist'}</span>
                           </>
                         )}
@@ -617,8 +638,8 @@ export function OrdersTab({
             })}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
-            <div className="divide-y divide-slate-800">
+          <div className="exp-glass overflow-hidden">
+            <div className="divide-y divide-sky-200/10">
               {filteredCatalog.map((item) => {
                 const holders = holdersByBlueprint.get(item.id) ?? [];
                 const hasHolders = holders.length > 0;
@@ -640,26 +661,28 @@ export function OrdersTab({
                     className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 transition ${
                       !hasHolders
                         ? isSelected
-                          ? 'bg-amber-500/10 opacity-95'
-                          : 'bg-slate-950/40 opacity-65 hover:opacity-85'
+                          ? 'bg-[#FF8A3D]/12'
+                          : 'opacity-70 hover:bg-sky-300/[0.04] hover:opacity-100'
                         : isSelected
-                          ? 'bg-slate-800/70'
-                          : 'hover:bg-slate-800/35'
+                          ? 'bg-sky-300/12'
+                          : 'hover:bg-sky-300/[0.05]'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-slate-100">{item.name}</span>
-                        <span className="text-xs text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="font-display text-base font-medium tracking-[0.08em] text-[#F0F9FF] uppercase">
+                          {item.name}
+                        </span>
+                        <span className="font-mono-tech text-[10px] tracking-[0.14em] text-sky-200/50 uppercase">
                           {formatBlueprintMeta(item)}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-400">
+                      <p className="mt-0.5 text-xs text-sky-100/55">
                         {item.description}
                         {item.recommendedFor.length > 0 && (
-                          <span className="text-slate-500">
+                          <span className="text-sky-200/40">
                             {' '}
-                            — Recommended for: {item.recommendedFor.join(', ')}
+                            · {item.recommendedFor.join(', ')}
                           </span>
                         )}
                       </p>
@@ -667,13 +690,11 @@ export function OrdersTab({
 
                     <div className="flex items-center gap-3">
                       <span
-                        className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                          hasHolders
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : 'bg-slate-800 text-slate-400'
+                        className={`font-mono-tech text-[10px] tracking-[0.12em] uppercase ${
+                          hasHolders ? 'text-sky-300' : 'text-[#FF8A3D]/80'
                         }`}
                       >
-                        {hasHolders ? holders.map((h) => h.name).join(', ') : 'No builder'}
+                        {hasHolders ? holders.map((h) => h.name).join(', ') : 'unowned'}
                       </span>
 
                       {hasHolders ? (
@@ -683,10 +704,8 @@ export function OrdersTab({
                             e.stopPropagation();
                             handleHighlightBlueprint(item);
                           }}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                            isSelected
-                              ? 'bg-sky-500 text-slate-950'
-                              : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                          className={`font-mono-tech px-2.5 py-0.5 text-[10px] tracking-[0.14em] uppercase ${
+                            isSelected ? 'exp-btn-cyan' : 'exp-btn-ghost'
                           }`}
                         >
                           {isSelected ? 'Selected' : 'Order'}
@@ -698,15 +717,11 @@ export function OrdersTab({
                             e.stopPropagation();
                             handleHighlightBlueprint(item);
                           }}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                            isSelected
-                              ? 'bg-amber-500 text-slate-950'
-                              : alreadyWishlisted
-                                ? 'bg-amber-500/20 text-amber-200'
-                                : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                          className={`font-mono-tech px-2.5 py-0.5 text-[10px] tracking-[0.14em] uppercase ${
+                            isSelected || alreadyWishlisted ? 'exp-btn-amber' : 'exp-btn-ghost'
                           }`}
                         >
-                          {alreadyWishlisted ? 'Wishlisted' : isSelected ? 'Selected' : 'Wishlist'}
+                          {alreadyWishlisted ? 'Tracked' : isSelected ? 'Selected' : 'Wishlist'}
                         </button>
                       )}
                     </div>
@@ -718,480 +733,514 @@ export function OrdersTab({
         )}
       </section>
 
-      {/* Right: Guest Blueprint Inspector OR Place Order / Wishlist Box + Your Orders */}
-      <aside className="space-y-5 lg:col-span-5">
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          {isGuestBrowse ? (
-            <div className="space-y-4">
-              {selectedBlueprint ? (
-                <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 text-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-semibold text-slate-100">
-                        {selectedBlueprint.name}
-                      </div>
-                      <div className="mt-0.5 text-slate-400">
-                        {formatBlueprintMeta(selectedBlueprint)}
-                      </div>
-                    </div>
-                    <a
-                      href="https://scmdb.net/"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-0.5 text-slate-400 hover:text-sky-300"
-                    >
-                      <span>SCMDB</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                  <p className="mt-2 text-slate-300">{selectedBlueprint.description}</p>
-                  <div className="mt-3 border-t border-slate-800 pt-2.5">
-                    <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                      Crafting Materials
-                    </div>
-                    {selectedBlueprint.recipe.length > 0 ? (
-                      <ul className="space-y-1">
-                        {selectedBlueprint.recipe.map((slot, idx) => (
-                          <li
-                            key={`${slot.slotName}-${idx}`}
-                            className="flex items-center justify-between text-slate-300"
-                          >
-                            <span>
-                              {slot.material}{' '}
-                              <span className="text-slate-500">({slot.slotName})</span>
-                            </span>
-                            <span className="font-mono-tech text-slate-200">
-                              {slot.amount} {slot.unit}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-xs text-slate-500">Unknown</p>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <h2 className="text-base font-semibold text-slate-100">
-                    Place Crafting Orders with Your Org
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Click any blueprint on the left to inspect its details and materials. Sign in
-                    with Discord and join your org to see which crafters own each blueprint, submit
-                    orders, and track mining bills.
-                  </p>
-                </div>
-              )}
-
-              {!currentUsername ? (
-                <div className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2.5 text-center text-xs text-slate-400">
-                  Use <span className="font-medium text-indigo-300">Sign in with Discord</span> in
-                  the top-right corner to join your org and place orders.
-                </div>
-              ) : (
-                <div className="space-y-2 border-t border-slate-800 pt-3">
-                  <button
-                    type="button"
-                    onClick={onOpenOrgModal}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-indigo-400"
-                  >
-                    <Building2 className="h-4 w-4" />
-                    <span>Join or Create an Org to Order</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : isWishlistMode && selectedBlueprint ? (
-            <div>
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Bookmark className="h-4 w-4 text-amber-400" />
-                  <h2 className="text-base font-semibold text-slate-100">Wishlist Blueprint</h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedBlueprintId('')}
-                  className="text-xs text-slate-400 hover:text-slate-200"
-                >
-                  Back to Place Order
-                </button>
-              </div>
-
-              <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs">
-                <div className="font-semibold text-slate-100">{selectedBlueprint.name}</div>
-                <div className="mt-0.5 text-slate-400">
-                  {formatBlueprintMeta(selectedBlueprint)} — No builder owns this BP yet
-                </div>
-                {selectedBlueprint.sourceHint && (
-                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-sky-300">
-                    <span>Acquire via: {selectedBlueprint.sourceHint}</span>
-                    <a
-                      href="https://scmdb.net/"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-0.5 text-slate-400 hover:text-sky-300"
-                    >
-                      <span>SCMDB</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                )}
-              </div>
-
-              {userWishlistedIds.has(selectedBlueprint.id) ? (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                  <span>You have already wishlisted {selectedBlueprint.name}.</span>
-                  <button
-                    type="button"
-                    onClick={onGoToWishlistTab}
-                    className="font-semibold underline hover:text-white"
-                  >
-                    View Wishlist →
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={(e) => void handleWishlistSubmit(e)} className="mt-3 space-y-3">
-                  <div>
-                    <label
-                      htmlFor="wishlist-note"
-                      className="mb-1 block text-xs font-medium text-slate-300"
-                    >
-                      Why do you want this blueprint? <span className="text-slate-500">(optional)</span>
-                    </label>
-                    <textarea
-                      id="wishlist-note"
-                      rows={2}
-                      value={wishlistNote}
-                      onChange={(e) => setWishlistNote(e.target.value)}
-                      placeholder="e.g. Stealth Sabre refit or Aaron Halo mining"
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
-                    />
-                  </div>
-
-                  {wishlistError && <p className="text-xs text-rose-300">{wishlistError}</p>}
-                  {wishlistMessage && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-300">
-                      <span>{wishlistMessage}</span>
-                      <button
-                        type="button"
-                        onClick={onGoToWishlistTab}
-                        className="font-semibold underline hover:text-white"
-                      >
-                        View Wishlist →
-                      </button>
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={submittingWishlist}
-                    className="w-full rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
-                  >
-                    {submittingWishlist ? 'Adding...' : 'Add to Wishlist'}
-                  </button>
-                </form>
-              )}
-            </div>
-          ) : (
-            <div>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-base font-semibold text-slate-100">Place Order</h2>
-                <span className="text-xs text-slate-400">
-                  Ordering as <strong className="text-slate-200">{currentUsername}</strong>
-                </span>
-              </div>
-
-              <form onSubmit={(e) => void handleOrderSubmit(e)} className="space-y-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                  <div className="sm:col-span-3">
-                    <label
-                      htmlFor="order-item-select"
-                      className="mb-1 block text-xs font-medium text-slate-300"
-                    >
-                      Blueprint
-                    </label>
-                    <select
-                      id="order-item-select"
-                      value={selectedBlueprint && selectedHolders.length > 0 ? selectedBlueprint.id : ''}
-                      onChange={(e) => setSelectedBlueprintId(e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
-                    >
-                      <option value="">— Select item —</option>
-                      {craftableCatalog.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name} ({item.category})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-1">
-                    <label
-                      htmlFor="order-qty"
-                      className="mb-1 block text-xs font-medium text-slate-300"
-                    >
-                      Qty
-                    </label>
-                    <input
-                      id="order-qty"
-                      type="number"
-                      min={1}
-                      max={50}
-                      value={quantity}
-                      onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                      className="font-mono-tech w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {selectedBlueprint && selectedHolders.length > 0 && (
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-400">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span>Builders:</span>
-                      {selectedHolders.map((h) => (
-                        <span key={h.id} className="inline-flex items-center gap-1 text-slate-200">
-                          <span>{h.name}</span>
-                          <CrafterRankBadge
-                            score={crafterScores[h.name.trim().toLowerCase()]}
-                          />
-                        </span>
-                      ))}
-                    </div>
-                    <div className="font-mono-tech mt-0.5 text-[11px] text-slate-400">
-                      {selectedBlueprint.recipe.length > 0
-                        ? selectedBlueprint.recipe
-                            .map((s) => `${s.amount} ${s.unit} ${s.material}`)
-                            .join(' · ')
-                        : 'Recipe: Unknown'}
-                    </div>
-                  </div>
-                )}
-
-                <div>
-                  <span className="mb-1 block text-xs font-medium text-slate-300">
-                    Quality Target
-                  </span>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {(['Standard', 'High-Q (800+q)'] as const).map((qOpt) => (
-                      <button
-                        key={qOpt}
-                        type="button"
-                        onClick={() => setQualityPreference(qOpt)}
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                          qualityPreference === qOpt
-                            ? qOpt === 'High-Q (800+q)'
-                              ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
-                              : 'border-sky-500/60 bg-sky-500/15 text-sky-200'
-                            : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        {qOpt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="order-justification"
-                    className="mb-1 block text-xs font-medium text-slate-300"
-                  >
-                    What is this order for? <span className="text-slate-500">(required)</span>
-                  </label>
-                  <textarea
-                    id="order-justification"
-                    rows={2}
-                    required
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    placeholder="Briefly explain what you need this item for (e.g. Hornet shield refit for Friday op)"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-                  />
-                </div>
-
-                {submitError && <p className="text-xs text-rose-300">{submitError}</p>}
-                {submitMessage && <p className="text-xs text-emerald-300">{submitMessage}</p>}
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-60"
-                >
-                  {submitting ? 'Submitting...' : 'Submit Order'}
-                </button>
-              </form>
-            </div>
-          )}
-        </div>
-
-        {/* Orders List (with Remove button on user's own orders) */}
-        {!isGuestBrowse && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-100">
-              {orderScope === 'mine' && currentUsername
-                ? `${currentUsername}'s Orders`
-                : 'Org Order Queue'}
-            </h2>
-
-            {currentUsername && (
-              <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setOrderScope('mine')}
-                  className={`rounded-md px-2.5 py-1 font-medium ${
-                    orderScope === 'mine'
-                      ? 'bg-slate-800 text-slate-100'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  My Orders ({myOrders.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOrderScope('all')}
-                  className={`rounded-md px-2.5 py-1 font-medium ${
-                    orderScope === 'all'
-                      ? 'bg-slate-800 text-slate-100'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  All ({orders.length})
-                </button>
-              </div>
+      {/* Right: Floating Optical Inspector / Order Terminal + Queue */}
+      <aside className="space-y-4 lg:col-span-5">
+        <div className="exp-glass overflow-hidden">
+          <div className="exp-bar">
+            <span>
+              {isGuestBrowse
+                ? 'SCHEMATIC INSPECTOR'
+                : isWishlistMode && selectedBlueprint
+                  ? 'WISHLIST REQUEST'
+                  : 'ORDER DISPATCH'}
+            </span>
+            {!isGuestBrowse && !isWishlistMode && (
+              <span className="text-sky-300/90">{currentUsername}</span>
             )}
           </div>
 
-          {displayedOrders.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-800 p-5 text-center text-xs text-slate-400">
-              {orderScope === 'mine' && currentUsername
-                ? `No orders placed by ${currentUsername} yet.`
-                : 'No orders in the queue.'}
-            </p>
-          ) : (
-            <div className="space-y-2.5">
-              {displayedOrders.map((order) => {
-                const isOwnOrder =
-                  Boolean(currentUsername) &&
-                  order.requesterName.trim().toLowerCase() ===
-                    currentUsername.trim().toLowerCase();
-
-                return (
-                  <div
-                    key={order.id}
-                    className={`rounded-lg border border-slate-800 bg-slate-950/70 p-3 ${
-                      order.status === 'Delivered' ? 'opacity-70' : ''
-                    }`}
-                  >
+          <div className="p-4 sm:p-5">
+            {isGuestBrowse ? (
+              <div className="space-y-4">
+                {selectedBlueprint ? (
+                  <div className="exp-pane p-4 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono-tech text-xs font-semibold text-sky-300">
-                            {order.quantity}×
-                          </span>
-                          <span className="text-sm font-semibold text-slate-100">
-                            {order.itemName}
-                          </span>
-                          {order.qualityPreference === 'High-Q (800+q)' && (
-                            <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
-                              High-Q
-                            </span>
-                          )}
+                        <div className="font-display text-lg font-medium tracking-[0.08em] text-[#F0F9FF] uppercase">
+                          {selectedBlueprint.name}
                         </div>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
-                          <span>{order.requesterName}</span>
-                          {order.assignedCrafter ? (
-                            <span className="inline-flex items-center gap-1">
-                              <span>· Crafter: {order.assignedCrafter}</span>
-                              <CrafterRankBadge
-                                score={crafterScores[order.assignedCrafter.trim().toLowerCase()]}
-                              />
-                            </span>
-                          ) : (
-                            <span>· Queued</span>
-                          )}
-                        </p>
+                        <div className="font-mono-tech mt-0.5 text-[10px] tracking-[0.14em] text-sky-300/80 uppercase">
+                          {formatBlueprintMeta(selectedBlueprint)}
+                        </div>
                       </div>
+                      <a
+                        href="https://scmdb.net/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono-tech inline-flex items-center gap-0.5 text-[10px] text-sky-200/55 hover:text-sky-200"
+                      >
+                        <span>SCMDB</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <p className="mt-2.5 leading-relaxed text-sky-100/70">
+                      {selectedBlueprint.description}
+                    </p>
+                    <div className="mt-3.5 border-t border-sky-200/10 pt-3">
+                      <div className="font-mono-tech mb-2 text-[10px] tracking-[0.16em] text-sky-200/50 uppercase">
+                        Material Slots
+                      </div>
+                      {selectedBlueprint.recipe.length > 0 ? (
+                        <ul className="divide-y divide-sky-200/10">
+                          {selectedBlueprint.recipe.map((slot, idx) => (
+                            <li
+                              key={`${slot.slotName}-${idx}`}
+                              className="flex items-center justify-between py-1.5 text-[#E4F2FC]"
+                            >
+                              <span>
+                                {slot.material}{' '}
+                                <span className="font-mono-tech text-[10px] text-sky-200/45">
+                                  ({slot.slotName})
+                                </span>
+                              </span>
+                              <span className="font-mono-tech text-sky-300">
+                                {slot.amount} {slot.unit}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="font-mono-tech text-[11px] text-sky-200/40">Unknown</p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <h2 className="font-display text-lg font-light tracking-[0.1em] text-[#F0F9FF] uppercase">
+                      Place Crafting Orders with Your Org
+                    </h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-sky-100/60">
+                      Select any schematic on the left to inspect its material slots. Connect
+                      Discord and link your org channel to see crafter coverage, place orders, and
+                      generate mining manifests.
+                    </p>
+                  </div>
+                )}
 
-                      <div className="flex items-center gap-2">
-                        <StatusBadge status={order.status} showIcon={false} />
-                        {isOwnOrder && (
-                          <button
-                            type="button"
-                            disabled={deletingOrderId === order.id}
-                            onClick={() => void handleDeleteOrder(order.id)}
-                            title="Remove this order"
-                            aria-label={`Remove ${order.itemName} order`}
-                            className="rounded p-1 text-slate-500 transition hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-50"
+                {!currentUsername ? (
+                  <div className="exp-pane px-3.5 py-2.5 text-center font-mono-tech text-[10px] tracking-[0.12em] text-sky-200/65 uppercase">
+                    Tap <span className="text-sky-300">Connect Discord</span> above to link your org
+                  </div>
+                ) : (
+                  <div className="border-t border-sky-200/10 pt-3">
+                    <button
+                      type="button"
+                      onClick={onOpenOrgModal}
+                      className="exp-btn-cyan font-mono-tech flex w-full items-center justify-center gap-2 px-4 py-2.5 text-[11px] font-medium tracking-[0.14em] uppercase"
+                    >
+                      <Building2 className="h-4 w-4" />
+                      <span>Join or Create Org</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : isWishlistMode && selectedBlueprint ? (
+              <div>
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Bookmark className="h-4 w-4 text-[#FF8A3D]" />
+                    <h2 className="font-display text-base font-medium tracking-[0.12em] text-[#F0F9FF] uppercase">
+                      Wishlist Schematic
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBlueprintId('')}
+                    className="font-mono-tech text-[10px] tracking-[0.14em] text-sky-200/55 uppercase hover:text-sky-100"
+                  >
+                    ← Back
+                  </button>
+                </div>
+
+                <div className="exp-pane border-[#FF8A3D]/25 p-3.5 text-xs">
+                  <div className="font-display text-base font-medium tracking-[0.08em] text-[#F0F9FF] uppercase">
+                    {selectedBlueprint.name}
+                  </div>
+                  <div className="font-mono-tech mt-0.5 text-[10px] tracking-[0.14em] text-[#FFB07C]/80 uppercase">
+                    {formatBlueprintMeta(selectedBlueprint)} · Unowned
+                  </div>
+                  {selectedBlueprint.sourceHint && (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-sky-200/10 pt-2 text-sky-300">
+                      <span>Acquire via: {selectedBlueprint.sourceHint}</span>
+                      <a
+                        href="https://scmdb.net/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono-tech inline-flex items-center gap-0.5 text-[10px] text-sky-200/55 hover:text-sky-200"
+                      >
+                        <span>SCMDB</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {userWishlistedIds.has(selectedBlueprint.id) ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-[#FF8A3D]/35 bg-[#FF8A3D]/10 px-3 py-2 text-xs text-[#FFD3B5]">
+                    <span>Already tracking {selectedBlueprint.name}.</span>
+                    <button
+                      type="button"
+                      onClick={onGoToWishlistTab}
+                      className="font-mono-tech text-[10px] tracking-[0.14em] uppercase underline hover:text-white"
+                    >
+                      Wishlist →
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={(e) => void handleWishlistSubmit(e)} className="mt-3 space-y-3">
+                    <div>
+                      <label
+                        htmlFor="wishlist-note"
+                        className="font-mono-tech mb-1.5 block text-[10px] tracking-[0.14em] text-sky-200/55 uppercase"
+                      >
+                        Note <span className="text-sky-200/30">(Optional)</span>
+                      </label>
+                      <textarea
+                        id="wishlist-note"
+                        rows={2}
+                        value={wishlistNote}
+                        onChange={(e) => setWishlistNote(e.target.value)}
+                        placeholder="e.g. Stealth Sabre refit or Aaron Halo mining"
+                        className="exp-input w-full px-3 py-2 text-xs placeholder:text-sky-200/30"
+                      />
+                    </div>
+
+                    {wishlistError && <p className="text-xs text-rose-300">{wishlistError}</p>}
+                    {wishlistMessage && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-teal-300">
+                        <span>{wishlistMessage}</span>
+                        <button
+                          type="button"
+                          onClick={onGoToWishlistTab}
+                          className="font-mono-tech text-[10px] uppercase underline hover:text-white"
+                        >
+                          Wishlist →
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submittingWishlist}
+                      className="exp-btn-amber font-mono-tech w-full px-4 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase disabled:opacity-60"
+                    >
+                      {submittingWishlist ? 'Logging...' : 'Add to Wishlist'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            ) : (
+              <div>
+                <form onSubmit={(e) => void handleOrderSubmit(e)} className="space-y-3.5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+                    <div className="sm:col-span-3">
+                      <label
+                        htmlFor="order-item-select"
+                        className="font-mono-tech mb-1.5 block text-[10px] tracking-[0.14em] text-sky-200/55 uppercase"
+                      >
+                        Schematic
+                      </label>
+                      <select
+                        id="order-item-select"
+                        value={
+                          selectedBlueprint && selectedHolders.length > 0
+                            ? selectedBlueprint.id
+                            : ''
+                        }
+                        onChange={(e) => setSelectedBlueprintId(e.target.value)}
+                        className="exp-input w-full px-3 py-2 text-xs"
+                      >
+                        <option value="" className="bg-[#040911]">
+                          — Select craftable schematic —
+                        </option>
+                        {craftableCatalog.map((item) => (
+                          <option key={item.id} value={item.id} className="bg-[#040911]">
+                            {item.name} ({item.category})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-1">
+                      <label
+                        htmlFor="order-qty"
+                        className="font-mono-tech mb-1.5 block text-[10px] tracking-[0.14em] text-sky-200/55 uppercase"
+                      >
+                        Qty
+                      </label>
+                      <input
+                        id="order-qty"
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={quantity}
+                        onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                        className="exp-input font-mono-tech w-full px-3 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {selectedBlueprint && selectedHolders.length > 0 && (
+                    <div className="exp-pane px-3.5 py-2.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5 text-sky-200/60">
+                        <span className="font-mono-tech text-[10px] tracking-[0.14em] uppercase">
+                          Crafters
+                        </span>
+                        {selectedHolders.map((h) => (
+                          <span
+                            key={h.id}
+                            className="inline-flex items-center gap-1 text-[#F0F9FF]"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
+                            <span>{h.name}</span>
+                            <CrafterRankBadge
+                              score={crafterScores[h.name.trim().toLowerCase()]}
+                            />
+                          </span>
+                        ))}
+                      </div>
+                      <div className="font-mono-tech mt-1.5 border-t border-sky-200/10 pt-1.5 text-[10px] text-sky-300/85">
+                        {selectedBlueprint.recipe.length > 0
+                          ? selectedBlueprint.recipe
+                              .map((s) => `${s.amount} ${s.unit} ${s.material}`)
+                              .join(' · ')
+                          : 'Recipe: Unknown'}
                       </div>
                     </div>
-                    {order.note && <p className="mt-2 text-xs text-slate-300">“{order.note}”</p>}
-                    {(order.pickupLocation || order.crafterNote) && (
-                      <p className="mt-1.5 text-xs text-amber-200/90">
-                        {order.pickupLocation ? `Pickup: ${order.pickupLocation}` : ''}
-                        {order.pickupLocation && order.crafterNote ? ' · ' : ''}
-                        {order.crafterNote ? `Crafter note: “${order.crafterNote}”` : ''}
-                      </p>
-                    )}
-                    {isOwnOrder &&
-                      order.status === 'Delivered' &&
-                      !order.deliveryConfirmed &&
-                      onConfirmDelivery && (
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
-                          <span className="text-emerald-200">Did you receive this item?</span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={confirmingOrderId === order.id}
-                              onClick={async () => {
-                                setConfirmingOrderId(order.id);
-                                try {
-                                  await onConfirmDelivery(order.id, true);
-                                } finally {
-                                  setConfirmingOrderId(null);
-                                }
-                              }}
-                              className="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
-                            >
-                              <ThumbsUp className="h-3 w-3" />
-                              <span>
-                                Confirm &amp; Thank {order.assignedCrafter || 'Crafter'}
+                  )}
+
+                  <div>
+                    <span className="font-mono-tech mb-1.5 block text-[10px] tracking-[0.14em] text-sky-200/55 uppercase">
+                      Quality Spec
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['Standard', 'High-Q (800+q)'] as const).map((qOpt) => (
+                        <button
+                          key={qOpt}
+                          type="button"
+                          onClick={() => setQualityPreference(qOpt)}
+                          className={`font-mono-tech px-3 py-2 text-[10px] tracking-[0.14em] uppercase transition ${
+                            qualityPreference === qOpt
+                              ? qOpt === 'High-Q (800+q)'
+                                ? 'exp-btn-amber'
+                                : 'exp-btn-cyan'
+                              : 'exp-btn-ghost'
+                          }`}
+                        >
+                          {qOpt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="order-justification"
+                      className="font-mono-tech mb-1.5 block text-[10px] tracking-[0.14em] text-sky-200/55 uppercase"
+                    >
+                      Mission Note <span className="text-sky-200/30">(Required)</span>
+                    </label>
+                    <textarea
+                      id="order-justification"
+                      rows={2}
+                      required
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="e.g. Hornet shield refit for Friday op"
+                      className="exp-input w-full px-3 py-2 text-xs placeholder:text-sky-200/30"
+                    />
+                  </div>
+
+                  {submitError && <p className="text-xs text-rose-300">{submitError}</p>}
+                  {submitMessage && <p className="text-xs text-teal-300">{submitMessage}</p>}
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="exp-btn-cyan font-mono-tech w-full px-4 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase disabled:opacity-60"
+                  >
+                    {submitting ? 'Transmitting...' : 'Transmit Order'}
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Active Orders Queue */}
+        {!isGuestBrowse && (
+          <div className="exp-glass overflow-hidden">
+            <div className="exp-bar">
+              <span>
+                {orderScope === 'mine' && currentUsername
+                  ? `${currentUsername} · ORDERS`
+                  : 'ORG ORDER QUEUE'}
+              </span>
+
+              {currentUsername && (
+                <div className="inline-flex rounded-full border border-sky-200/15 bg-sky-950/35 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setOrderScope('mine')}
+                    className={`rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em] uppercase ${
+                      orderScope === 'mine'
+                        ? 'bg-sky-300/20 text-sky-100'
+                        : 'text-sky-200/50 hover:text-sky-100'
+                    }`}
+                  >
+                    Mine ({myOrders.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrderScope('all')}
+                    className={`rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em] uppercase ${
+                      orderScope === 'all'
+                        ? 'bg-sky-300/20 text-sky-100'
+                        : 'text-sky-200/50 hover:text-sky-100'
+                    }`}
+                  >
+                    All ({orders.length})
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4">
+              {displayedOrders.length === 0 ? (
+                <p className="py-6 text-center font-mono-tech text-[11px] tracking-[0.14em] text-sky-200/40 uppercase">
+                  {orderScope === 'mine' && currentUsername
+                    ? `No orders for ${currentUsername}.`
+                    : 'Queue empty.'}
+                </p>
+              ) : (
+                <div className="divide-y divide-sky-200/10">
+                  {displayedOrders.map((order) => {
+                    const isOwnOrder =
+                      Boolean(currentUsername) &&
+                      order.requesterName.trim().toLowerCase() ===
+                        currentUsername.trim().toLowerCase();
+
+                    return (
+                      <div
+                        key={order.id}
+                        className={`py-3 first:pt-0 last:pb-0 ${
+                          order.status === 'Delivered' ? 'opacity-65' : ''
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono-tech text-xs text-sky-300">
+                                {order.quantity}×
                               </span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={confirmingOrderId === order.id}
-                              onClick={async () => {
-                                setConfirmingOrderId(order.id);
-                                try {
-                                  await onConfirmDelivery(order.id, false);
-                                } finally {
-                                  setConfirmingOrderId(null);
-                                }
-                              }}
-                              className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 hover:text-white disabled:opacity-50"
-                            >
-                              Confirm Only
-                            </button>
+                              <span className="font-display text-base font-medium tracking-[0.06em] text-[#F0F9FF] uppercase">
+                                {order.itemName}
+                              </span>
+                              {order.qualityPreference === 'High-Q (800+q)' && (
+                                <span className="font-mono-tech rounded-full border border-[#FF8A3D]/40 bg-[#FF8A3D]/12 px-2 py-0.5 text-[9px] tracking-[0.12em] text-[#FFB07C] uppercase">
+                                  800+Q
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-sky-100/55">
+                              <span>{order.requesterName}</span>
+                              {order.assignedCrafter ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <span>· {order.assignedCrafter}</span>
+                                  <CrafterRankBadge
+                                    score={
+                                      crafterScores[order.assignedCrafter.trim().toLowerCase()]
+                                    }
+                                  />
+                                </span>
+                              ) : (
+                                <span className="font-mono-tech text-[10px] text-sky-200/35 uppercase">
+                                  · awaiting claim
+                                </span>
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <StatusBadge status={order.status} showIcon={false} />
+                            {isOwnOrder && (
+                              <button
+                                type="button"
+                                disabled={deletingOrderId === order.id}
+                                onClick={() => void handleDeleteOrder(order.id)}
+                                title="Remove this order"
+                                aria-label={`Remove ${order.itemName} order`}
+                                className="rounded-full p-1 text-sky-200/35 transition hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
-                      )}
-                    {order.deliveryConfirmed && (
-                      <div className="mt-1.5 text-[11px] text-emerald-400">
-                        ✓ Receipt confirmed{order.thumbsUpGiven ? ' · 👍 Crafter thanked' : ''}
+                        {order.note && (
+                          <p className="mt-1.5 text-xs text-sky-100/70">“{order.note}”</p>
+                        )}
+                        {(order.pickupLocation || order.crafterNote) && (
+                          <p className="font-mono-tech mt-1.5 text-[11px] text-[#FFB07C]">
+                            {order.pickupLocation ? `Pickup · ${order.pickupLocation}` : ''}
+                            {order.pickupLocation && order.crafterNote ? ' · ' : ''}
+                            {order.crafterNote ? `“${order.crafterNote}”` : ''}
+                          </p>
+                        )}
+                        {isOwnOrder &&
+                          order.status === 'Delivered' &&
+                          !order.deliveryConfirmed &&
+                          onConfirmDelivery && (
+                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-teal-300/30 bg-teal-400/10 px-3 py-2 text-xs">
+                              <span className="text-teal-200">Confirm receipt?</span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={confirmingOrderId === order.id}
+                                  onClick={async () => {
+                                    setConfirmingOrderId(order.id);
+                                    try {
+                                      await onConfirmDelivery(order.id, true);
+                                    } finally {
+                                      setConfirmingOrderId(null);
+                                    }
+                                  }}
+                                  className="exp-btn-teal font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-[0.12em] uppercase disabled:opacity-50"
+                                >
+                                  <ThumbsUp className="h-3 w-3" />
+                                  <span>
+                                    Confirm + Thank {order.assignedCrafter || 'Crafter'}
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={confirmingOrderId === order.id}
+                                  onClick={async () => {
+                                    setConfirmingOrderId(order.id);
+                                    try {
+                                      await onConfirmDelivery(order.id, false);
+                                    } finally {
+                                      setConfirmingOrderId(null);
+                                    }
+                                  }}
+                                  className="exp-btn-ghost font-mono-tech px-2 py-1 text-[10px] tracking-[0.12em] uppercase disabled:opacity-50"
+                                >
+                                  Confirm Only
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        {order.deliveryConfirmed && (
+                          <div className="font-mono-tech mt-1.5 text-[10px] tracking-[0.14em] text-teal-300 uppercase">
+                            ✓ Confirmed{order.thumbsUpGiven ? ' · Crafter thanked' : ''}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </div>
         )}
       </aside>
     </div>

@@ -96,23 +96,29 @@ export function AuthOrgGate({
   }
 
   const content = !signedInUsername ? (
-    <div className="relative w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
-      {isModal && onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-4 right-4 rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-slate-400 hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      )}
-      <div className="text-center">
-        <h1 className="font-display text-2xl font-bold tracking-wide text-slate-100">OrgForge</h1>
-        <p className="mt-1.5 text-sm text-slate-400">
-          Star Citizen Org Crafting, Blueprint Logbook &amp; Mining Ops
-        </p>
+    <div className="exp-glass relative w-full max-w-md overflow-hidden">
+      <div className="exp-bar">
+        <span>HAND TERMINAL · AUTH</span>
+        {isModal && onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-full border border-sky-200/15 p-1 text-sky-200/60 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
+      <div className="p-6">
+        <div className="text-center">
+          <h1 className="font-display text-3xl font-light tracking-[0.22em] text-[#F0F9FF] uppercase">
+            OrgForge
+          </h1>
+          <p className="mt-1.5 text-xs text-sky-100/60">
+            Star Citizen Org Crafting, Blueprint Logbook &amp; Mining Ops
+          </p>
+        </div>
 
       {backendMode === 'netlify-wix' ? (
         <div className="mt-6 space-y-3">
@@ -190,13 +196,14 @@ export function AuthOrgGate({
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-lg bg-[#5865F2] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4752C4] disabled:opacity-60"
+              className="exp-btn-cyan font-mono-tech w-full px-4 py-2.5 text-[11px] font-medium tracking-[0.16em] uppercase disabled:opacity-60"
             >
-              {busy ? 'Signing in...' : 'Continue (Local Discord Preview)'}
+              {busy ? 'Connecting...' : 'Continue (Local Preview)'}
             </button>
           </form>
         </div>
       )}
+      </div>
     </div>
   ) : (
     <div className="w-full max-w-2xl rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-xl sm:p-6">

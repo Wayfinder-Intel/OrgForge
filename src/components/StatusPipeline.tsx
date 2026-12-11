@@ -1,30 +1,34 @@
-import { ArrowRight, CheckCircle2, Clock, Hammer, UserCheck } from 'lucide-react';
+import { CheckCircle2, Clock, Hammer, UserCheck } from 'lucide-react';
 import type { OrderStatus } from '../types/ops';
 
 export const ORDER_STAGES: OrderStatus[] = ['Queued', 'Claimed', 'Crafted', 'Delivered'];
 
 const STAGE_STYLES: Record<
   OrderStatus,
-  { badge: string; dot: string; icon: typeof Clock }
+  { badge: string; dot: string; activeText: string; icon: typeof Clock }
 > = {
   Queued: {
-    badge: 'border-slate-600/70 bg-slate-800/80 text-slate-200',
-    dot: 'bg-slate-400',
+    badge: 'border-sky-200/20 bg-sky-950/35 text-sky-100/75',
+    dot: 'bg-sky-200/60',
+    activeText: 'text-sky-100',
     icon: Clock,
   },
   Claimed: {
-    badge: 'border-sky-500/50 bg-sky-500/15 text-sky-200',
-    dot: 'bg-sky-400',
+    badge: 'border-sky-300/40 bg-sky-400/12 text-sky-200',
+    dot: 'bg-sky-300 shadow-[0_0_6px_#7dd3fc]',
+    activeText: 'text-sky-200',
     icon: UserCheck,
   },
   Crafted: {
-    badge: 'border-amber-500/50 bg-amber-500/15 text-amber-200',
-    dot: 'bg-amber-400',
+    badge: 'border-[#FF8A3D]/45 bg-[#FF8A3D]/12 text-[#FFC196]',
+    dot: 'bg-[#FF8A3D] shadow-[0_0_6px_#ff8a3d]',
+    activeText: 'text-[#FFB07C]',
     icon: Hammer,
   },
   Delivered: {
-    badge: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200',
-    dot: 'bg-emerald-400',
+    badge: 'border-teal-300/40 bg-teal-400/12 text-teal-200',
+    dot: 'bg-teal-300 shadow-[0_0_6px_#5eead4]',
+    activeText: 'text-teal-200',
     icon: CheckCircle2,
   },
 };
@@ -40,9 +44,10 @@ export function StatusBadge({
   const Icon = cfg.icon;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${cfg.badge}`}
+      className={`font-mono-tech inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-normal tracking-[0.14em] uppercase ${cfg.badge}`}
     >
-      {showIcon && <Icon className="h-3.5 w-3.5" />}
+      <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
+      {showIcon && <Icon className="h-3 w-3 opacity-75" />}
       {status}
     </span>
   );
@@ -52,27 +57,36 @@ export function StatusPipeline({ status }: { status: OrderStatus }) {
   const currentIdx = ORDER_STAGES.indexOf(status);
 
   return (
-    <div className="flex flex-wrap items-center gap-1 text-[11px]">
+    <div className="font-mono-tech flex flex-wrap items-center gap-1.5 text-[10px] tracking-[0.14em] uppercase">
       {ORDER_STAGES.map((stage, idx) => {
         const isCurrent = idx === currentIdx;
         const isCompleted = idx < currentIdx;
         return (
-          <div key={stage} className="flex items-center gap-1">
+          <div key={stage} className="flex items-center gap-1.5">
             <span
-              className={`rounded px-1.5 py-0.5 font-medium transition ${
+              className={`inline-flex items-center gap-1.5 transition ${
                 isCurrent
-                  ? STAGE_STYLES[stage].badge + ' border'
+                  ? STAGE_STYLES[stage].activeText
                   : isCompleted
-                    ? 'bg-emerald-500/10 text-emerald-400'
-                    : 'bg-slate-900 text-slate-500'
+                    ? 'text-teal-300/80'
+                    : 'text-sky-200/30'
               }`}
             >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isCurrent
+                    ? STAGE_STYLES[stage].dot
+                    : isCompleted
+                      ? 'bg-teal-300/80'
+                      : 'bg-sky-200/20'
+                }`}
+              />
               {stage}
             </span>
             {idx < ORDER_STAGES.length - 1 && (
-              <ArrowRight
-                className={`h-3 w-3 ${
-                  isCompleted ? 'text-emerald-500/70' : 'text-slate-700'
+              <span
+                className={`h-px w-4 ${
+                  isCompleted ? 'bg-teal-300/50' : 'bg-sky-200/15'
                 }`}
               />
             )}

@@ -13,7 +13,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Legendary Industrialist',
       tier: 5,
       score: s,
-      badgeClass: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
+      badgeClass: 'border-amber-400/60 bg-amber-400/15 text-amber-200',
       shortLabel: 'Legend',
     };
   }
@@ -22,7 +22,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Quartermaster Elite',
       tier: 4,
       score: s,
-      badgeClass: 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200',
+      badgeClass: 'border-sky-400/50 bg-sky-400/15 text-sky-200',
       shortLabel: 'Elite',
     };
   }
@@ -31,7 +31,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Master Forger',
       tier: 3,
       score: s,
-      badgeClass: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+      badgeClass: 'border-amber-400/40 bg-amber-400/10 text-amber-300',
       shortLabel: 'Master',
     };
   }
@@ -40,7 +40,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Journeyman Artisan',
       tier: 2,
       score: s,
-      badgeClass: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
+      badgeClass: 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300',
       shortLabel: 'Artisan',
     };
   }
@@ -49,7 +49,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Apprentice Crafter',
       tier: 1,
       score: s,
-      badgeClass: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
+      badgeClass: 'border-sky-400/35 bg-sky-400/10 text-sky-300',
       shortLabel: 'Crafter',
     };
   }

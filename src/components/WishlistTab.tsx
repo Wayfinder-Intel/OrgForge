@@ -106,115 +106,118 @@ export function WishlistTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-100">Blueprint Wishlist</h2>
-          <p className="text-xs text-slate-400">
-            Blueprints requested by orgmates that no crafter holds yet. When someone unlocks one,
-            wishes auto-convert into Logbook orders.
-          </p>
+      <div className="exp-glass overflow-hidden">
+        <div className="exp-bar">
+          <span className="flex items-center gap-2">
+            <span className="optical-dot bg-[#FF8A3D] text-[#FF8A3D]" />
+            WISHLIST · UNOWNED SCHEMATICS
+          </span>
+          <button
+            type="button"
+            onClick={onGoToOrdersTab}
+            className="exp-btn-ghost px-2.5 py-0.5 text-[9px] tracking-[0.14em] uppercase"
+          >
+            Catalog
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="text-xs text-sky-100/60">
+            Schematics requested by orgmates that no crafter holds yet. Auto-converts to Logbook
+            orders the moment a member unlocks them.
+          </p>
+
+          <div className="inline-flex rounded-full border border-sky-200/15 bg-sky-950/35 p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('by-blueprint')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium ${
+              className={`font-mono-tech inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] tracking-[0.12em] uppercase ${
                 viewMode === 'by-blueprint'
-                  ? 'bg-slate-800 text-slate-100'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-sky-300/20 text-sky-100'
+                  : 'text-sky-200/50 hover:text-sky-100'
               }`}
             >
               <Bookmark className="h-3.5 w-3.5" />
-              <span>By Blueprint</span>
+              <span>By Schematic</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('mission-guide')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium ${
+              className={`font-mono-tech inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] tracking-[0.12em] uppercase ${
                 viewMode === 'mission-guide'
-                  ? 'bg-amber-500/20 text-amber-200'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#FF8A3D]/20 text-[#FFC196]'
+                  : 'text-sky-200/50 hover:text-sky-100'
               }`}
             >
               <MapIcon className="h-3.5 w-3.5" />
-              <span>Where to Hunt</span>
+              <span>Hunt Guide</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={onGoToOrdersTab}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
-          >
-            Browse Catalog
-          </button>
         </div>
       </div>
 
       {groupedWishlist.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-400">
-          No blueprints on the wishlist yet. Greyed-out items in the Orders tab can be wishlisted.
+        <div className="exp-glass p-10 text-center font-mono-tech text-xs tracking-[0.14em] text-sky-200/40 uppercase">
+          No schematics on wishlist yet.
         </div>
       ) : viewMode === 'mission-guide' ? (
         missionHuntGroups.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-400">
-            All wishlisted blueprints are already unlocked by your org!
+          <div className="exp-glass p-10 text-center font-mono-tech text-xs tracking-[0.14em] text-teal-300 uppercase">
+            All wishlisted schematics are unlocked.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {missionHuntGroups.map((hunt) => (
-              <section
-                key={hunt.source}
-                className="rounded-xl border border-amber-500/25 bg-slate-900 p-4"
-              >
-                <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
-                  <div>
-                    <div className="flex items-center gap-1.5 text-sm font-semibold text-amber-200">
-                      <Compass className="h-4 w-4 shrink-0" />
-                      <span>{hunt.source}</span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-slate-400">
-                      {hunt.items.length} wishlisted blueprint{hunt.items.length === 1 ? '' : 's'} ·{' '}
-                      {hunt.totalRequests} total org request{hunt.totalRequests === 1 ? '' : 's'}
-                    </p>
-                  </div>
+              <section key={hunt.source} className="exp-glass overflow-hidden">
+                <div className="exp-bar">
+                  <span className="inline-flex items-center gap-1.5 text-[#FFB07C]">
+                    <Compass className="h-3.5 w-3.5 shrink-0" />
+                    <span>{hunt.source}</span>
+                  </span>
                   <a
                     href="https://scmdb.net/"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
+                    className="inline-flex items-center gap-1 text-sky-200/55 hover:text-sky-200"
                   >
                     <span>SCMDB</span>
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
 
-                <div className="mt-3 space-y-2">
-                  {hunt.items.map((g) => (
-                    <div
-                      key={g.blueprintId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs"
-                    >
-                      <div>
-                        <div className="font-semibold text-slate-100">{g.itemName}</div>
-                        {g.blueprint && (
-                          <div className="text-[11px] text-slate-500">
-                            {formatBlueprintMeta(g.blueprint)}
+                <div className="p-4">
+                  <p className="font-mono-tech text-[10px] tracking-[0.12em] text-sky-200/45 uppercase">
+                    {hunt.items.length} target{hunt.items.length === 1 ? '' : 's'} ·{' '}
+                    {hunt.totalRequests} org request{hunt.totalRequests === 1 ? '' : 's'}
+                  </p>
+
+                  <div className="mt-3 divide-y divide-sky-200/10">
+                    {hunt.items.map((g) => (
+                      <div
+                        key={g.blueprintId}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                      >
+                        <div>
+                          <div className="font-display text-base font-medium tracking-[0.06em] text-[#F0F9FF] uppercase">
+                            {g.itemName}
                           </div>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200">
-                          {g.entries.length} wanted
-                        </span>
-                        <div className="mt-0.5 text-[10px] text-slate-500">
-                          {g.entries.map((e) => e.requesterName).join(', ')}
+                          {g.blueprint && (
+                            <div className="font-mono-tech text-[10px] text-sky-200/45 uppercase">
+                              {formatBlueprintMeta(g.blueprint)}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <span className="font-mono-tech rounded-full border border-[#FF8A3D]/40 bg-[#FF8A3D]/12 px-2 py-0.5 text-[10px] text-[#FFB07C] uppercase">
+                            {g.entries.length} wanted
+                          </span>
+                          <div className="font-mono-tech mt-0.5 text-[10px] text-sky-200/40">
+                            {g.entries.map((e) => e.requesterName).join(', ')}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </section>
             ))}
@@ -225,104 +228,96 @@ export function WishlistTab({
           {groupedWishlist.map((group) => {
             const isNowCraftable = group.holders.length > 0;
             return (
-              <section
-                key={group.blueprintId}
-                className={`rounded-xl border p-4 ${
-                  isNowCraftable
-                    ? 'border-emerald-500/40 bg-slate-900'
-                    : 'border-slate-800 bg-slate-900'
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800 pb-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-semibold text-slate-100">{group.itemName}</h3>
-                      <span className="font-mono-tech inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-xs text-amber-300">
-                        <Bookmark className="h-3 w-3" />
-                        {group.entries.length} {group.entries.length === 1 ? 'request' : 'requests'}
-                      </span>
-                    </div>
-                    {group.blueprint && (
-                      <p className="mt-0.5 text-xs text-slate-400">
-                        {formatBlueprintMeta(group.blueprint)}
-                      </p>
-                    )}
-                  </div>
-
+              <section key={group.blueprintId} className="exp-glass overflow-hidden">
+                <div className="exp-bar">
+                  <span className="text-sky-200/70">
+                    {group.blueprint ? formatBlueprintMeta(group.blueprint) : 'SCHEMATIC'}
+                  </span>
                   {isNowCraftable ? (
-                    <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-300">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Now Craftable ({group.holders.map((h) => h.name).join(', ')})
+                    <span className="inline-flex items-center gap-1 text-teal-300">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Unlocked ({group.holders.map((h) => h.name).join(', ')})
                     </span>
                   ) : (
-                    <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
-                      Needs BP Hunter
-                    </span>
+                    <span className="text-[#FFB07C]">Needs BP Hunter</span>
                   )}
                 </div>
 
-                {group.blueprint && (
-                  <div className="mt-3 space-y-1.5 text-xs">
-                    <p className="text-slate-300">{group.blueprint.description}</p>
-                    {group.blueprint.recommendedFor.length > 0 && (
-                      <p className="text-slate-400">
-                        <span className="font-medium text-slate-300">Recommended for:</span>{' '}
-                        {group.blueprint.recommendedFor.join(', ')}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                      {group.blueprint.sourceHint ? (
-                        <p className="inline-flex items-center gap-1.5 text-sky-300">
-                          <Compass className="h-3.5 w-3.5 shrink-0" />
-                          <span>Acquire via: {group.blueprint.sourceHint}</span>
-                        </p>
-                      ) : (
-                        <span />
-                      )}
-                      <a
-                        href="https://scmdb.net/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-slate-400 hover:text-sky-300"
-                      >
-                        <span>Check drops on SCMDB</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
+                <div className="p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-display text-lg font-medium tracking-[0.08em] text-[#F0F9FF] uppercase">
+                      {group.itemName}
+                    </h3>
+                    <span className="font-mono-tech inline-flex items-center gap-1 rounded-full border border-[#FF8A3D]/35 bg-[#FF8A3D]/10 px-2 py-0.5 text-[10px] text-[#FFB07C] uppercase">
+                      <Bookmark className="h-2.5 w-2.5" />
+                      {group.entries.length} {group.entries.length === 1 ? 'req' : 'reqs'}
+                    </span>
                   </div>
-                )}
 
-                <div className="mt-3 space-y-1.5 border-t border-slate-800 pt-3">
-                  <div className="text-[11px] font-medium text-slate-400">Requested by:</div>
-                  {group.entries.map((entry) => {
-                    const isMine =
-                      currentUsername &&
-                      entry.requesterName.trim().toLowerCase() ===
-                        currentUsername.trim().toLowerCase();
-                    return (
-                      <div
-                        key={entry.id}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/70 px-2.5 py-1.5 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-medium text-slate-200">{entry.requesterName}</span>
-                          {entry.note && (
-                            <span className="ml-1.5 text-slate-400">— “{entry.note}”</span>
+                  {group.blueprint && (
+                    <div className="mt-2.5 space-y-1.5 text-xs">
+                      <p className="text-sky-100/65">{group.blueprint.description}</p>
+                      {group.blueprint.recommendedFor.length > 0 && (
+                        <p className="text-sky-200/50">
+                          <span className="font-mono-tech text-[10px] uppercase">Fit</span>{' '}
+                          {group.blueprint.recommendedFor.join(', ')}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        {group.blueprint.sourceHint ? (
+                          <p className="font-mono-tech inline-flex items-center gap-1.5 text-[11px] text-sky-300">
+                            <Compass className="h-3.5 w-3.5 shrink-0" />
+                            <span>{group.blueprint.sourceHint}</span>
+                          </p>
+                        ) : (
+                          <span />
+                        )}
+                        <a
+                          href="https://scmdb.net/"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-mono-tech inline-flex items-center gap-1 text-[10px] text-sky-200/55 hover:text-sky-200"
+                        >
+                          <span>SCMDB</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-3 divide-y divide-sky-200/10 border-t border-sky-200/10 pt-2.5">
+                    {group.entries.map((entry) => {
+                      const isMine =
+                        currentUsername &&
+                        entry.requesterName.trim().toLowerCase() ===
+                          currentUsername.trim().toLowerCase();
+                      return (
+                        <div
+                          key={entry.id}
+                          className="flex items-center justify-between gap-2 py-1.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-medium text-[#F0F9FF]">
+                              {entry.requesterName}
+                            </span>
+                            {entry.note && (
+                              <span className="ml-1.5 text-sky-100/55">— “{entry.note}”</span>
+                            )}
+                          </div>
+                          {isMine && (
+                            <button
+                              type="button"
+                              onClick={() => void onRemoveWishlistEntry(entry.id)}
+                              title="Remove your wishlist request"
+                              className="shrink-0 text-sky-200/35 hover:text-rose-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           )}
                         </div>
-                        {isMine && (
-                          <button
-                            type="button"
-                            onClick={() => void onRemoveWishlistEntry(entry.id)}
-                            title="Remove your wishlist request"
-                            className="shrink-0 text-slate-500 hover:text-rose-300"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </section>
             );

@@ -19,7 +19,7 @@ import type {
 } from '../types/ops';
 import { computeMiningBill, formatMaterialAmount } from '../utils/miningBill';
 import { CrafterRankBadge } from './CrafterRankBadge';
-import { StatusBadge } from './StatusPipeline';
+import { StatusBadge, StatusPipeline } from './StatusPipeline';
 
 const PICKUP_STATION_PRESETS = [
   'Seraphim',
@@ -287,25 +287,25 @@ export function ClaimedMiningTab({
 
     const rows = Array.from(combined.values());
     return (
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-        <span className="font-medium text-slate-500">Ingredients:</span>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+        <span className="font-mono-tech tracking-[0.14em] text-sky-200/40 uppercase">Mats</span>
         {rows.map((row) => (
           <button
             key={`${row.qualityBucket}-${row.material}`}
             type="button"
             onClick={() => setLocationModal(getMineralLocationInfo(row.material, row.materialType))}
             title={`Click to view ${row.material} mining locations (Stanton / Pyro / Nyx)`}
-            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 transition hover:brightness-125 ${
+            className={`font-mono-tech inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 transition hover:brightness-125 ${
               row.qualityBucket === 'high'
-                ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
-                : 'border-slate-700/80 bg-slate-900/90 text-slate-300'
+                ? 'border-[#FF8A3D]/35 bg-[#FF8A3D]/10 text-[#FFC196]'
+                : 'border-sky-200/15 bg-sky-950/35 text-sky-100/80'
             }`}
           >
-            <span className="text-[10px] uppercase opacity-75">
-              {row.qualityBucket === 'high' ? 'High-Q' : 'Low-Q'}
+            <span className="text-[9px] uppercase opacity-70">
+              {row.qualityBucket === 'high' ? 'HQ' : 'LQ'}
             </span>
-            <span className="font-medium">{row.material}</span>
-            <span className="font-mono-tech text-slate-100">
+            <span>{row.material}</span>
+            <span className="text-[#F0F9FF]">
               {formatMaterialAmount(row.amount, row.unit, useCscu)}
             </span>
           </button>
@@ -324,22 +324,18 @@ export function ClaimedMiningTab({
     return (
       <div
         key={row.key}
-        className={`flex flex-wrap items-center justify-between gap-2.5 rounded-lg border px-2.5 py-2.5 transition ${
-          isInHangar
-            ? 'border-slate-800/70 bg-slate-950/40 opacity-50'
-            : isCovered
-              ? 'border-emerald-500/30 bg-emerald-950/15'
-              : 'border-slate-800 bg-slate-950/70'
+        className={`flex flex-wrap items-center justify-between gap-2.5 py-2.5 transition ${
+          isInHangar ? 'opacity-45' : ''
         }`}
       >
         {/* Left: Universe (Locations) + Bag (In Hangar) icons */}
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setLocationModal(getMineralLocationInfo(row.material, row.materialType))}
             aria-label={`Where to find ${row.material}`}
             title={`Where to mine ${row.material} (Stanton / Pyro / Nyx)`}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-800 bg-slate-900 text-sky-400 transition hover:border-sky-500/50 hover:bg-sky-500/15 hover:text-sky-200"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-sky-200/15 bg-sky-950/30 text-sky-300 transition hover:border-sky-300/60 hover:bg-sky-300/15"
           >
             <Globe className="h-3.5 w-3.5" />
           </button>
@@ -357,10 +353,10 @@ export function ClaimedMiningTab({
                 ? 'In your hangar (click to unmark)'
                 : 'I have this ingredient in my hangar (greys out item)'
             }
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition ${
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition ${
               isInHangar
-                ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
-                : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-emerald-500/40 hover:text-emerald-200'
+                ? 'border-teal-300/60 bg-teal-400/20 text-teal-200'
+                : 'border-sky-200/15 bg-sky-950/30 text-sky-200/50 hover:border-teal-300/50 hover:text-teal-200'
             }`}
           >
             <ShoppingBag className="h-3.5 w-3.5" />
@@ -370,57 +366,61 @@ export function ClaimedMiningTab({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`text-sm font-medium ${
-                isInHangar ? 'text-slate-400 line-through' : 'text-slate-100'
+              className={`font-display text-base font-medium tracking-[0.06em] uppercase ${
+                isInHangar ? 'text-sky-200/45 line-through' : 'text-[#F0F9FF]'
               }`}
             >
               {row.material}
             </span>
-            <span className="text-[11px] text-slate-500">
+            <span className="font-mono-tech text-[9px] tracking-[0.14em] text-sky-200/40 uppercase">
               {isOre ? 'Ore' : 'Gem'}
-              {row.hasEstimate ? ' · ~est.' : ''}
+              {row.hasEstimate ? ' · ~est' : ''}
             </span>
             {isInHangar && (
-              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+              <span className="font-mono-tech rounded-full border border-teal-300/40 bg-teal-400/10 px-2 py-0.5 text-[9px] tracking-[0.12em] text-teal-200 uppercase">
                 In Hangar
               </span>
             )}
           </div>
-          <div className="mt-0.5 text-xs text-slate-400">
+          <div className="mt-0.5 text-[11px] text-sky-100/55">
             Need{' '}
-            <span className="font-mono-tech text-slate-200">
+            <span className="font-mono-tech text-[#F0F9FF]">
               {formatMaterialAmount(row.requiredAmount, row.unit, useCscu)}
             </span>{' '}
-            ({row.contributingOrders.map((c) => `${c.quantity}× ${c.itemName}`).join(', ')})
+            <span className="text-sky-200/40">
+              ({row.contributingOrders.map((c) => `${c.quantity}× ${c.itemName}`).join(', ')})
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <input
             type="number"
             min={0}
             step={isOre ? (useCscu ? 1 : 0.01) : 1}
             aria-label={`Stockpile ${row.material}`}
             value={displayStockValue === 0 ? '' : displayStockValue}
-            placeholder={`Stock (${isOre ? (useCscu ? 'cSCU' : 'SCU') : 'units'})`}
+            placeholder={isOre ? (useCscu ? 'cSCU' : 'SCU') : 'Units'}
             onChange={(e) => {
               const raw = Math.max(0, Number(e.target.value) || 0);
               const normalized = isOre && useCscu ? raw / 100 : raw;
               onChangeStockpile(row.key, normalized);
             }}
-            className="font-mono-tech w-24 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+            className="exp-input font-mono-tech w-24 px-2.5 py-1 text-xs placeholder:text-sky-200/30"
           />
 
-          <div className="min-w-[82px] text-right">
+          <div className="min-w-[84px] text-right">
             {isInHangar ? (
-              <span className="text-xs font-medium text-slate-400">Ready</span>
+              <span className="font-mono-tech text-[10px] tracking-[0.14em] text-teal-300 uppercase">
+                Ready
+              </span>
             ) : isCovered ? (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300">
-                <CheckCircle2 className="h-3.5 w-3.5" />
+              <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] tracking-[0.14em] text-teal-300 uppercase">
+                <CheckCircle2 className="h-3 w-3" />
                 Covered
               </span>
             ) : (
-              <span className="font-mono-tech text-xs font-semibold text-slate-100">
+              <span className="font-mono-tech text-sm font-light text-[#FFB07C]">
                 {formatMaterialAmount(row.remainingAmount, row.unit, useCscu)}
               </span>
             )}
@@ -431,20 +431,28 @@ export function ClaimedMiningTab({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-      {/* Left: Claimed Orders by Crafter (clean text status — no Mining/Crafting icons) */}
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+      {/* Left: Claimed Orders by Crafter */}
       <section className="space-y-4 xl:col-span-7">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <h2 className="text-base font-semibold text-slate-100">Claimed Orders by Crafter</h2>
+        <div className="exp-glass overflow-hidden">
+          <div className="exp-bar">
+            <span className="flex items-center gap-2">
+              <span className="optical-dot bg-[#FF8A3D] text-[#FF8A3D]" />
+              CRAFTER OPS · ACTIVE PIPELINE
+            </span>
+            <span className="text-sky-200/80">{claimedOrders.length} active</span>
+          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {activeCrafter && (
-              <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3.5">
+            {activeCrafter ? (
+              <div className="inline-flex rounded-full border border-sky-200/15 bg-sky-950/35 p-0.5">
                 <button
                   type="button"
                   onClick={() => setCrafterFilter('all')}
-                  className={`rounded-md px-2.5 py-1 font-medium ${
-                    crafterFilter === 'all' ? 'bg-slate-800 text-slate-100' : 'text-slate-400'
+                  className={`font-mono-tech rounded-full px-3 py-1 text-[10px] tracking-[0.12em] uppercase ${
+                    crafterFilter === 'all'
+                      ? 'bg-sky-300/20 text-sky-100'
+                      : 'text-sky-200/50 hover:text-sky-100'
                   }`}
                 >
                   All Crafters
@@ -452,88 +460,93 @@ export function ClaimedMiningTab({
                 <button
                   type="button"
                   onClick={() => setCrafterFilter('mine')}
-                  className={`rounded-md px-2.5 py-1 font-medium ${
-                    crafterFilter === 'mine' ? 'bg-slate-800 text-slate-100' : 'text-slate-400'
+                  className={`font-mono-tech rounded-full px-3 py-1 text-[10px] tracking-[0.12em] uppercase ${
+                    crafterFilter === 'mine'
+                      ? 'bg-sky-300/20 text-sky-100'
+                      : 'text-sky-200/50 hover:text-sky-100'
                   }`}
                 >
                   {activeCrafter.name} Only
                 </button>
               </div>
+            ) : (
+              <span className="font-mono-tech text-[10px] tracking-[0.14em] text-sky-200/45 uppercase">
+                All Org Crafters
+              </span>
             )}
 
             <button
               type="button"
               onClick={() => setShowDelivered((v) => !v)}
-              className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white"
+              className="exp-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] tracking-[0.12em] uppercase"
             >
-              {showDelivered ? 'Showing Delivered' : 'Hide Delivered'}
+              {showDelivered ? 'Delivered · On' : 'Delivered · Off'}
             </button>
           </div>
         </div>
 
         {groupedByCrafter.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center">
-            <p className="text-sm text-slate-400">No claimed orders yet.</p>
+          <div className="exp-glass p-10 text-center">
+            <p className="font-mono-tech text-xs tracking-[0.14em] text-sky-200/45 uppercase">
+              No claimed orders yet.
+            </p>
             <button
               type="button"
               onClick={onGoToLogbook}
-              className="mt-3 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
+              className="exp-btn-cyan font-mono-tech mt-4 px-4 py-2 text-[10px] tracking-[0.16em] uppercase"
             >
-              Go to Logbook to Claim Orders
+              Open Logbook →
             </button>
           </div>
         ) : (
           <div className="space-y-4">
             {groupedByCrafter.map(([crafterName, crafterOrders]) => (
-              <section
-                key={crafterName}
-                className="rounded-xl border border-slate-800 bg-slate-900 p-4"
-              >
-                <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <section key={crafterName} className="exp-glass overflow-hidden">
+                <div className="exp-bar">
                   <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-slate-100">{crafterName}</h3>
+                    <span className="font-display text-sm font-medium tracking-[0.12em] text-[#F0F9FF] uppercase">
+                      {crafterName}
+                    </span>
                     <CrafterRankBadge
                       score={crafterScores[crafterName.trim().toLowerCase()]}
                       showTitle
                     />
                   </div>
-                  <span className="text-xs text-slate-400">
-                    {crafterOrders.length} order(s)
-                  </span>
+                  <span className="text-sky-300/80">{crafterOrders.length} order(s)</span>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="divide-y divide-sky-200/10 p-4">
                   {crafterOrders.map((order) => {
                     const isBusy = busyOrderId === order.id;
                     return (
                       <div
                         key={order.id}
-                        className={`rounded-lg border border-slate-800 bg-slate-950/70 p-3 ${
-                          order.status === 'Delivered' ? 'opacity-65' : ''
+                        className={`py-3.5 first:pt-0 last:pb-0 ${
+                          order.status === 'Delivered' ? 'opacity-60' : ''
                         }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono-tech text-xs font-semibold text-sky-300">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono-tech text-xs text-sky-300">
                                 {order.quantity}×
                               </span>
-                              <span className="text-sm font-semibold text-slate-100">
+                              <span className="font-display text-base font-medium tracking-[0.08em] text-[#F0F9FF] uppercase">
                                 {order.itemName}
                               </span>
                               {order.qualityPreference === 'High-Q (800+q)' && (
-                                <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
-                                  High-Q
+                                <span className="font-mono-tech rounded-full border border-[#FF8A3D]/40 bg-[#FF8A3D]/12 px-2 py-0.5 text-[9px] tracking-[0.12em] text-[#FFB07C] uppercase">
+                                  800+Q
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 text-xs text-slate-400">
-                              For {order.requesterName}
+                            <p className="mt-0.5 text-xs text-sky-100/55">
+                              For <span className="text-[#F0F9FF]">{order.requesterName}</span>
                               {order.note ? ` · “${order.note}”` : ''}
                             </p>
                             {(order.pickupLocation || order.crafterNote) && (
-                              <p className="mt-1 text-xs text-amber-200/90">
-                                {order.pickupLocation ? `Pickup: ${order.pickupLocation}` : ''}
+                              <p className="font-mono-tech mt-1 text-[11px] text-[#FFB07C]">
+                                {order.pickupLocation ? `Pickup · ${order.pickupLocation}` : ''}
                                 {order.pickupLocation && order.crafterNote ? ' · ' : ''}
                                 {order.crafterNote ? `“${order.crafterNote}”` : ''}
                               </p>
@@ -543,14 +556,9 @@ export function ClaimedMiningTab({
                           <StatusBadge status={order.status} showIcon={false} />
                         </div>
 
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                          <div className="text-[11px] text-slate-500">
-                            {order.status === 'Crafted' && (
-                              <span className="text-amber-300/90">
-                                Crafted — ingredients removed from mining bill
-                              </span>
-                            )}
-                          </div>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-sky-200/10 pt-2.5">
+                          <StatusPipeline status={order.status} />
+
                           <div className="flex flex-wrap items-center justify-end gap-2">
                             {order.status === 'Claimed' && (
                               <>
@@ -558,9 +566,9 @@ export function ClaimedMiningTab({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => void handleUnclaim(order.id)}
-                                  className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+                                  className="exp-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] tracking-[0.12em] uppercase"
                                 >
-                                  Release to Queue
+                                  Release
                                 </button>
                                 <button
                                   type="button"
@@ -574,9 +582,9 @@ export function ClaimedMiningTab({
                                       setCrafterNoteInput(order.crafterNote ?? '');
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+                                  className="exp-btn-amber font-mono-tech inline-flex items-center gap-1.5 px-3 py-1 text-[10px] font-medium tracking-[0.12em] uppercase"
                                 >
-                                  <Hammer className="h-3.5 w-3.5" />
+                                  <Hammer className="h-3 w-3" />
                                   <span>Mark Crafted</span>
                                 </button>
                               </>
@@ -587,15 +595,15 @@ export function ClaimedMiningTab({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => void handleStatusChange(order.id, 'Claimed')}
-                                  className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+                                  className="exp-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] tracking-[0.12em] uppercase"
                                 >
-                                  Back to Claimed
+                                  Revert
                                 </button>
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => void handleStatusChange(order.id, 'Delivered')}
-                                  className="rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+                                  className="exp-btn-teal font-mono-tech px-3 py-1 text-[10px] font-medium tracking-[0.12em] uppercase"
                                 >
                                   Mark Delivered
                                 </button>
@@ -606,29 +614,29 @@ export function ClaimedMiningTab({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => void handleStatusChange(order.id, 'Claimed')}
-                                className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-slate-600"
+                                className="exp-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] tracking-[0.12em] uppercase"
                               >
-                                Reopen (Claimed)
+                                Reopen
                               </button>
                             )}
                           </div>
                         </div>
 
                         {craftingPromptOrderId === order.id && order.status === 'Claimed' && (
-                          <div className="mt-3 space-y-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-                            <div className="text-xs font-semibold text-amber-200">
-                              Mark as Crafted — Optional Pickup Location &amp; Note
+                          <div className="exp-pane mt-3 space-y-2.5 border-[#FF8A3D]/30 p-3.5">
+                            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[#FFB07C] uppercase">
+                              Pickup Station &amp; Crafter Note
                             </div>
-                            <div className="flex flex-wrap gap-1">
+                            <div className="flex flex-wrap gap-1.5">
                               {PICKUP_STATION_PRESETS.map((st) => (
                                 <button
                                   key={st}
                                   type="button"
                                   onClick={() => setPickupInput(st)}
-                                  className={`rounded px-2 py-0.5 text-[11px] transition ${
+                                  className={`font-mono-tech rounded-full border px-2.5 py-0.5 text-[10px] tracking-[0.1em] uppercase transition ${
                                     pickupInput === st
-                                      ? 'bg-amber-500 text-slate-950 font-semibold'
-                                      : 'border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-500/50'
+                                      ? 'border-[#FF8A3D]/70 bg-[#FF8A3D]/20 text-[#FFE4D1]'
+                                      : 'border-sky-200/15 bg-sky-950/30 text-sky-200/65 hover:border-[#FF8A3D]/40'
                                   }`}
                                 >
                                   {st}
@@ -640,22 +648,22 @@ export function ClaimedMiningTab({
                                 type="text"
                                 value={pickupInput}
                                 onChange={(e) => setPickupInput(e.target.value)}
-                                placeholder="Pickup location (e.g. Seraphim)"
-                                className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                                placeholder="Pickup station (e.g. Seraphim)"
+                                className="exp-input px-3 py-1.5 text-xs placeholder:text-sky-200/30"
                               />
                               <input
                                 type="text"
                                 value={crafterNoteInput}
                                 onChange={(e) => setCrafterNoteInput(e.target.value)}
-                                placeholder="Optional note (e.g. Come grab it Friday night)"
-                                className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                                placeholder="Optional note"
+                                className="exp-input px-3 py-1.5 text-xs placeholder:text-sky-200/30"
                               />
                             </div>
                             <div className="flex items-center justify-end gap-2">
                               <button
                                 type="button"
                                 onClick={() => setCraftingPromptOrderId(null)}
-                                className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+                                className="exp-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] tracking-[0.12em] uppercase"
                               >
                                 Cancel
                               </button>
@@ -668,9 +676,9 @@ export function ClaimedMiningTab({
                                     crafterNote: crafterNoteInput,
                                   })
                                 }
-                                className="rounded-md bg-amber-500 px-3 py-1 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                                className="exp-btn-amber font-mono-tech px-3 py-1 text-[10px] font-medium tracking-[0.12em] uppercase disabled:opacity-50"
                               >
-                                Confirm Crafted &amp; Notify Buyer
+                                Confirm Crafted
                               </button>
                             </div>
                           </div>
@@ -685,26 +693,18 @@ export function ClaimedMiningTab({
         )}
       </section>
 
-      {/* Right: Totalized Ingredients (High-Q vs Low-Q) with clear Scope Selector */}
+      {/* Right: Optical Extraction Manifest (High-Q vs Low-Q) */}
       <section className="xl:col-span-5">
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold text-slate-100">Totalized Ingredients</h2>
-              <p className="text-xs text-slate-400">
-                1 SCU = 100 cSCU · Gems in units ·{' '}
-                <span className="text-sky-300">Globe</span> = locations ·{' '}
-                <span className="text-emerald-300">Bag</span> = in hangar
-              </p>
-            </div>
-
+        <div className="exp-glass overflow-hidden">
+          <div className="exp-bar">
+            <span>EXTRACTION MANIFEST</span>
             <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+              <div className="inline-flex rounded-full border border-sky-200/15 bg-sky-950/35 p-0.5">
                 <button
                   type="button"
                   onClick={() => setUseCscu(false)}
-                  className={`rounded-md px-2 py-1 font-medium ${
-                    !useCscu ? 'bg-slate-800 text-slate-100' : 'text-slate-400'
+                  className={`rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em] uppercase ${
+                    !useCscu ? 'bg-sky-300/20 text-sky-100' : 'text-sky-200/45'
                   }`}
                 >
                   SCU
@@ -712,8 +712,8 @@ export function ClaimedMiningTab({
                 <button
                   type="button"
                   onClick={() => setUseCscu(true)}
-                  className={`rounded-md px-2 py-1 font-medium ${
-                    useCscu ? 'bg-slate-800 text-slate-100' : 'text-slate-400'
+                  className={`rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em] uppercase ${
+                    useCscu ? 'bg-sky-300/20 text-sky-100' : 'text-sky-200/45'
                   }`}
                 >
                   cSCU
@@ -728,186 +728,198 @@ export function ClaimedMiningTab({
                     clearHangarKeys();
                   }}
                   title="Clear stockpile numbers and hangar checkmarks"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-300 hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-200/15 px-2 py-0.5 text-[9px] text-sky-200/55 hover:text-white"
                 >
-                  <Eraser className="h-3.5 w-3.5" />
-                  Clear
+                  <Eraser className="h-3 w-3" />
+                  <span>CLR</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Clear Scope Selector with explicit breakdown */}
-          <div className="mt-3 space-y-2">
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() => setBillScope('all-claimed')}
-                className={`rounded-lg border px-2.5 py-2 text-left transition ${
-                  billScope === 'all-claimed'
-                    ? 'border-sky-500/60 bg-sky-500/15 text-slate-100'
-                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                }`}
-              >
-                <div className="text-xs font-semibold">All Claimed</div>
-                <div className="text-[11px] opacity-80">
-                  {activeClaimedOrders.length} order(s) · {activeClaimedCrafterCount} crafter(s)
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={!activeCrafter}
-                onClick={() => setBillScope('selected-crafter')}
-                className={`rounded-lg border px-2.5 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                  billScope === 'selected-crafter'
-                    ? 'border-sky-500/60 bg-sky-500/15 text-slate-100'
-                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                }`}
-              >
-                <div className="truncate text-xs font-semibold">
-                  {activeCrafter ? `${activeCrafter.name} Only` : 'Single Crafter'}
-                </div>
-                <div className="text-[11px] opacity-80">
-                  {selectedCrafterActiveOrders.length} claimed order(s)
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setBillScope('entire-queue')}
-                className={`rounded-lg border px-2.5 py-2 text-left transition ${
-                  billScope === 'entire-queue'
-                    ? 'border-sky-500/60 bg-sky-500/15 text-slate-100'
-                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                }`}
-              >
-                <div className="text-xs font-semibold">Entire Queue</div>
-                <div className="text-[11px] opacity-80">
-                  +{activeUnclaimedCount} unclaimed
-                </div>
-              </button>
-            </div>
-
-            <p className="rounded-lg bg-slate-950/80 px-3 py-2 text-xs text-slate-300">
-              {scopeExplanation}
+          <div className="p-4 sm:p-5">
+            <p className="font-mono-tech text-[10px] tracking-[0.12em] text-sky-200/45 uppercase">
+              1 SCU = 100 cSCU · <span className="text-sky-300">Globe</span> locations ·{' '}
+              <span className="text-teal-300">Bag</span> in hangar
             </p>
+
+            {/* Clear Scope Selector */}
+            <div className="mt-3 space-y-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => setBillScope('all-claimed')}
+                  className={`exp-pane px-3 py-2 text-left transition ${
+                    billScope === 'all-claimed'
+                      ? 'exp-selected-cyan text-[#F0F9FF]'
+                      : 'text-sky-200/55 hover:text-sky-100'
+                  }`}
+                >
+                  <div className="font-mono-tech text-[10px] tracking-[0.14em] uppercase">
+                    All Claimed
+                  </div>
+                  <div className="font-mono-tech mt-0.5 text-[10px] opacity-70">
+                    {activeClaimedOrders.length} ord · {activeClaimedCrafterCount} opr
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!activeCrafter}
+                  onClick={() => setBillScope('selected-crafter')}
+                  className={`exp-pane px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-35 ${
+                    billScope === 'selected-crafter'
+                      ? 'exp-selected-cyan text-[#F0F9FF]'
+                      : 'text-sky-200/55 hover:text-sky-100'
+                  }`}
+                >
+                  <div className="font-mono-tech truncate text-[10px] tracking-[0.14em] uppercase">
+                    {activeCrafter ? activeCrafter.name : 'Single'}
+                  </div>
+                  <div className="font-mono-tech mt-0.5 text-[10px] opacity-70">
+                    {selectedCrafterActiveOrders.length} claimed
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setBillScope('entire-queue')}
+                  className={`exp-pane px-3 py-2 text-left transition ${
+                    billScope === 'entire-queue'
+                      ? 'exp-selected-cyan text-[#F0F9FF]'
+                      : 'text-sky-200/55 hover:text-sky-100'
+                  }`}
+                >
+                  <div className="font-mono-tech text-[10px] tracking-[0.14em] uppercase">
+                    Full Queue
+                  </div>
+                  <div className="font-mono-tech mt-0.5 text-[10px] opacity-70">
+                    +{activeUnclaimedCount} queued
+                  </div>
+                </button>
+              </div>
+
+              <p className="text-[11px] text-sky-100/55">{scopeExplanation}</p>
+            </div>
+
+            {miningBillRows.length === 0 ? (
+              <div className="mt-5 py-8 text-center font-mono-tech text-[11px] tracking-[0.14em] text-sky-200/40 uppercase">
+                No active materials in scope.
+              </div>
+            ) : (
+              <div className="mt-5 space-y-5">
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between border-b border-[#FF8A3D]/25 pb-1.5">
+                    <h3 className="font-mono-tech text-[10px] tracking-[0.18em] text-[#FFB07C] uppercase">
+                      High-Q Extraction · 800+q
+                    </h3>
+                    <span className="font-mono-tech text-[10px] text-sky-200/40">
+                      {highQualityRows.length}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-sky-200/10">
+                    {highQualityRows.length > 0 ? (
+                      highQualityRows.map(renderBillRow)
+                    ) : (
+                      <p className="py-2 font-mono-tech text-[11px] text-sky-200/35">None required.</p>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between border-b border-sky-300/20 pb-1.5">
+                    <h3 className="font-mono-tech text-[10px] tracking-[0.18em] text-sky-300 uppercase">
+                      Low-Q Structural · 500–800q
+                    </h3>
+                    <span className="font-mono-tech text-[10px] text-sky-200/40">
+                      {lowQualityRows.length}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-sky-200/10">
+                    {lowQualityRows.length > 0 ? (
+                      lowQualityRows.map(renderBillRow)
+                    ) : (
+                      <p className="py-2 font-mono-tech text-[11px] text-sky-200/35">None required.</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-
-          {miningBillRows.length === 0 ? (
-            <div className="mt-4 rounded-lg border border-dashed border-slate-800 p-6 text-center text-xs text-slate-400">
-              No active orders in this scope.
-            </div>
-          ) : (
-            <div className="mt-4 space-y-4">
-              <div>
-                <h3 className="mb-2 text-xs font-semibold tracking-wider text-sky-300 uppercase">
-                  High Quality (800+q)
-                </h3>
-                <div className="space-y-2">
-                  {highQualityRows.length > 0 ? (
-                    highQualityRows.map(renderBillRow)
-                  ) : (
-                    <p className="text-xs text-slate-500">None required.</p>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs font-semibold tracking-wider text-amber-300 uppercase">
-                  Low Quality (500–800q)
-                </h3>
-                <div className="space-y-2">
-                  {lowQualityRows.length > 0 ? (
-                    lowQualityRows.map(renderBillRow)
-                  ) : (
-                    <p className="text-xs text-slate-500">None required.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </section>
 
       {/* Mineral Mining Locations Popup (Stanton / Pyro / Nyx) */}
       {locationModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#02050A]/80 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-label={`Where to mine ${locationModal.name}`}
           onClick={() => setLocationModal(null)}
         >
           <div
-            className="w-full max-w-lg rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-2xl"
+            className="exp-glass w-full max-w-lg overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/30">
-                  <Globe className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-semibold text-slate-100">
-                      {locationModal.name}
-                    </h3>
-                    <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-                      {locationModal.method}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-400">{locationModal.tip}</p>
-                </div>
-              </div>
+            <div className="exp-bar">
+              <span>MINERAL SURVEY · {locationModal.method}</span>
               <button
                 type="button"
                 onClick={() => setLocationModal(null)}
                 aria-label="Close"
-                className="rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-slate-400 hover:text-white"
+                className="rounded-full border border-sky-200/15 p-1 text-sky-200/60 hover:text-white"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-3">
-              {(
-                [
-                  {
-                    system: 'Stanton',
-                    accent: 'border-sky-500/30 bg-sky-500/5 text-sky-300',
-                    spots: locationModal.stanton,
-                  },
-                  {
-                    system: 'Pyro',
-                    accent: 'border-amber-500/30 bg-amber-500/5 text-amber-300',
-                    spots: locationModal.pyro,
-                  },
-                  {
-                    system: 'Nyx',
-                    accent: 'border-indigo-500/30 bg-indigo-500/5 text-indigo-300',
-                    spots: locationModal.nyx,
-                  },
-                ] as const
-              ).map((sys) => (
-                <div
-                  key={sys.system}
-                  className={`rounded-lg border p-3 ${sys.accent}`}
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span>{sys.system}</span>
+            <div className="p-5">
+              <div className="border-b border-sky-200/10 pb-3">
+                <h3 className="font-display text-2xl font-light tracking-[0.12em] text-[#F0F9FF] uppercase">
+                  {locationModal.name}
+                </h3>
+                <p className="mt-1 text-xs text-sky-100/65">{locationModal.tip}</p>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {(
+                  [
+                    {
+                      system: 'Stanton',
+                      accent: 'text-sky-300',
+                      spots: locationModal.stanton,
+                    },
+                    {
+                      system: 'Pyro',
+                      accent: 'text-[#FFB07C]',
+                      spots: locationModal.pyro,
+                    },
+                    {
+                      system: 'Nyx',
+                      accent: 'text-indigo-300',
+                      spots: locationModal.nyx,
+                    },
+                  ] as const
+                ).map((sys) => (
+                  <div key={sys.system} className="exp-pane p-3.5">
+                    <div
+                      className={`font-mono-tech flex items-center gap-1.5 text-[10px] tracking-[0.16em] uppercase ${sys.accent}`}
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>{sys.system} System</span>
+                    </div>
+                    <ul className="mt-1.5 space-y-1 text-xs text-[#E4F2FC]">
+                      {sys.spots.map((spot) => (
+                        <li key={spot} className="flex items-start gap-2">
+                          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-sky-300/60" />
+                          <span>{spot}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <ul className="mt-1.5 space-y-1 text-xs text-slate-200">
-                    {sys.spots.map((spot) => (
-                      <li key={spot} className="flex items-start gap-1.5">
-                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-current opacity-60" />
-                        <span>{spot}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         </div>

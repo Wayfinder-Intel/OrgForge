@@ -1,4 +1,4 @@
-import { Building2, Check, Search, Users, X } from 'lucide-react';
+import { Check, Search, Users, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { OrgSummary } from '../types/ops';
 
@@ -31,93 +31,80 @@ export function OrgsDirectoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#02050A]/80 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="Orgs Directory"
       onClick={onClose}
     >
       <div
-        className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-2xl sm:p-6"
+        className="exp-glass max-h-[88vh] w-full max-w-2xl overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-500/30">
-              <Building2 className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-slate-100 sm:text-lg">
-                Orgs on OrgForge ({orgs.length})
-              </h2>
-              <p className="text-xs text-slate-400">
-                Browse active Star Citizen organizations using OrgForge. Join with an org password
-                or direct invite link.
-              </p>
-            </div>
-          </div>
-
+        <div className="exp-bar">
+          <span>ORG DIRECTORY · {orgs.length} REGISTERED</span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-slate-400 hover:text-white"
+            className="rounded-full border border-sky-200/15 p-1 text-sky-200/60 hover:text-white"
           >
-            <X className="h-4 w-4" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="relative mt-4">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search orgs by name or bio..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
-          />
-        </div>
+        <div className="p-5 sm:p-6">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-sky-200/40" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search orgs by name or bio..."
+              className="exp-input w-full py-2 pr-3 pl-9 text-xs placeholder:text-sky-200/35"
+            />
+          </div>
 
-        <div className="mt-4 space-y-3">
-          {filtered.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">
-              No organizations match your search.
-            </p>
-          ) : (
-            filtered.map((org) => {
-              const isMember = memberSet.has(org.id);
-              return (
-                <div
-                  key={org.id}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4"
-                >
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    {org.logoUrl ? (
-                      <img
-                        src={org.logoUrl}
-                        alt={org.name}
-                        className="h-11 w-11 shrink-0 rounded-lg border border-slate-700 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-sm font-bold text-indigo-300 ring-1 ring-indigo-500/30">
-                        {org.name.slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-semibold text-slate-100">{org.name}</h3>
-                        {typeof org.memberCount === 'number' && (
-                          <span className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
-                            <Users className="h-3 w-3 text-slate-400" />
-                            <span>
-                              {org.memberCount} member{org.memberCount === 1 ? '' : 's'}
+          <div className="mt-4 divide-y divide-sky-200/10">
+            {filtered.length === 0 ? (
+              <p className="py-8 text-center font-mono-tech text-xs text-sky-200/40 uppercase">
+                No organizations match query.
+              </p>
+            ) : (
+              filtered.map((org) => {
+                const isMember = memberSet.has(org.id);
+                return (
+                  <div
+                    key={org.id}
+                    className="flex flex-wrap items-start justify-between gap-3 py-3.5"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      {org.logoUrl ? (
+                        <img
+                          src={org.logoUrl}
+                          alt={org.name}
+                          className="h-10 w-10 shrink-0 rounded-full border border-sky-200/20 object-cover"
+                        />
+                      ) : (
+                        <div className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-sky-300/35 bg-sky-300/10 text-sm font-medium text-sky-200">
+                          {org.name.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-display text-base font-medium tracking-[0.08em] text-[#F0F9FF] uppercase">
+                            {org.name}
+                          </h3>
+                          {typeof org.memberCount === 'number' && (
+                            <span className="font-mono-tech inline-flex items-center gap-1 rounded-full border border-sky-200/15 px-2 py-0.5 text-[10px] text-sky-200/60">
+                              <Users className="h-3 w-3 text-sky-300" />
+                              <span>{org.memberCount}</span>
                             </span>
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                        {org.bio || 'No org description added yet.'}
-                      </p>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs leading-relaxed text-sky-100/60">
+                          {org.bio || 'No org description added yet.'}
+                        </p>
                     </div>
                   </div>
 
@@ -146,6 +133,7 @@ export function OrgsDirectoryModal({
               );
             })
           )}
+        </div>
         </div>
       </div>
     </div>

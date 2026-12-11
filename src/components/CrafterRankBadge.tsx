@@ -24,7 +24,7 @@ export function CrafterRankBadge({ score, showTitle = false }: CrafterRankBadgeP
   return (
     <span
       title={`${rank.title} (${rank.score} confirmed 👍)`}
-      className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${rank.badgeClass}`}
+      className={`font-mono-tech inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] tracking-[0.12em] uppercase ${rank.badgeClass}`}
     >
       <Icon className="h-2.5 w-2.5 shrink-0" />
       <span>{showTitle ? `${rank.title} · ${rank.score}` : rank.score}</span>

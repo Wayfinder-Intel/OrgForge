@@ -64,45 +64,42 @@ interface AboutModalProps {
 export function AboutModal({ onClose }: AboutModalProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#02050A]/80 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="About OrgForge"
       onClick={onClose}
     >
       <div
-        className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-2xl sm:p-6"
+        className="exp-glass max-h-[88vh] w-full max-w-lg overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/30">
-              <Info className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
-                  OrgForge
-                </h2>
-                <span className="font-mono-tech rounded bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/30">
-                  {APP_VERSION}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Star Citizen Org Crafting, Blueprint Logbook &amp; Mining Ops
-              </p>
-            </div>
-          </div>
-
+        <div className="exp-bar">
+          <span>SYSTEM INFO · ORGFORGE {APP_VERSION}</span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-slate-400 hover:text-white"
+            className="rounded-full border border-sky-200/15 p-1 text-sky-200/60 hover:text-white"
           >
-            <X className="h-4 w-4" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
+
+        <div className="p-5 sm:p-6">
+          <div className="flex items-center gap-3 border-b border-sky-200/10 pb-4">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-300/35 bg-sky-300/10 text-sky-300">
+              <Info className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="font-display text-xl font-light tracking-[0.16em] text-[#F0F9FF] uppercase">
+                OrgForge
+              </h2>
+              <p className="text-xs text-sky-100/55">
+                Star Citizen Org Crafting, Blueprint Logbook &amp; Mining Ops
+              </p>
+            </div>
+          </div>
 
         <div className="mt-4 space-y-4">
           <p className="text-xs leading-relaxed text-slate-300">
@@ -151,6 +148,7 @@ export function AboutModal({ onClose }: AboutModalProps) {
               ))}
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>

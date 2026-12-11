@@ -533,81 +533,99 @@ export function App() {
         ) : mode === 'orders' ? (
           <div className="space-y-5">
             {!session.user ? (
-              <section className="rounded-xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-950/90 p-5 sm:p-6">
-                <div className="border-b border-slate-800/80 pb-4">
-                  <h2 className="font-display text-lg font-bold tracking-wide text-slate-100 sm:text-xl">
-                    Coordinate Org Crafting, Blueprints &amp; Mining
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-400 sm:text-sm">
-                    Browse {catalog.length} obtainable Star Citizen blueprints below — or use{' '}
-                    <span className="font-medium text-indigo-300">Sign in with Discord</span> at
-                    the top right to start crafting with your org.
-                  </p>
+              <section className="exp-glass overflow-hidden">
+                <div className="exp-bar">
+                  <span className="flex items-center gap-2">
+                    <span className="optical-dot bg-sky-300 text-sky-300" />
+                    HAND TERMINAL // LOGISTICS NETWORK
+                  </span>
+                  <span className="text-sky-200/80">{catalog.length} SCHEMATICS</span>
                 </div>
+                <div className="p-5 sm:p-7">
+                  <div className="border-b border-sky-200/10 pb-5">
+                    <h2 className="font-display text-2xl font-light tracking-[0.12em] text-[#F0F9FF] uppercase sm:text-3xl">
+                      Org Crafting, Schematics &amp; Extraction
+                    </h2>
+                    <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-sky-100/60 sm:text-sm">
+                      Browse {catalog.length} obtainable Star Citizen schematics below — or tap{' '}
+                      <span className="font-mono-tech text-sky-300 uppercase">Connect Discord</span>{' '}
+                      in the top bar to link your organization channel.
+                    </p>
+                  </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {[
-                    {
-                      icon: Building2,
-                      accent: 'bg-indigo-500/15 text-indigo-300 ring-indigo-500/30',
-                      title: '1. Join or Start an Org',
-                      desc: "Sign in with Discord, join an org with the password you've been given, or create a private team space.",
-                    },
-                    {
-                      icon: ShoppingBag,
-                      accent: 'bg-sky-500/15 text-sky-300 ring-sky-500/30',
-                      title: '2. Place Orders',
-                      desc: 'Pick any blueprint your org owns to request gear, or wishlist missing blueprints.',
-                    },
-                    {
-                      icon: Upload,
-                      accent: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
-                      title: '3. Share Blueprints',
-                      desc: 'Scan your Star Citizen logbackups folder to sync the blueprints you have unlocked.',
-                    },
-                    {
-                      icon: Pickaxe,
-                      accent: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30',
-                      title: '4. Claim & Mine',
-                      desc: 'Crafters claim queued orders and get an auto-calculated ore & gem mining bill.',
-                    },
-                  ].map((step) => {
-                    const Icon = step.icon;
-                    return (
-                      <div
-                        key={step.title}
-                        className="rounded-lg border border-slate-800/90 bg-slate-900/70 p-3.5"
-                      >
+                  <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                    {[
+                      {
+                        idx: '01',
+                        icon: Building2,
+                        accent: 'text-sky-300',
+                        title: 'Link Org Channel',
+                        desc: 'Authenticate with Discord, join via invite or password, or open a private org channel.',
+                      },
+                      {
+                        idx: '02',
+                        icon: ShoppingBag,
+                        accent: 'text-sky-300',
+                        title: 'Submit Orders',
+                        desc: 'Request any craftable schematic in Standard or High-Q (800+q), or wishlist missing BPs.',
+                      },
+                      {
+                        idx: '03',
+                        icon: Upload,
+                        accent: 'text-[#FF8A3D]',
+                        title: 'Sync Local Logs',
+                        desc: 'Scan your Star Citizen logbackups folder locally in-browser to sync unlocked blueprints.',
+                      },
+                      {
+                        idx: '04',
+                        icon: Pickaxe,
+                        accent: 'text-teal-300',
+                        title: 'Claim & Extract',
+                        desc: 'Claim fair-share orders and generate an aggregated High-Q / Low-Q mining manifest.',
+                      },
+                    ].map((step) => {
+                      const Icon = step.icon;
+                      return (
                         <div
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ring-1 ${step.accent}`}
+                          key={step.title}
+                          className="border-t border-sky-200/10 pt-3.5"
                         >
-                          <Icon className="h-4 w-4" />
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono-tech text-[10px] tracking-[0.2em] text-sky-200/40">
+                              {step.idx}
+                            </span>
+                            <Icon className={`h-4 w-4 ${step.accent}`} />
+                          </div>
+                          <h3 className="font-display mt-2.5 text-sm font-medium tracking-[0.12em] text-[#F0F9FF] uppercase">
+                            {step.title}
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-sky-100/55">
+                            {step.desc}
+                          </p>
                         </div>
-                        <h3 className="mt-2.5 text-xs font-semibold text-slate-100 sm:text-sm">
-                          {step.title}
-                        </h3>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-400">{step.desc}</p>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </section>
             ) : !hasActiveOrg ? (
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-5 py-4">
+              <div className="exp-glass flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                 <div className="max-w-2xl">
-                  <h2 className="text-base font-semibold text-slate-100">
-                    Welcome, {session.user.username} — Join or Start an Org
+                  <div className="font-mono-tech text-[10px] tracking-[0.18em] text-sky-300/80 uppercase">
+                    NO ACTIVE CHANNEL
+                  </div>
+                  <h2 className="font-display mt-1 text-lg font-medium tracking-[0.1em] text-[#F0F9FF] uppercase">
+                    Welcome, {session.user.username} — Link an Org Channel
                   </h2>
-                  <p className="mt-1 text-xs text-slate-300">
-                    You&rsquo;re signed in with Discord! Join an existing org with its password or
-                    create your own team workspace to place orders, track wishlists, and sync
-                    blueprints.
+                  <p className="mt-1 text-xs text-sky-100/60">
+                    Join an existing org with its password or create your own private channel to
+                    place orders, track wishlists, and sync blueprints.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOrgModalOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
+                  className="exp-btn-cyan font-mono-tech inline-flex items-center gap-2 px-4 py-2 text-[11px] font-medium tracking-[0.14em] uppercase"
                 >
                   <Building2 className="h-4 w-4" />
                   <span>Join or Create Org</span>
