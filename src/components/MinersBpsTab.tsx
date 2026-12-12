@@ -277,28 +277,41 @@ export function MinersBpsTab({
       {/* Left: Streamlined Log Sync & Your Blueprints */}
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 xl:col-span-7">
         {/* Card 1: Local Log Sync */}
-        <section className="belt-panel relative overflow-hidden">
-          <div className="belt-hazard-stripe w-full" />
-          <div className="belt-bar">
-            <span className="flex items-center gap-2 text-[#EFE9DD]">
-              <span className="belt-led bg-[#A3E635]" />
-              LOCAL LOG SYNC
-            </span>
-            <span className="inline-flex items-center gap-1 text-[#A3E635]">
+        <section className="relative border border-[#9DA938]/55 bg-[#17191E] shadow-[0_0_16px_rgba(157,169,56,0.06)]">
+          <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B5C244]/90" />
+          <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B5C244]/90" />
+          <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B5C244]/90" />
+          <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B5C244]/90" />
+
+          <div className="px-4 pt-3.5 pb-2">
+            <div className="flex items-center gap-3.5">
+              <div className="ref-hatch-olive h-3.5 flex-1" />
+              <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#DCE67A] uppercase">
+                LOG SYNC
+              </span>
+            </div>
+            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
+              <span>LOCAL LOGBACKUPS SCANNER</span>
+              <span>CLIENT-ONLY</span>
+            </div>
+          </div>
+          <div className="ref-strip">
+            <span>// ADDITIVE BLUEPRINT SYNC</span>
+            <span className="inline-flex items-center gap-1 text-[#DCE67A]">
               <Lock className="h-3 w-3" />
-              CLIENT-ONLY
+              LOCAL · 01
             </span>
           </div>
 
           <div className="p-5">
-            <p className="text-xs leading-relaxed text-[#9B8F80]">
+            <p className="text-xs leading-relaxed text-[#8B929E]">
               Select your Star Citizen{' '}
-              <code className="font-mono-tech text-[#F97316]">logbackups</code> folder to detect
+              <code className="font-mono-tech text-[#F2A679]">logbackups</code> folder to detect
               newly unlocked schematics. Additive sync only — existing schematics are never removed.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              <label className="belt-btn-ochre font-mono-tech inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-[10px] tracking-wider uppercase">
+              <label className="ref-btn-olive font-mono-tech inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-[10px] tracking-wider uppercase">
                 <FolderOpen className="h-4 w-4" />
                 <span>Select logbackups Folder</span>
                 <input
@@ -314,11 +327,11 @@ export function MinersBpsTab({
               <button
                 type="button"
                 onClick={() => void handleCopyPath()}
-                className="belt-btn-ghost font-mono-tech inline-flex items-center gap-1.5 px-3 py-2 text-[10px] font-bold tracking-wider uppercase"
+                className="ref-btn-steel font-mono-tech inline-flex items-center gap-1.5 px-3 py-2 text-[10px] tracking-wider uppercase"
               >
                 {copiedPath ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#A3E635]" />
+                    <Check className="h-3.5 w-3.5 text-[#9DA938]" />
                     <span>COPIED</span>
                   </>
                 ) : (
@@ -330,12 +343,12 @@ export function MinersBpsTab({
               </button>
             </div>
 
-            <p className="font-mono-tech mt-3 rounded-[2px] border border-[#D6BD9E]/15 bg-[#0E0C0A] px-3 py-1.5 break-all text-[10px] text-[#9B8F80]">
+            <p className="font-mono-tech mt-3 rounded-[2px] border border-[#2B323E] bg-[#131519] px-3 py-1.5 break-all text-[10px] text-[#8B929E]">
               {DEFAULT_LOGBACKUPS_PATH}
             </p>
 
             {isScanning && scanningProgress && (
-              <div className="font-mono-tech mt-4 flex items-center gap-2 text-xs text-[#FDE047]">
+              <div className="font-mono-tech mt-4 flex items-center gap-2 text-xs text-[#DCE67A]">
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                 <span className="truncate">
                   SCANNING {scanningProgress.scannedFiles + 1} / {scanningProgress.totalFiles}:{' '}
@@ -346,18 +359,18 @@ export function MinersBpsTab({
 
             {/* What's New Report */}
             {scanSummary && (
-              <div className="mt-4 space-y-3 border-t border-[#D6BD9E]/15 pt-4">
+              <div className="mt-4 space-y-3 border-t border-[#2B323E] pt-4">
                 {scanSummary.newCount > 0 ? (
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-mono-tech flex items-center gap-1.5 text-xs font-bold text-[#A3E635] uppercase">
+                      <div className="font-mono-tech flex items-center gap-1.5 text-xs font-bold text-[#DCE67A] uppercase">
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>
                           +{scanSummary.newCount} NEW SCHEMATIC
                           {scanSummary.newCount === 1 ? '' : 'S'} FOUND
                         </span>
                       </div>
-                      <span className="font-mono-tech text-[10px] text-[#786D60] uppercase">
+                      <span className="font-mono-tech text-[10px] text-[#6E7685] uppercase">
                         {scanSummary.filesScanned} FILES · {scanSummary.matchedCount} MATCHED
                       </span>
                     </div>
@@ -372,12 +385,12 @@ export function MinersBpsTab({
                             key={bpId}
                             className={`font-mono-tech inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[10px] font-bold ${
                               isWishlisted
-                                ? 'border-[#EAB308]/60 bg-[#EAB308]/15 text-[#FEF08A]'
-                                : 'border-[#84CC16]/50 bg-[#84CC16]/15 text-[#D9F99D]'
+                                ? 'border-[#C86428] bg-[#C86428]/20 text-[#FFD7BE]'
+                                : 'border-[#9DA938] bg-[#9DA938]/20 text-[#E4EE88]'
                             }`}
                           >
                             {isWishlisted && (
-                              <BookmarkCheck className="h-3.5 w-3.5 text-[#FDE047]" />
+                              <BookmarkCheck className="h-3.5 w-3.5 text-[#F2A679]" />
                             )}
                             <span>{bp.name}</span>
                           </span>
@@ -386,7 +399,7 @@ export function MinersBpsTab({
                     </div>
                   </div>
                 ) : (
-                  <p className="font-mono-tech text-[11px] text-[#9B8F80]">
+                  <p className="font-mono-tech text-[11px] text-[#8B929E]">
                     SCANNED {scanSummary.filesScanned} LOG FILE
                     {scanSummary.filesScanned === 1 ? '' : 'S'} ({scanSummary.matchedCount}{' '}
                     MATCHED) — NO NEW SCHEMATICS.
@@ -394,12 +407,12 @@ export function MinersBpsTab({
                 )}
 
                 {newWishlistMatches.length > 0 && (
-                  <div className="rounded-[2px] border border-[#EAB308]/50 bg-[#EAB308]/12 px-3.5 py-2.5 text-xs text-[#FEF08A]">
-                    <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#FDE047] uppercase">
+                  <div className="rounded-[2px] border border-[#C86428] bg-[#C86428]/15 px-3.5 py-2.5 text-xs text-[#FFD7BE]">
+                    <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#F2A679] uppercase">
                       <BookmarkCheck className="h-4 w-4 shrink-0" />
-                      <span>! CREW WISHLIST MATCH — SAVING AUTO-CONVERTS TO LOGBOOK JOBS</span>
+                      <span>! ORG WISHLIST MATCH — SAVING AUTO-CONVERTS TO WORK ORDERS</span>
                     </div>
-                    <ul className="mt-1.5 space-y-0.5 text-[#FEF08A]/90">
+                    <ul className="mt-1.5 space-y-0.5 text-[#FFD7BE]/90">
                       {newWishlistMatches.map((m) => (
                         <li key={m.blueprint.id}>
                           <strong>{m.blueprint.name}</strong> — requested by{' '}
@@ -415,7 +428,7 @@ export function MinersBpsTab({
                     <button
                       type="button"
                       onClick={() => setShowUnmatched((v) => !v)}
-                      className="font-mono-tech inline-flex items-center gap-1 text-[10px] tracking-wider text-[#9B8F80] uppercase hover:text-[#EFE9DD]"
+                      className="font-mono-tech inline-flex items-center gap-1 text-[10px] tracking-wider text-[#8B929E] uppercase hover:text-white"
                     >
                       {showUnmatched ? (
                         <ChevronDown className="h-3.5 w-3.5" />
@@ -432,7 +445,7 @@ export function MinersBpsTab({
                         {unmatchedBlueprints.map((bp) => (
                           <span
                             key={bp}
-                            className="font-mono-tech rounded-[2px] border border-[#D6BD9E]/15 bg-[#0E0C0A] px-2 py-0.5 text-[10px] text-[#9B8F80]"
+                            className="font-mono-tech rounded-[2px] border border-[#2B323E] bg-[#131519] px-2 py-0.5 text-[10px] text-[#8B929E]"
                           >
                             {bp}
                           </span>
@@ -446,16 +459,16 @@ export function MinersBpsTab({
 
             {error && <p className="mt-3 text-xs text-rose-300">{error}</p>}
             {saveSuccess && (
-              <p className="font-mono-tech mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#A3E635]">
+              <p className="font-mono-tech mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#9DA938]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>{saveSuccess}</span>
               </p>
             )}
 
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#D6BD9E]/15 pt-4">
-              <span className="font-mono-tech text-[11px] text-[#9B8F80]">
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#2B323E] pt-4">
+              <span className="font-mono-tech text-[11px] text-[#8B929E]">
                 {unsavedNewIds.length > 0 ? (
-                  <strong className="text-[#A3E635]">
+                  <strong className="text-[#DCE67A]">
                     +{unsavedNewIds.length} UNSAVED SCHEMATIC
                     {unsavedNewIds.length === 1 ? '' : 'S'}
                   </strong>
@@ -466,7 +479,7 @@ export function MinersBpsTab({
               <button
                 type="submit"
                 disabled={saving || isScanning}
-                className="belt-btn-rust font-mono-tech px-4 py-2 text-[10px] tracking-wider uppercase disabled:opacity-60"
+                className="ref-btn-olive font-mono-tech px-4 py-2 text-[10px] tracking-wider uppercase disabled:opacity-60"
               >
                 {saving
                   ? 'SAVING...'
@@ -479,18 +492,39 @@ export function MinersBpsTab({
         </section>
 
         {/* Card 2: Manual Blueprint Checklist */}
-        <section className="belt-panel overflow-hidden">
-          <div className="belt-bar">
-            <span className="text-[#EFE9DD]">YOUR SCHEMATICS [{selectedBlueprintIds.length}]</span>
-            <div className="relative w-44">
-              <Search className="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-[#786D60]" />
-              <input
-                type="text"
-                value={bpSearch}
-                onChange={(e) => setBpSearch(e.target.value)}
-                placeholder="Filter..."
-                className="belt-input w-full py-0.5 pr-2 pl-6 text-[10px] tracking-normal normal-case placeholder:text-[#574E44]"
-              />
+        <section className="relative border border-[#525D70]/70 bg-[#17191E]">
+          <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B8C0CC]/80" />
+          <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B8C0CC]/80" />
+          <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B8C0CC]/80" />
+          <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B8C0CC]/80" />
+
+          <div className="px-4 pt-3.5 pb-2">
+            <div className="flex items-center gap-3.5">
+              <div className="ref-hatch-steel h-3.5 flex-1" />
+              <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#F0F2F5] uppercase">
+                YOUR SCHEMATICS
+              </span>
+            </div>
+            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
+              <span>MANUAL OVERRIDE CHECKLIST</span>
+              <span>{selectedBlueprintIds.length} UNLOCKED</span>
+            </div>
+          </div>
+
+          <div className="ref-strip">
+            <span>// PERSONAL BLUEPRINT LIBRARY</span>
+            <div className="flex items-center gap-2">
+              <div className="relative w-44">
+                <Search className="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-[#6E7685]" />
+                <input
+                  type="text"
+                  value={bpSearch}
+                  onChange={(e) => setBpSearch(e.target.value)}
+                  placeholder="Filter..."
+                  className="ref-input w-full py-0.5 pr-2 pl-6 text-[10px] tracking-normal normal-case placeholder:text-[#5F6673]"
+                />
+              </div>
+              <span className="text-[#B8C0CC]">02</span>
             </div>
           </div>
 
@@ -503,7 +537,7 @@ export function MinersBpsTab({
                   <label
                     key={item.id}
                     className={`flex cursor-pointer items-start gap-2.5 p-2.5 transition ${
-                      checked ? 'belt-bp-owned' : 'belt-bp-unowned'
+                      checked ? 'ref-bp-owned' : 'ref-bp-unowned'
                     }`}
                   >
                     <input
@@ -512,29 +546,29 @@ export function MinersBpsTab({
                       onChange={() => toggleBlueprint(item.id)}
                       className="sr-only"
                     />
-                    <span className="mt-0.5 shrink-0 text-[#A3E635]">
+                    <span className="mt-0.5 shrink-0 text-[#9DA938]">
                       {checked ? (
                         <CheckSquare className="h-4 w-4" />
                       ) : (
-                        <Square className="h-4 w-4 text-[#574E44]" />
+                        <Square className="h-4 w-4 text-[#525D70]" />
                       )}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`font-display text-sm font-bold tracking-[0.06em] uppercase ${
-                            checked ? 'text-[#EFE9DD]' : 'text-[#8C8073]'
+                          className={`font-display text-sm font-semibold tracking-[0.06em] uppercase ${
+                            checked ? 'text-[#E6E8EC]' : 'text-[#7C828D]'
                           }`}
                         >
                           {item.name}
                         </span>
                         {isNew && (
-                          <span className="font-mono-tech rounded-[2px] bg-[#84CC16] px-1.5 py-0.5 text-[9px] font-bold text-[#0B0907] uppercase">
+                          <span className="font-mono-tech rounded-[2px] bg-[#9DA938] px-1.5 py-0.5 text-[9px] font-bold text-[#121316] uppercase">
                             NEW
                           </span>
                         )}
                       </div>
-                      <p className="font-mono-tech text-[10px] text-[#786D60]">
+                      <p className="font-mono-tech text-[10px] text-[#6E7685]">
                         {formatBlueprintMeta(item)}
                       </p>
                     </div>
@@ -548,23 +582,41 @@ export function MinersBpsTab({
 
       {/* Right: Org Blueprint Coverage */}
       <aside className="xl:col-span-5">
-        <div className="belt-panel overflow-hidden">
-          <div className="belt-bar">
-            <span className="text-[#EFE9DD]">
-              CREW COVERAGE · {coveredCount}/{catalog.length}
-            </span>
-            <span className="text-[#A3E635]">{miners.length} CRAFTER(S)</span>
+        <div className="relative border border-[#525D70]/70 bg-[#17191E]">
+          <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B8C0CC]/80" />
+          <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B8C0CC]/80" />
+          <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B8C0CC]/80" />
+          <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B8C0CC]/80" />
+
+          <div className="px-4 pt-3.5 pb-2">
+            <div className="flex items-center gap-3.5">
+              <div className="ref-hatch-steel h-3.5 flex-1" />
+              <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#F0F2F5] uppercase">
+                ORG COVERAGE
+              </span>
+            </div>
+            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
+              <span>ROSTER CAPABILITY MATRIX</span>
+              <span>
+                {coveredCount} / {catalog.length} COVERED
+              </span>
+            </div>
+          </div>
+
+          <div className="ref-strip">
+            <span>// HOLDERS BY SCHEMATIC</span>
+            <span className="text-[#DCE67A]">{miners.length} CRAFTER(S)</span>
           </div>
 
           <div className="p-3.5">
             <div className="relative mb-3">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#786D60]" />
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6E7685]" />
               <input
                 type="text"
                 value={coverageSearch}
                 onChange={(e) => setCoverageSearch(e.target.value)}
-                placeholder="Search crew blueprint coverage..."
-                className="belt-input w-full py-1.5 pr-2 pl-8 text-xs placeholder:text-[#574E44]"
+                placeholder="Search org blueprint coverage..."
+                className="ref-input w-full py-1.5 pr-2 pl-8 text-xs placeholder:text-[#5F6673]"
               />
             </div>
 
@@ -575,24 +627,24 @@ export function MinersBpsTab({
                   <div
                     key={item.id}
                     className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${
-                      holders.length > 0 ? 'belt-bp-owned' : 'belt-bp-unowned'
+                      holders.length > 0 ? 'ref-bp-owned' : 'ref-bp-unowned'
                     }`}
                   >
                     <div className="min-w-0">
                       <div
-                        className={`font-display text-sm font-bold tracking-[0.06em] uppercase ${
-                          holders.length > 0 ? 'text-[#EFE9DD]' : 'text-[#786D60]'
+                        className={`font-display text-sm font-semibold tracking-[0.06em] uppercase ${
+                          holders.length > 0 ? 'text-[#E6E8EC]' : 'text-[#6E7685]'
                         }`}
                       >
                         {item.name}
                       </div>
-                      <div className="font-mono-tech text-[10px] text-[#574E44]">
+                      <div className="font-mono-tech text-[10px] text-[#5F6673]">
                         {formatBlueprintMeta(item)}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1">
                       {holders.length === 0 ? (
-                        <span className="font-mono-tech text-[10px] text-[#574E44] uppercase">
+                        <span className="font-mono-tech text-[10px] text-[#5F6673] uppercase">
                           UNOWNED
                         </span>
                       ) : (
@@ -604,7 +656,7 @@ export function MinersBpsTab({
                           return (
                             <span
                               key={holder.id}
-                              className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#84CC16]/50 bg-[#84CC16]/15 px-2 py-0.5 text-[10px] font-bold text-[#BEF264]"
+                              className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#9DA938]/60 bg-[#9DA938]/20 px-2 py-0.5 text-[10px] font-bold text-[#DCE67A]"
                             >
                               <span>{holder.name}</span>
                               {isSelf && (
@@ -612,7 +664,7 @@ export function MinersBpsTab({
                                   type="button"
                                   title={`Remove ${item.name} from your blueprints`}
                                   onClick={() => void onRemoveMinerBlueprint(holder.id, item.id)}
-                                  className="text-[#BEF264]/70 hover:text-rose-300"
+                                  className="text-[#DCE67A]/70 hover:text-[#DF857D]"
                                 >
                                   <X className="h-3 w-3" />
                                 </button>

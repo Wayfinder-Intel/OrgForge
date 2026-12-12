@@ -31,24 +31,23 @@ export function OrgsDirectoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0907]/85 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121316]/85 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Orgs Directory"
       onClick={onClose}
     >
       <div
-        className="belt-panel max-h-[88vh] w-full max-w-2xl overflow-y-auto"
+        className="ref-panel max-h-[88vh] w-full max-w-2xl overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="belt-hazard-stripe w-full" />
-        <div className="belt-bar">
-          <span className="text-[#EFE9DD]">CREW DIRECTORY // {orgs.length} REGISTERED</span>
+        <div className="ref-strip">
+          <span>// STATION &amp; ORG DIRECTORY · {orgs.length} REGISTERED</span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="belt-btn-ghost p-1"
+            className="ref-btn-steel p-1"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -56,20 +55,20 @@ export function OrgsDirectoryModal({
 
         <div className="p-5 sm:p-6">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#786D60]" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6E7685]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search crews by name or bio..."
-              className="belt-input w-full py-2 pr-3 pl-9 text-xs placeholder:text-[#574E44]"
+              placeholder="Search orgs by name or bio..."
+              className="ref-input w-full py-2 pr-3 pl-9 text-xs placeholder:text-[#5F6673]"
             />
           </div>
 
-          <div className="mt-4 divide-y divide-[#D6BD9E]/12">
+          <div className="mt-4 divide-y divide-[#2B323E]">
             {filtered.length === 0 ? (
-              <p className="py-8 text-center font-mono-tech text-xs text-[#574E44] uppercase">
-                NO CREWS MATCH QUERY.
+              <p className="py-8 text-center font-mono-tech text-xs text-[#6E7685] uppercase">
+                NO ORGANIZATIONS MATCH QUERY.
               </p>
             ) : (
               filtered.map((org) => {
@@ -84,27 +83,27 @@ export function OrgsDirectoryModal({
                         <img
                           src={org.logoUrl}
                           alt={org.name}
-                          className="h-10 w-10 shrink-0 rounded-[2px] border border-[#D6BD9E]/25 object-cover"
+                          className="h-10 w-10 shrink-0 rounded-[2px] border border-[#3B4352] object-cover"
                         />
                       ) : (
-                        <div className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-[#EA580C]/45 bg-[#EA580C]/15 text-sm font-bold text-[#FDBA74]">
+                        <div className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-[#9DA938]/50 bg-[#9DA938]/15 text-sm font-bold text-[#DCE67A]">
                           {org.name.slice(0, 2).toUpperCase()}
                         </div>
                       )}
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-display text-base font-bold tracking-[0.06em] text-[#EFE9DD] uppercase">
+                          <h3 className="font-display text-base font-semibold tracking-[0.06em] text-[#E6E8EC] uppercase">
                             {org.name}
                           </h3>
                           {typeof org.memberCount === 'number' && (
-                            <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#D6BD9E]/18 px-2 py-0.5 text-[10px] text-[#9B8F80]">
-                              <Users className="h-3 w-3 text-[#F97316]" />
+                            <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#3B4352] px-2 py-0.5 text-[10px] text-[#8B929E]">
+                              <Users className="h-3 w-3 text-[#9DA938]" />
                               <span>{org.memberCount}</span>
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-[#9B8F80]">
-                          {org.bio || 'No crew description added yet.'}
+                        <p className="mt-1 text-xs leading-relaxed text-[#8B929E]">
+                          {org.bio || 'No org description added yet.'}
                         </p>
                     </div>
                   </div>

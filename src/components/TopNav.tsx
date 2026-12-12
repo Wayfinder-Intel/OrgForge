@@ -7,6 +7,7 @@ import {
   Building2,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
   Hammer,
   Hand,
   LogIn,
@@ -104,40 +105,40 @@ export function TopNav({
       label: 'Orders',
       badge: totalActiveCount,
       icon: ShoppingBag,
-      activeIconClass: 'text-[#F97316]',
-      activeTabClass: 'border-[#F97316] bg-[#EA580C]/12 text-[#EFE9DD]',
+      activeIconClass: 'text-[#121316]',
+      activeTabClass: 'border-[#9DA938] bg-[#9DA938] text-[#121316]',
     },
     {
       id: 'wishlist',
       label: 'Wishlist',
       badge: wishlistCount,
       icon: Bookmark,
-      activeIconClass: 'text-[#EAB308]',
-      activeTabClass: 'border-[#EAB308] bg-[#EAB308]/10 text-[#EFE9DD]',
+      activeIconClass: 'text-[#121316]',
+      activeTabClass: 'border-[#C86428] bg-[#C86428] text-[#121316]',
     },
     {
       id: 'logbook',
       label: 'Logbook',
       badge: unclaimedActiveCount,
       icon: BookOpen,
-      activeIconClass: 'text-[#F97316]',
-      activeTabClass: 'border-[#F97316] bg-[#EA580C]/12 text-[#EFE9DD]',
+      activeIconClass: 'text-[#E6E8EC]',
+      activeTabClass: 'border-[#525D70] bg-[#475163] text-[#FFFFFF]',
     },
     {
       id: 'claimed',
       label: 'Crafter Ops',
       badge: claimedActiveCount,
       icon: Pickaxe,
-      activeIconClass: 'text-[#EAB308]',
-      activeTabClass: 'border-[#EAB308] bg-[#EAB308]/10 text-[#EFE9DD]',
+      activeIconClass: 'text-[#121316]',
+      activeTabClass: 'border-[#C86428] bg-[#C86428] text-[#121316]',
     },
     {
       id: 'miners',
       label: 'Roster & BPs',
       badge: minerCount,
       icon: Users,
-      activeIconClass: 'text-[#A3E635]',
-      activeTabClass: 'border-[#A3E635] bg-[#84CC16]/10 text-[#EFE9DD]',
+      activeIconClass: 'text-[#121316]',
+      activeTabClass: 'border-[#9DA938] bg-[#9DA938] text-[#121316]',
     },
   ];
 
@@ -161,75 +162,68 @@ export function TopNav({
     : '/api/auth/discord';
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#D6BD9E]/18 bg-[#0E0B09]/95 backdrop-blur-sm">
-      <div className="belt-hazard-stripe w-full" />
+    <header className="ref-header-bg sticky top-0 z-40 border-b border-[#3B4352]/70 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-col px-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* OPA-inspired split-ring industrial mark + stencil wordmark */}
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="relative flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#EA580C]"
-              >
-                <span className="h-[2px] w-7 -rotate-45 bg-[#EA580C]" />
-              </span>
-              <h1 className="font-display text-xl font-bold tracking-[0.14em] text-[#EFE9DD] uppercase sm:text-2xl">
-                OrgForge
+        {/* SC Refinery Top Station Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-4">
+            {/* Station ID & Title (modeled on MIC-L2 LONG FOREST STATION) */}
+            <div>
+              <div className="font-mono-tech flex items-center gap-2 text-[9px] font-semibold tracking-[0.14em] text-[#D86E58] uppercase">
+                <span>
+                  // PRODUCTION SYSTEM{' '}
+                  <button
+                    type="button"
+                    onClick={onOpenAboutModal}
+                    title="About OrgForge & Changelog"
+                    className="rounded-[2px] border border-[#D86E58]/40 bg-[#D86E58]/10 px-1 py-px text-[#F2A679] transition hover:border-[#9DA938] hover:bg-[#9DA938]/20 hover:text-[#DCE67A]"
+                  >
+                    OF-V1.1
+                  </button>
+                </span>
+                <span className="text-[#525D70]">·</span>
+                <button
+                  type="button"
+                  onClick={onOpenOrgsDirectoryModal}
+                  title="Browse Orgs on OrgForge"
+                  className="text-[#B8C0CC] underline-offset-2 hover:text-[#9DA938] hover:underline"
+                >
+                  ORGS
+                </button>
+              </div>
+              <h1 className="font-display text-xl font-medium tracking-[0.14em] text-[#ECEEF2] uppercase sm:text-2xl">
+                OrgForge{' '}
+                <span className="hidden text-sm font-normal tracking-[0.16em] text-[#8B929E] md:inline">
+                  PRODUCTION CENTER
+                </span>
               </h1>
             </div>
 
-            <button
-              type="button"
-              onClick={onOpenAboutModal}
-              title="About OrgForge & Changelog"
-              className="font-mono-tech rounded-[2px] border border-[#D6BD9E]/20 bg-[#171310] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#9B8F80] uppercase transition hover:border-[#EA580C]/60 hover:text-[#EFE9DD]"
-            >
-              v1.1
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenOrgsDirectoryModal}
-              title="Browse Orgs on OrgForge"
-              className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#D6BD9E]/20 bg-[#171310] px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#C8BBA8] uppercase transition hover:border-[#EA580C]/60 hover:text-[#EFE9DD]"
-            >
-              <Building2 className="h-3 w-3 text-[#F97316]" />
-              <span>Crews</span>
-            </button>
-
-            {backendMode === 'local' && (
-              <span className="font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] border border-[#EAB308]/45 bg-[#EAB308]/12 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#FDE047] uppercase">
-                <span className="belt-led bg-[#EAB308]" />
-                BELT-NET LOCAL
-              </span>
-            )}
-
-            {/* Org Channel Selector */}
+            {/* Outlined Burnt-Orange Station / Org Selector (pixel-centered) */}
             {user && !user.banned && memberOrgs.length > 0 && (
-              <div className="flex items-center gap-1.5 rounded-[2px] border border-[#EA580C]/45 bg-[#171310] px-2.5 py-1 text-xs">
-                <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#F97316] uppercase">
-                  CREW //
-                </span>
-                <select
-                  aria-label="Active Org"
-                  value={activeOrgId}
-                  onChange={(e) => onSwitchOrg(e.target.value)}
-                  className="font-display bg-transparent text-sm font-bold tracking-[0.1em] text-[#EFE9DD] uppercase focus:outline-none"
-                >
-                  {memberOrgs.map((org) => (
-                    <option key={org.id} value={org.id} className="bg-[#0B0907] text-[#EFE9DD]">
-                      {org.name}
-                    </option>
-                  ))}
-                </select>
+              <div className="ref-selector flex h-9 items-center gap-1.5 px-2.5 text-xs">
+                <div className="relative flex h-6 items-center">
+                  <select
+                    aria-label="Active Org"
+                    value={activeOrgId}
+                    onChange={(e) => onSwitchOrg(e.target.value)}
+                    className="font-display h-6 cursor-pointer appearance-none bg-transparent pr-5 text-xs font-semibold tracking-[0.08em] text-[#E6E8EC] uppercase focus:outline-none"
+                  >
+                    {memberOrgs.map((org) => (
+                      <option key={org.id} value={org.id} className="bg-[#121316] text-[#E6E8EC]">
+                        {org.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-0.5 h-3.5 w-3.5 text-[#C86428]" />
+                </div>
                 <button
                   type="button"
                   onClick={onOpenOrgModal}
                   title="Join or create another org"
-                  className="ml-1 inline-flex items-center rounded-[2px] border border-[#D6BD9E]/20 bg-[#0E0B09] p-0.5 text-[#9B8F80] transition hover:border-[#EA580C]/60 hover:text-[#EFE9DD]"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#3B4352] bg-[#1C2028] text-[#B8C0CC] hover:border-[#9DA938] hover:text-[#9DA938]"
                 >
-                  <Plus className="h-3 w-3" />
+                  <Plus className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
@@ -241,13 +235,13 @@ export function TopNav({
                       ? 'Org Settings (members, invite link, admins)'
                       : 'Only the Org Founder or Org Admins can manage this org'
                   }
-                  className={`inline-flex items-center justify-center rounded-[2px] border p-0.5 transition ${
+                  className={`flex h-6 w-6 items-center justify-center rounded-[2px] border transition ${
                     canManageActiveOrg
-                      ? 'border-[#EA580C]/40 bg-[#EA580C]/15 text-[#FDBA74] hover:border-[#F97316]'
-                      : 'cursor-not-allowed border-[#D6BD9E]/12 bg-[#0E0B09] text-[#574E44] opacity-50'
+                      ? 'border-[#C86428]/50 bg-[#C86428]/15 text-[#F2A679] hover:border-[#C86428]'
+                      : 'cursor-not-allowed border-[#2C3340] text-[#525D70] opacity-50'
                   }`}
                 >
-                  <Settings className="h-3 w-3" />
+                  <Settings className="h-3.5 w-3.5" />
                 </button>
               </div>
             )}
@@ -256,15 +250,27 @@ export function TopNav({
               <button
                 type="button"
                 onClick={onOpenOrgModal}
-                className="belt-btn-rust font-mono-tech inline-flex items-center gap-1.5 px-3 py-1 text-[10px] tracking-wider uppercase"
+                className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
               >
                 <Building2 className="h-3 w-3" />
-                <span>Join / Create Crew</span>
+                <span>Select Org</span>
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Right Telemetry Blocks (modeled on // USER & // FUNDS + Olive corner tile) */}
+          <div className="flex flex-wrap items-center gap-3">
+            {backendMode === 'local' && (
+              <div className="hidden text-right sm:block">
+                <div className="font-mono-tech text-[9px] tracking-[0.12em] text-[#8B929E] uppercase">
+                  // MODE
+                </div>
+                <div className="font-mono-tech text-[11px] font-semibold text-[#9DA938] uppercase">
+                  LOCAL SIM
+                </div>
+              </div>
+            )}
+
             {user && !user.banned && (
               <div className="relative" ref={notifRef}>
                 <button
@@ -276,39 +282,32 @@ export function TopNav({
                       : 'Notifications'
                   }
                   title="Notifications"
-                  className={`relative inline-flex items-center justify-center rounded-[2px] border p-1.5 transition ${
+                  className={`relative inline-flex h-8 w-8 items-center justify-center rounded-[2px] border transition ${
                     notifOpen
-                      ? 'border-[#F97316] bg-[#EA580C]/20 text-[#FED7AA]'
+                      ? 'border-[#9DA938] bg-[#9DA938] text-[#121316]'
                       : unreadCount > 0
-                        ? 'border-[#EAB308]/60 bg-[#EAB308]/12 text-[#FDE047]'
-                        : 'border-[#D6BD9E]/20 bg-[#171310] text-[#9B8F80] hover:border-[#D6BD9E]/45 hover:text-[#EFE9DD]'
+                        ? 'border-[#C86428] bg-[#C86428]/20 text-[#F2A679]'
+                        : 'border-[#3B4352] bg-[#1C2028] text-[#B8C0CC] hover:border-[#9DA938]'
                   }`}
                 >
                   <Bell className="h-3.5 w-3.5" />
                   {unreadCount > 0 && (
-                    <span className="font-mono-tech absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-[2px] bg-[#EAB308] px-1 text-[9px] font-bold text-[#0B0907]">
+                    <span className="font-mono-tech absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-[2px] bg-[#9DA938] px-1 text-[9px] font-bold text-[#121316]">
                       {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                   )}
                 </button>
 
                 {notifOpen && (
-                  <div className="belt-panel absolute right-0 z-50 mt-2 w-80 overflow-hidden sm:w-96">
-                    <div className="belt-bar">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[#EFE9DD]">COMMS // ALERTS</span>
-                        {unreadCount > 0 && (
-                          <span className="rounded-[2px] bg-[#EAB308] px-1.5 py-0.5 text-[9px] font-bold text-[#0B0907]">
-                            {unreadCount} NEW
-                          </span>
-                        )}
-                      </div>
+                  <div className="ref-panel absolute right-0 z-50 mt-2 w-80 overflow-hidden shadow-2xl sm:w-96">
+                    <div className="ref-strip">
+                      <span>// COMMS LOG</span>
                       <div className="flex items-center gap-2.5 text-[10px]">
                         {unreadCount > 0 && (
                           <button
                             type="button"
                             onClick={() => onMarkNotificationsRead()}
-                            className="inline-flex items-center gap-1 text-[#FDBA74] hover:text-white"
+                            className="inline-flex items-center gap-1 text-[#DCE67A] hover:text-white"
                           >
                             <CheckCheck className="h-3 w-3" />
                             <span>READ</span>
@@ -319,7 +318,7 @@ export function TopNav({
                             type="button"
                             onClick={() => onClearNotifications()}
                             title="Clear all notifications"
-                            className="inline-flex items-center gap-0.5 text-[#9B8F80] hover:text-rose-300"
+                            className="inline-flex items-center gap-0.5 text-[#B8C0CC] hover:text-rose-300"
                           >
                             <Trash2 className="h-3 w-3" />
                             <span>CLR</span>
@@ -328,10 +327,10 @@ export function TopNav({
                       </div>
                     </div>
 
-                    <div className="max-h-80 divide-y divide-[#D6BD9E]/12 overflow-y-auto">
+                    <div className="max-h-80 divide-y divide-[#2B323E] overflow-y-auto">
                       {notifications.length === 0 ? (
-                        <div className="px-4 py-8 text-center font-mono-tech text-[11px] text-[#574E44]">
-                          NO INCOMING TRANSMISSIONS.
+                        <div className="px-4 py-8 text-center font-mono-tech text-[11px] text-[#6E7685]">
+                          NO ACTIVE TRANSMISSIONS.
                         </div>
                       ) : (
                         notifications.map((n) => {
@@ -351,12 +350,12 @@ export function TopNav({
                                         : UserPlus;
                           const iconTint =
                             n.kind === 'order_claimed'
-                              ? 'text-[#F97316]'
-                              : n.kind === 'order_crafted'
-                                ? 'text-[#EAB308]'
-                                : n.kind === 'order_delivered' || n.kind === 'delivery_confirmed'
-                                  ? 'text-[#A3E635]'
-                                  : 'text-[#FDBA74]';
+                              ? 'text-[#C86428]'
+                              : n.kind === 'order_crafted' ||
+                                  n.kind === 'order_delivered' ||
+                                  n.kind === 'delivery_confirmed'
+                                ? 'text-[#9DA938]'
+                                : 'text-[#F2A679]';
                           return (
                             <button
                               key={n.id}
@@ -379,19 +378,19 @@ export function TopNav({
                                   onChangeMode('orders');
                                 }
                               }}
-                              className={`flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition hover:bg-[#1E1914] ${
-                                n.read ? 'opacity-60' : 'bg-[#EA580C]/[0.06]'
+                              className={`flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition hover:bg-[#222630] ${
+                                n.read ? 'opacity-60' : 'bg-[#9DA938]/[0.05]'
                               }`}
                             >
                               <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${iconTint}`} />
                               <div className="min-w-0 flex-1">
-                                <p className="text-xs leading-snug text-[#EFE9DD]">{n.message}</p>
-                                <span className="font-mono-tech mt-0.5 block text-[10px] text-[#574E44]">
+                                <p className="text-xs leading-snug text-[#E6E8EC]">{n.message}</p>
+                                <span className="font-mono-tech mt-0.5 block text-[10px] text-[#6E7685]">
                                   {formatRelativeTime(n.createdAt)}
                                 </span>
                               </div>
                               {!n.read && (
-                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[#EA580C]" />
+                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[#9DA938]" />
                               )}
                             </button>
                           );
@@ -404,44 +403,49 @@ export function TopNav({
             )}
 
             {user ? (
-              <div className="flex items-center gap-2 rounded-[2px] border border-[#D6BD9E]/20 bg-[#171310] px-2.5 py-1 text-xs">
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.username}
-                    className="h-4 w-4 rounded-[2px]"
-                  />
-                ) : (
-                  <User className="h-3.5 w-3.5 text-[#F97316]" />
-                )}
-                <span className="font-mono-tech text-[11px] font-semibold text-[#EFE9DD]">
-                  {user.username}
-                </span>
+              <div className="flex items-center gap-2.5">
+                <div className="text-right">
+                  <div className="font-mono-tech text-[9px] tracking-[0.12em] text-[#8B929E] uppercase">
+                    // USER
+                  </div>
+                  <div className="font-mono-tech flex items-center gap-1.5 text-xs font-semibold text-[#E6E8EC] uppercase">
+                    {user.avatarUrl ? (
+                      <img
+                        src={user.avatarUrl}
+                        alt={user.username}
+                        className="h-3.5 w-3.5 rounded-[2px]"
+                      />
+                    ) : (
+                      <User className="h-3 w-3 text-[#9DA938]" />
+                    )}
+                    <span>{user.username}</span>
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={onLogout}
                   title="Sign out"
-                  className="font-mono-tech inline-flex items-center border-l border-[#D6BD9E]/18 pl-2 text-[10px] text-[#9B8F80] hover:text-[#EFE9DD]"
+                  className="ref-btn-olive flex h-8 w-8 items-center justify-center"
                 >
-                  <LogOut className="h-3 w-3" />
+                  <LogOut className="h-3.5 w-3.5" />
                 </button>
               </div>
             ) : backendMode === 'netlify-wix' ? (
               <a
                 href={discordAuthHref}
-                className="belt-btn-rust font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
+                className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
               >
                 <LogIn className="h-3.5 w-3.5" />
-                <span>Link Discord</span>
+                <span>Sign In</span>
               </a>
             ) : (
               <button
                 type="button"
                 onClick={onOpenSignInModal}
-                className="belt-btn-rust font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
+                className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
               >
                 <LogIn className="h-3.5 w-3.5" />
-                <span>Link Discord</span>
+                <span>Sign In</span>
               </button>
             )}
 
@@ -449,14 +453,14 @@ export function TopNav({
               <button
                 type="button"
                 onClick={() => onChangeMode('admin')}
-                className={`font-mono-tech inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[10px] font-bold tracking-wider uppercase transition ${
+                className={`font-mono-tech inline-flex h-8 items-center gap-1 rounded-[2px] border px-2 text-[10px] font-bold tracking-wider uppercase transition ${
                   mode === 'admin'
-                    ? 'border-[#F97316] bg-[#EA580C]/20 text-[#FED7AA]'
-                    : 'border-[#D6BD9E]/20 bg-[#171310] text-[#9B8F80] hover:text-[#EFE9DD]'
+                    ? 'border-[#963830] bg-[#963830] text-white'
+                    : 'border-[#3B4352] bg-[#1C2028] text-[#B8C0CC] hover:border-[#963830]'
                 }`}
               >
                 <Settings className="h-3 w-3" />
-                <span>Admin</span>
+                <span>SYS</span>
               </button>
             )}
 
@@ -465,7 +469,7 @@ export function TopNav({
                 type="button"
                 onClick={onResetDemoData}
                 title="Reset localStorage to initial seed data"
-                className="inline-flex items-center justify-center rounded-[2px] border border-[#D6BD9E]/20 bg-[#171310] p-1.5 text-[#9B8F80] transition hover:border-[#EA580C]/60 hover:text-[#EFE9DD]"
+                className="ref-btn-steel inline-flex h-8 w-8 items-center justify-center"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -473,13 +477,13 @@ export function TopNav({
           </div>
         </div>
 
-        {/* Bold Industrial Condensed Nav Strip */}
+        {/* Hardware Function Keys Nav Bar (inspired by FUNC-01..05 at bottom of Refinery Panel) */}
         {!user?.banned && (
           <nav
             aria-label="OrgForge Sections"
-            className="-mb-px flex flex-wrap items-center gap-1 border-t border-[#D6BD9E]/14"
+            className="grid grid-cols-2 gap-1.5 border-t border-[#3B4352]/50 py-2 sm:grid-cols-5"
           >
-            {tabs.map((tab) => {
+            {tabs.map((tab, idx) => {
               const Icon = tab.icon;
               const isActive = mode === tab.id;
               return (
@@ -487,26 +491,37 @@ export function TopNav({
                   key={tab.id}
                   type="button"
                   onClick={() => onChangeMode(tab.id)}
-                  className={`inline-flex flex-1 items-center justify-center gap-2 border-b-[3px] px-3 py-2 text-xs transition sm:flex-none sm:px-4 ${
+                  className={`flex items-center justify-between gap-2 rounded-[2px] border px-3 py-1.5 text-left transition ${
                     isActive
                       ? tab.activeTabClass
-                      : 'border-transparent text-[#9B8F80] hover:bg-[#171310] hover:text-[#EFE9DD]'
+                      : 'border-[#2E3542] bg-[#1D2129] text-[#B8C0CC] hover:border-[#525D70] hover:bg-[#252B36] hover:text-white'
                   }`}
                 >
-                  <Icon
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      isActive ? tab.activeIconClass : 'text-[#574E44]'
-                    }`}
-                  />
-                  <span className="font-display truncate text-base font-semibold tracking-[0.1em] uppercase">
-                    {tab.label}
-                  </span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Icon
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isActive ? tab.activeIconClass : 'text-[#7C8594]'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div
+                        className={`font-mono-tech text-[8px] tracking-[0.14em] uppercase ${
+                          isActive ? 'opacity-75' : 'text-[#6E7685]'
+                        }`}
+                      >
+                        // FUNC-0{idx + 1}
+                      </div>
+                      <div className="font-display truncate text-xs font-semibold tracking-[0.1em] uppercase">
+                        {tab.label}
+                      </div>
+                    </div>
+                  </div>
                   {user && memberOrgs.length > 0 && (
                     <span
                       className={`font-mono-tech rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold ${
                         isActive
-                          ? 'bg-[#0B0907]/70 text-[#EFE9DD]'
-                          : 'bg-[#171310] text-[#786D60]'
+                          ? 'bg-black/25 text-current'
+                          : 'bg-[#121316] text-[#8B929E]'
                       }`}
                     >
                       {tab.badge}

@@ -533,26 +533,28 @@ export function App() {
         ) : mode === 'orders' ? (
           <div className="space-y-5">
             {!session.user ? (
-              <section className="belt-panel overflow-hidden">
-                <div className="belt-bar">
-                  <span className="flex items-center gap-2 text-[#EFE9DD]">
-                    <span className="belt-led bg-[#EA580C]" />
-                    BELT-NET // FABRICATION &amp; SALVAGE OPS
-                  </span>
-                  <span className="text-[#EAB308]">{catalog.length} SCHEMATICS</span>
+              <section className="ref-panel overflow-hidden">
+                <div className="ref-strip">
+                  <span>// ORG PROFILE · PRODUCTION &amp; FABRICATION</span>
+                  <span>00</span>
                 </div>
                 <div className="p-5 sm:p-6">
-                  <div className="border-b border-[#D6BD9E]/15 pb-4">
-                    <h2 className="font-display text-2xl font-bold tracking-[0.08em] text-[#EFE9DD] uppercase sm:text-3xl">
-                      Crew Crafting, Blueprints &amp; Ore Manifests
-                    </h2>
-                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#9B8F80] sm:text-sm">
-                      Browse {catalog.length} Star Citizen schematics below — or hit{' '}
-                      <span className="font-mono-tech font-bold text-[#F97316] uppercase">
-                        Link Discord
-                      </span>{' '}
-                      at the top right to connect your crew workspace.
-                    </p>
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#2B323E] pb-4">
+                    <div>
+                      <div className="flex items-center gap-3">
+                        <div className="ref-hatch-olive h-3.5 w-24" />
+                        <span className="font-display text-xl font-medium tracking-[0.12em] text-[#E6E8EC] uppercase sm:text-2xl">
+                          ORG CRAFTING &amp; EXTRACTION TERMINAL
+                        </span>
+                      </div>
+                      <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#8B929E] sm:text-sm">
+                        Browse {catalog.length} Star Citizen schematics below — or select{' '}
+                        <span className="font-mono-tech font-bold text-[#9DA938] uppercase">
+                          Sign In
+                        </span>{' '}
+                        in the top bar to link your organization workspace.
+                      </p>
+                    </div>
                   </div>
 
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -560,50 +562,45 @@ export function App() {
                       {
                         idx: '01',
                         icon: Building2,
-                        accent: 'text-[#F97316]',
-                        title: 'Link Your Crew',
-                        desc: 'Auth with Discord, join via invite or password, or spin up a private crew deck.',
+                        accent: 'text-[#C86428]',
+                        title: 'Link Station / Org',
+                        desc: 'Authenticate with Discord, join via invite or password, or open a private org console.',
                       },
                       {
                         idx: '02',
                         icon: ShoppingBag,
-                        accent: 'text-[#A3E635]',
-                        title: 'Place Orders',
-                        desc: 'Order any owned schematic in Standard or High-Q (800+q), or wishlist missing BPs.',
+                        accent: 'text-[#9DA938]',
+                        title: 'Setup Work Orders',
+                        desc: 'Order owned schematics in Standard or High-Q (800+q), or wishlist missing blueprints.',
                       },
                       {
                         idx: '03',
                         icon: Upload,
-                        accent: 'text-[#EAB308]',
+                        accent: 'text-[#C86428]',
                         title: 'Sync Game Logs',
-                        desc: 'Scan your local Star Citizen logbackups folder in-browser to sync unlocked blueprints.',
+                        desc: 'Scan your local Star Citizen logbackups folder in-browser to sync unlocked schematics.',
                       },
                       {
                         idx: '04',
                         icon: Pickaxe,
-                        accent: 'text-[#F97316]',
-                        title: 'Claim & Rock-Hop',
-                        desc: 'Claim fair-share orders and get a live High-Q / Low-Q ore & gem extraction manifest.',
+                        accent: 'text-[#9DA938]',
+                        title: 'Claim & Produce',
+                        desc: 'Claim fair-share work orders and pull an aggregated High-Q / Low-Q ore & gem manifest.',
                       },
                     ].map((step) => {
                       const Icon = step.icon;
                       return (
-                        <div
-                          key={step.title}
-                          className="rounded-[2px] border border-[#D6BD9E]/14 border-t-2 border-t-[#EA580C]/60 bg-[#0F0C0A] p-3.5"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#574E44]">
-                              OP // {step.idx}
-                            </span>
-                            <Icon className={`h-4 w-4 ${step.accent}`} />
+                        <div key={step.title} className="border border-[#2B323E] bg-[#131519]">
+                          <div className="ref-strip-dark">
+                            <span>// {step.title}</span>
+                            <span>{step.idx}</span>
                           </div>
-                          <h3 className="font-display mt-2 text-base font-bold tracking-[0.08em] text-[#EFE9DD] uppercase">
-                            {step.title}
-                          </h3>
-                          <p className="mt-1 text-xs leading-relaxed text-[#9B8F80]">
-                            {step.desc}
-                          </p>
+                          <div className="p-3.5">
+                            <Icon className={`h-4 w-4 ${step.accent}`} />
+                            <p className="mt-2 text-xs leading-relaxed text-[#8B929E]">
+                              {step.desc}
+                            </p>
+                          </div>
                         </div>
                       );
                     })}
@@ -611,27 +608,30 @@ export function App() {
                 </div>
               </section>
             ) : !hasActiveOrg ? (
-              <div className="belt-panel flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#EA580C] px-5 py-4">
-                <div className="max-w-2xl">
-                  <div className="font-mono-tech text-[10px] font-bold tracking-widest text-[#F97316] uppercase">
-                    NO ACTIVE CREW LINKED
-                  </div>
-                  <h2 className="font-display mt-1 text-xl font-bold tracking-[0.08em] text-[#EFE9DD] uppercase">
-                    Welcome, {session.user.username} — Join or Start a Crew
-                  </h2>
-                  <p className="mt-1 text-xs text-[#9B8F80]">
-                    Join an existing crew with its password or create your own private workspace to
-                    place orders, track wishlists, and sync schematics.
-                  </p>
+              <div className="ref-panel overflow-hidden">
+                <div className="ref-strip">
+                  <span>// STATION ASSIGNMENT REQUIRED</span>
+                  <span>00</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setOrgModalOpen(true)}
-                  className="belt-btn-rust font-mono-tech inline-flex items-center gap-2 px-4 py-2 text-[11px] tracking-wider uppercase"
-                >
-                  <Building2 className="h-4 w-4" />
-                  <span>Join or Create Crew</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-between gap-4 p-5">
+                  <div className="max-w-2xl">
+                    <h2 className="font-display text-lg font-medium tracking-[0.1em] text-[#E6E8EC] uppercase">
+                      Welcome, {session.user.username} — Link an Organization
+                    </h2>
+                    <p className="mt-1 text-xs text-[#8B929E]">
+                      Join an existing org with its password or create your own workspace to setup
+                      work orders, track wishlists, and sync blueprints.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOrgModalOpen(true)}
+                    className="ref-btn-olive font-mono-tech inline-flex items-center gap-2 px-4 py-2 text-[11px] tracking-wider uppercase"
+                  >
+                    <Building2 className="h-4 w-4" />
+                    <span>Setup Org Workspace</span>
+                  </button>
+                </div>
               </div>
             ) : null}
 

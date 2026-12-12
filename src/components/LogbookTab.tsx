@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, Hand, Layers, ListOrdered, Lock, UserCheck } from 'lucide-react';
 import type { BlueprintItem, CraftingOrder, MinerProfile } from '../types/ops';
 import { computeRequesterFairShare, sortOrdersByFairShare } from '../utils/fairShare';
+import { ComponentWireframe } from './ComponentWireframe';
 import { StatusBadge } from './StatusPipeline';
 
 interface LogbookTabProps {
@@ -192,7 +193,7 @@ export function LogbookTab({
     const rows = Array.from(combined.values());
     return (
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
-        <span className="font-mono-tech font-bold tracking-wider text-[#574E44] uppercase">
+        <span className="font-mono-tech font-semibold tracking-wider text-[#6E7685] uppercase">
           MATS:
         </span>
         {rows.map((row) => (
@@ -200,15 +201,15 @@ export function LogbookTab({
             key={`${row.qualityBucket}-${row.material}`}
             className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] border px-1.5 py-0.5 ${
               row.qualityBucket === 'high'
-                ? 'border-[#EAB308]/45 bg-[#EAB308]/12 text-[#FEF08A]'
-                : 'border-[#D6BD9E]/20 bg-[#0E0C0A] text-[#C8BBA8]'
+                ? 'border-[#C86428]/60 bg-[#C86428]/15 text-[#F2A679]'
+                : 'border-[#3B4352] bg-[#131519] text-[#B8C0CC]'
             }`}
           >
             <span className="text-[9px] font-bold uppercase opacity-75">
               {row.qualityBucket === 'high' ? 'HQ' : 'LQ'}
             </span>
             <span>{row.material}</span>
-            <span className="font-bold text-[#EFE9DD]">
+            <span className="font-bold text-[#E6E8EC]">
               {row.unit === 'SCU'
                 ? `${Number(row.amount.toFixed(2))} SCU`
                 : `${row.amount} ${row.unit}`}
@@ -238,7 +239,7 @@ export function LogbookTab({
 
       return (
         <div className="flex items-center gap-2">
-          <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#EA580C]/45 bg-[#EA580C]/15 px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#FDBA74] uppercase">
+          <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#C86428] bg-[#C86428]/18 px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#F2A679] uppercase">
             <UserCheck className="h-3 w-3" />
             {order.assignedCrafter}
           </span>
@@ -247,7 +248,7 @@ export function LogbookTab({
               type="button"
               disabled={isBusy}
               onClick={() => void handleUnclaim(order)}
-              className="belt-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase"
+              className="ref-btn-crimson font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
             >
               Release
             </button>
@@ -261,7 +262,7 @@ export function LogbookTab({
         <button
           type="button"
           disabled
-          className="font-mono-tech inline-flex cursor-not-allowed items-center gap-1 rounded-[2px] border border-[#D6BD9E]/12 bg-[#0E0C0A] px-2.5 py-1 text-[10px] tracking-wider text-[#574E44] uppercase"
+          className="font-mono-tech inline-flex cursor-not-allowed items-center gap-1 rounded-[2px] border border-[#2B323E] bg-[#131519] px-2.5 py-1 text-[10px] tracking-wider text-[#5F6673] uppercase"
         >
           <Lock className="h-3 w-3" />
           NO CRAFTER
@@ -276,7 +277,7 @@ export function LogbookTab({
           type="button"
           disabled
           title={`${activeCrafter.name} does not hold the ${order.itemName} blueprint`}
-          className="font-mono-tech inline-flex cursor-not-allowed items-center gap-1 rounded-[2px] border border-[#D6BD9E]/12 bg-[#0E0C0A] px-2.5 py-1 text-[10px] tracking-wider text-[#574E44] uppercase"
+          className="font-mono-tech inline-flex cursor-not-allowed items-center gap-1 rounded-[2px] border border-[#2B323E] bg-[#131519] px-2.5 py-1 text-[10px] tracking-wider text-[#5F6673] uppercase"
         >
           <Lock className="h-3 w-3" />
           MISSING BP
@@ -289,51 +290,69 @@ export function LogbookTab({
         type="button"
         disabled={isBusy}
         onClick={() => void handleClaim(order)}
-        className="belt-btn-ochre font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase disabled:opacity-60"
+        className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase disabled:opacity-60"
       >
         <Hand className="h-3.5 w-3.5" />
-        <span>{isBusy ? 'CLAIMING...' : 'CLAIM JOB'}</span>
+        <span>{isBusy ? 'CLAIMING...' : 'CLAIM ORDER'}</span>
       </button>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="belt-panel overflow-hidden">
-        <div className="belt-bar">
-          <span className="flex items-center gap-2 text-[#EFE9DD]">
-            <span className="belt-led bg-[#EA580C]" />
-            LOGBOOK // FAIR-SHARE JOB BOARD
-          </span>
+      <div className="relative border border-[#525D70]/70 bg-[#17191E]">
+        {/* Subtle steel corner anchors matching SCHEMATIC CATALOG */}
+        <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B8C0CC]/80" />
+        <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B8C0CC]/80" />
+        <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B8C0CC]/80" />
+        <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B8C0CC]/80" />
+
+        {/* Unified Top Header */}
+        <div className="px-4 pt-3.5 pb-2">
+          <div className="flex items-center gap-3.5">
+            <div className="ref-hatch-steel h-3.5 flex-1" />
+            <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#F0F2F5] uppercase">
+              LOGBOOK
+            </span>
+          </div>
+          <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
+            <span>WORK ORDER QUEUE</span>
+            <span>{sequentialOrders.length} LISTED</span>
+          </div>
+        </div>
+
+        <div className="ref-strip">
+          <span>// FAIR-SHARE QUEUE &amp; CRAFTER STATUS</span>
           <div className="flex items-center gap-2.5">
             {activeCrafter ? (
-              <span className="text-[#A3E635]">
+              <span className="text-[#DCE67A]">
                 {activeCrafter.name} [{activeCrafter.blueprintIds.length} BPS]
               </span>
             ) : (
-              <span className="text-[#EAB308]">
+              <span className="text-[#F2A679]">
                 {currentUsername ? 'NO SYNCED BPS' : 'UNLINKED'}
               </span>
             )}
             <button
               type="button"
               onClick={onGoToMinersTab}
-              className="belt-btn-ghost px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase"
+              className="ref-btn-steel px-2 py-0.5 text-[9px] tracking-wider uppercase"
             >
               SYNC BPS
             </button>
+            <span className="text-[#B8C0CC]">01</span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2.5 p-3.5">
-          <div className="inline-flex border border-[#D6BD9E]/20 bg-[#0B0907]">
+          <div className="inline-flex border border-[#3B4352] bg-[#121316]">
             <button
               type="button"
               onClick={() => setViewMode('sequential')}
               className={`font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold tracking-wider uppercase ${
                 viewMode === 'sequential'
-                  ? 'bg-[#EA580C] text-[#0B0907]'
-                  : 'text-[#9B8F80] hover:text-[#EFE9DD]'
+                  ? 'bg-[#9DA938] text-[#121316]'
+                  : 'text-[#8B929E] hover:text-white'
               }`}
             >
               <ListOrdered className="h-3.5 w-3.5" />
@@ -342,10 +361,10 @@ export function LogbookTab({
             <button
               type="button"
               onClick={() => setViewMode('by-blueprint')}
-              className={`font-mono-tech inline-flex items-center gap-1.5 border-l border-[#D6BD9E]/20 px-3 py-1.5 text-[10px] font-bold tracking-wider uppercase ${
+              className={`font-mono-tech inline-flex items-center gap-1.5 border-l border-[#3B4352] px-3 py-1.5 text-[10px] font-bold tracking-wider uppercase ${
                 viewMode === 'by-blueprint'
-                  ? 'bg-[#EA580C] text-[#0B0907]'
-                  : 'text-[#9B8F80] hover:text-[#EFE9DD]'
+                  ? 'bg-[#9DA938] text-[#121316]'
+                  : 'text-[#8B929E] hover:text-white'
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -353,12 +372,12 @@ export function LogbookTab({
             </button>
           </div>
 
-          <div className="font-mono-tech flex flex-wrap items-center gap-2 text-[10px] font-bold tracking-wider uppercase">
+          <div className="font-mono-tech flex flex-wrap items-center gap-2 text-[10px] tracking-wider uppercase">
             {viewMode === 'sequential' && (
               <button
                 type="button"
                 onClick={() => setSortByFairShare((v) => !v)}
-                className="belt-btn-ghost px-2.5 py-1.5"
+                className="ref-btn-steel px-2.5 py-1.5"
               >
                 {sortByFairShare ? 'SORT // FAIR-SHARE' : 'SORT // CHRONO'}
               </button>
@@ -366,7 +385,7 @@ export function LogbookTab({
             <button
               type="button"
               onClick={() => setShowDelivered((v) => !v)}
-              className="belt-btn-ghost px-2.5 py-1.5"
+              className="ref-btn-steel px-2.5 py-1.5"
             >
               {showDelivered ? 'DELIVERED: ON' : 'DELIVERED: OFF'}
             </button>
@@ -375,13 +394,13 @@ export function LogbookTab({
       </div>
 
       {claimError && (
-        <div className="rounded-[2px] border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+        <div className="rounded-[2px] border border-[#963830] bg-[#963830]/20 px-3.5 py-2.5 text-xs text-[#FFD5D1]">
           {claimError}
         </div>
       )}
 
       {claimBanner && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#84CC16]/45 bg-[#84CC16]/12 px-3.5 py-2.5 text-xs text-[#D9F99D]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#9DA938] bg-[#9DA938]/15 px-3.5 py-2.5 text-xs text-[#E4EE88]">
           <span>{claimBanner}</span>
           <button
             type="button"
@@ -395,11 +414,11 @@ export function LogbookTab({
 
       {viewMode === 'sequential' ? (
         sequentialOrders.length === 0 ? (
-          <div className="belt-panel border-dashed p-8 text-center font-mono-tech text-xs tracking-wider text-[#574E44] uppercase">
-            NO MATCHING JOBS IN LOGBOOK.
+          <div className="ref-panel p-8 text-center font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
+            NO MATCHING WORK ORDERS IN LOGBOOK.
           </div>
         ) : (
-          <div className="belt-panel divide-y divide-[#D6BD9E]/12 overflow-hidden">
+          <div className="ref-panel divide-y divide-[#2B323E] overflow-hidden">
             {sequentialOrders.map((order, idx) => {
               const stats = fairShareMap.get(order.requesterName.trim().toLowerCase());
               const isPriority =
@@ -412,60 +431,71 @@ export function LogbookTab({
                   key={order.id}
                   className={`flex flex-col gap-3 border-l-[3px] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between ${
                     order.status === 'Delivered'
-                      ? 'border-l-[#84CC16]/60 opacity-60'
+                      ? 'border-l-[#9DA938]/60 opacity-60'
                       : isPriority
-                        ? 'border-l-[#A3E635] bg-[#84CC16]/[0.04]'
-                        : 'border-l-[#EA580C]/50'
+                        ? 'border-l-[#9DA938] bg-[#9DA938]/[0.04]'
+                        : 'border-l-[#C86428]/70'
                   }`}
                 >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono-tech text-[11px] font-bold text-[#574E44]">
-                        #{String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <span className="font-mono-tech text-xs font-bold text-[#F97316]">
-                        {order.quantity}×
-                      </span>
-                      <span className="font-display text-lg font-bold tracking-[0.06em] text-[#EFE9DD] uppercase">
-                        {order.itemName}
-                      </span>
-                      <StatusBadge status={order.status} />
-                      {order.qualityPreference === 'High-Q (800+q)' && (
-                        <span className="font-mono-tech rounded-[2px] border border-[#EAB308]/50 bg-[#EAB308]/15 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#FDE047] uppercase">
-                          800+Q
+                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                    <ComponentWireframe
+                      item={
+                        catalogById.get(order.blueprintId) ?? {
+                          name: order.itemName,
+                          category: '',
+                        }
+                      }
+                      size="card"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono-tech text-[11px] font-bold text-[#6E7685]">
+                          #{String(idx + 1).padStart(2, '0')}
                         </span>
-                      )}
-                      {isPriority && (
-                        <span className="font-mono-tech rounded-[2px] bg-[#84CC16] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#0B0907] uppercase">
-                          PRIORITY
+                        <span className="font-mono-tech text-xs font-bold text-[#9DA938]">
+                          {order.quantity}×
                         </span>
+                        <span className="font-display text-base font-semibold tracking-[0.06em] text-[#E6E8EC] uppercase">
+                          {order.itemName}
+                        </span>
+                        <StatusBadge status={order.status} />
+                        {order.qualityPreference === 'High-Q (800+q)' && (
+                          <span className="font-mono-tech rounded-[2px] border border-[#C86428] bg-[#C86428]/18 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#F2A679] uppercase">
+                            800+Q
+                          </span>
+                        )}
+                        {isPriority && (
+                          <span className="font-mono-tech rounded-[2px] bg-[#9DA938] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#121316] uppercase">
+                            PRIORITY
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-xs text-[#8B929E]">
+                        REQ: <strong className="text-[#E6E8EC]">{order.requesterName}</strong>
+                        {stats ? (
+                          <span className="font-mono-tech text-[10px] text-[#6E7685]">
+                            {' '}
+                            [{stats.deliveredOrders} DONE · {stats.activeOrders} ACTIVE]
+                          </span>
+                        ) : (
+                          ''
+                        )}
+                        {' // '}
+                        HOLDERS:{' '}
+                        <span className="text-[#B8C0CC]">
+                          {eligibleCrafters.length > 0
+                            ? eligibleCrafters.map((c) => c.name).join(', ')
+                            : 'NONE'}
+                        </span>
+                      </p>
+
+                      {order.note && (
+                        <p className="text-xs text-[#A0A7B4]">“{order.note}”</p>
                       )}
+
+                      {renderIngredientsBill(order.blueprintId, order.quantity)}
                     </div>
-
-                    <p className="text-xs text-[#9B8F80]">
-                      FOR <strong className="text-[#EFE9DD]">{order.requesterName}</strong>
-                      {stats ? (
-                        <span className="font-mono-tech text-[10px] text-[#574E44]">
-                          {' '}
-                          [{stats.deliveredOrders} DONE · {stats.activeOrders} ACTIVE]
-                        </span>
-                      ) : (
-                        ''
-                      )}
-                      {' // '}
-                      HOLDERS:{' '}
-                      <span className="text-[#C8BBA8]">
-                        {eligibleCrafters.length > 0
-                          ? eligibleCrafters.map((c) => c.name).join(', ')
-                          : 'NONE'}
-                      </span>
-                    </p>
-
-                    {order.note && (
-                      <p className="text-xs text-[#B4A796]">“{order.note}”</p>
-                    )}
-
-                    {renderIngredientsBill(order.blueprintId, order.quantity)}
                   </div>
 
                   <div className="shrink-0">{renderClaimControl(order)}</div>
@@ -475,8 +505,8 @@ export function LogbookTab({
           </div>
         )
       ) : ordersByBlueprint.length === 0 ? (
-        <div className="belt-panel border-dashed p-8 text-center font-mono-tech text-xs tracking-wider text-[#574E44] uppercase">
-          NO MATCHING JOBS GROUPED BY SCHEMATIC.
+        <div className="ref-panel p-8 text-center font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
+          NO MATCHING WORK ORDERS GROUPED BY SCHEMATIC.
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -487,47 +517,60 @@ export function LogbookTab({
               : false;
 
             return (
-              <section key={group.blueprintId} className="belt-panel overflow-hidden">
-                <div className="belt-bar">
-                  <span className="text-[#EFE9DD]">
-                    {group.itemName} · {group.totalQuantity}×
+              <section key={group.blueprintId} className="ref-panel overflow-hidden">
+                <div className="ref-strip">
+                  <span>
+                    // {group.itemName} · {group.totalQuantity}×
                   </span>
                   {activeCrafter && (
-                    <span className={actingHoldsBp ? 'text-[#A3E635]' : 'text-[#574E44]'}>
-                      {actingHoldsBp ? '● BP OWNED' : '○ MISSING BP'}
+                    <span className={actingHoldsBp ? 'text-[#DCE67A]' : 'text-[#8B929E]'}>
+                      {actingHoldsBp ? 'BP OWNED' : 'MISSING BP'}
                     </span>
                   )}
                 </div>
 
                 <div className="p-3.5">
-                  <p className="font-mono-tech text-[10px] tracking-wider text-[#9B8F80] uppercase">
-                    HOLDERS:{' '}
-                    <span className="text-[#EFE9DD]">
-                      {eligibleCrafters.length > 0
-                        ? eligibleCrafters.map((c) => c.name).join(', ')
-                        : 'NONE'}
-                    </span>
-                  </p>
-                  {renderIngredientsBill(group.blueprintId, group.totalQuantity)}
+                  <div className="flex items-start gap-3">
+                    <ComponentWireframe
+                      item={
+                        catalogById.get(group.blueprintId) ?? {
+                          name: group.itemName,
+                          category: '',
+                        }
+                      }
+                      size="list"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono-tech text-[10px] tracking-wider text-[#8B929E] uppercase">
+                        HOLDERS:{' '}
+                        <span className="text-[#E6E8EC]">
+                          {eligibleCrafters.length > 0
+                            ? eligibleCrafters.map((c) => c.name).join(', ')
+                            : 'NONE'}
+                        </span>
+                      </p>
+                      {renderIngredientsBill(group.blueprintId, group.totalQuantity)}
+                    </div>
+                  </div>
 
-                  <div className="mt-3 space-y-2 border-t border-[#D6BD9E]/12 pt-3">
+                  <div className="mt-3 space-y-2 border-t border-[#2B323E] pt-3">
                     {group.orders.map((order) => (
                       <div
                         key={order.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#D6BD9E]/15 bg-[#0E0C0A] px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#2B323E] bg-[#131519] px-3 py-2"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 text-xs">
-                            <span className="font-mono-tech font-bold text-[#F97316]">
+                            <span className="font-mono-tech font-bold text-[#9DA938]">
                               {order.quantity}×
                             </span>
-                            <span className="font-semibold text-[#EFE9DD]">
+                            <span className="font-semibold text-[#E6E8EC]">
                               {order.requesterName}
                             </span>
                             <StatusBadge status={order.status} />
                           </div>
                           {order.note && (
-                            <p className="mt-1 truncate text-xs text-[#9B8F80]">“{order.note}”</p>
+                            <p className="mt-1 truncate text-xs text-[#8B929E]">“{order.note}”</p>
                           )}
                         </div>
                         <div className="shrink-0">{renderClaimControl(order)}</div>

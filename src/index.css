@@ -3,38 +3,36 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --belt-void: #0b0907;
-    --belt-hull: #14110e;
-    --belt-hull-up: #1c1713;
-    --belt-recess: #0f0c09;
-    --belt-line: rgba(214, 189, 158, 0.16);
-    --belt-rust: #ea580c;
-    --belt-ochre: #eab308;
-    --belt-lime: #a3e635;
+    --ref-screen: #121316;
+    --ref-panel: #17191e;
+    --ref-panel-up: #1d2027;
+    --ref-steel: #3c4554;
+    --ref-steel-dim: #282e38;
+    --ref-olive: #9da938;
+    --ref-olive-bright: #b5c244;
+    --ref-orange: #c86428;
+    --ref-orange-bright: #df7434;
+    --ref-crimson: #963830;
+    --ref-ink: #e6e8ec;
+    --ref-muted: #8b929e;
   }
 
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #0b0907;
-    color: #efe9dd;
+    background-color: #121316;
+    color: #e6e8ec;
     min-height: 100vh;
-    /* Salvaged bulkhead warmth + subtle iron dust vignette */
+    /* Matte SC Refinery console screen: subtle dusty graphite + warm top header sheen */
     background-image:
-      radial-gradient(ellipse 75% 45% at 12% 0%, rgba(234, 88, 12, 0.1), transparent 65%),
-      radial-gradient(ellipse 60% 45% at 92% 15%, rgba(234, 179, 8, 0.06), transparent 60%),
-      repeating-linear-gradient(
-        0deg,
-        rgba(255, 240, 220, 0.015) 0px,
-        rgba(255, 240, 220, 0.015) 1px,
-        transparent 1px,
-        transparent 4px
-      );
+      linear-gradient(180deg, rgba(145, 58, 42, 0.16) 0px, rgba(18, 19, 22, 0) 140px),
+      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.025) 1px, transparent 0);
+    background-size: 100% 100%, 20px 20px;
     background-attachment: fixed;
   }
 }
 
 .font-display {
-  font-family: 'Barlow Condensed', 'Inter', system-ui, sans-serif;
+  font-family: 'Barlow', 'Inter', system-ui, sans-serif;
 }
 
 .font-mono-tech {
@@ -42,200 +40,239 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Primary salvaged-steel Belter panel */
-.belt-panel {
-  background-color: #14110e;
-  border: 1px solid rgba(214, 189, 158, 0.17);
+/* Open matte refinery console block */
+.ref-panel {
+  background-color: #17191e;
+  border: 1px solid rgba(139, 146, 158, 0.18);
   border-radius: 2px;
-  box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.9);
 }
 
-/* Stencil header strip with subtle hazard accent */
-.belt-bar {
+/* Signature SC Refinery cool-steel section header bar: // DETAILS    01 */
+.ref-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  border-bottom: 1px solid rgba(214, 189, 158, 0.16);
-  background-color: #1a1511;
-  padding: 0.5rem 0.9rem;
+  background-color: #3b4352;
+  padding: 0.35rem 0.75rem;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #a89987;
+  color: #e6e8ec;
 }
 
-/* Subtle 4px Belter hazard stripe accent bar */
-.belt-hazard-stripe {
-  height: 3px;
+.ref-strip-dark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background-color: #262c36;
+  border-bottom: 1px solid rgba(139, 146, 158, 0.16);
+  padding: 0.4rem 0.75rem;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #b8c0cc;
+}
+
+/* Signature SC Refinery diagonal hatch bars (like above COMPLETED & PROCESSING) */
+.ref-hatch-olive {
   background-image: repeating-linear-gradient(
-    -45deg,
-    #ea580c 0px,
-    #ea580c 8px,
-    #14110e 8px,
-    #14110e 16px
+    -55deg,
+    #9da938 0px,
+    #9da938 2px,
+    transparent 2px,
+    transparent 6px
   );
-  opacity: 0.85;
 }
 
-.belt-hazard-ochre {
-  height: 3px;
+.ref-hatch-orange {
   background-image: repeating-linear-gradient(
-    -45deg,
-    #eab308 0px,
-    #eab308 8px,
-    #14110e 8px,
-    #14110e 16px
+    -55deg,
+    #c86428 0px,
+    #c86428 2px,
+    transparent 2px,
+    transparent 6px
   );
-  opacity: 0.8;
 }
 
-/* Recessed terminal input */
-.belt-input {
-  background-color: #0c0a08;
-  border: 1px solid rgba(214, 189, 158, 0.22);
+.ref-hatch-steel {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    #747e91 0px,
+    #747e91 2px,
+    transparent 2px,
+    transparent 6px
+  );
+}
+
+.ref-hatch-crimson {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    #963830 0px,
+    #963830 2px,
+    transparent 2px,
+    transparent 6px
+  );
+}
+
+/* Signature SC Refinery top header warm terracotta-steel bar */
+.ref-header-bg {
+  background: linear-gradient(
+    90deg,
+    rgba(138, 52, 38, 0.48) 0%,
+    rgba(68, 42, 42, 0.35) 38%,
+    rgba(30, 33, 40, 0.92) 72%,
+    rgba(24, 26, 31, 0.96) 100%
+  );
+}
+
+/* Signature SC Refinery outlined burnt-orange selector box */
+.ref-selector {
+  background-color: #131519;
+  border: 1px solid #c86428;
   border-radius: 2px;
-  color: #efe9dd;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  color: #e6e8ec;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-.belt-input:focus {
+.ref-selector:hover {
+  border-color: #e57a39;
+  background-color: #191b20;
+}
+
+/* Recessed matte input */
+.ref-input {
+  background-color: #111317;
+  border: 1px solid rgba(139, 146, 158, 0.25);
+  border-radius: 2px;
+  color: #e6e8ec;
+  transition: border-color 120ms ease;
+}
+
+.ref-input:focus {
   outline: none;
-  border-color: #f97316;
-  box-shadow: inset 0 0 0 1px rgba(249, 115, 22, 0.3);
+  border-color: #c86428;
 }
 
-/* Tactile Belter industrial switch buttons */
-.belt-btn-rust {
-  background-color: #ea580c;
-  border: 1px solid #fb923c;
+/* Signature SC Refinery solid olive-chartreuse primary CTA (SETUP WORK ORDER) */
+.ref-btn-olive {
+  background-color: #9da938;
+  border: 1px solid #b8c549;
   border-radius: 2px;
-  color: #0b0907;
-  font-weight: 700;
-  transition: background-color 120ms ease, filter 120ms ease;
-}
-
-.belt-btn-rust:hover:not(:disabled) {
-  background-color: #f97316;
-}
-
-.belt-btn-ochre {
-  background-color: #eab308;
-  border: 1px solid #fde047;
-  border-radius: 2px;
-  color: #0b0907;
+  color: #121316;
   font-weight: 700;
   transition: background-color 120ms ease;
 }
 
-.belt-btn-ochre:hover:not(:disabled) {
-  background-color: #facc15;
+.ref-btn-olive:hover:not(:disabled) {
+  background-color: #b1be42;
 }
 
-.belt-btn-lime {
-  background-color: #84cc16;
-  border: 1px solid #bef264;
+/* Burnt orange active action */
+.ref-btn-orange {
+  background-color: #c86428;
+  border: 1px solid #e07839;
   border-radius: 2px;
-  color: #0b0907;
+  color: #121316;
   font-weight: 700;
   transition: background-color 120ms ease;
 }
 
-.belt-btn-lime:hover:not(:disabled) {
-  background-color: #a3e635;
+.ref-btn-orange:hover:not(:disabled) {
+  background-color: #d97234;
 }
 
-.belt-btn-ghost {
-  background-color: #100d0a;
-  border: 1px solid rgba(214, 189, 158, 0.22);
+/* Muted steel secondary button (COLLECT) */
+.ref-btn-steel {
+  background-color: #2b323e;
+  border: 1px solid rgba(139, 146, 158, 0.28);
   border-radius: 2px;
-  color: #c8bba8;
-  transition: all 120ms ease;
+  color: #d3d8e0;
+  font-weight: 600;
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.belt-btn-ghost:hover:not(:disabled) {
-  background-color: #1d1813;
-  border-color: rgba(249, 115, 22, 0.55);
-  color: #efe9dd;
+.ref-btn-steel:hover:not(:disabled) {
+  background-color: #384150;
+  border-color: rgba(200, 100, 40, 0.65);
+  color: #ffffff;
 }
 
-/* Owned vs Unowned Blueprint Card contrast (requested!) */
-.belt-bp-owned {
-  background: linear-gradient(180deg, #1d1813 0%, #15120e 100%);
-  border: 1px solid rgba(163, 230, 53, 0.32);
-  border-left: 3px solid #a3e635;
+/* Outlined crimson stop/cancel button (STOP & COLLECT) */
+.ref-btn-crimson {
+  background-color: rgba(150, 56, 48, 0.14);
+  border: 1px solid #963830;
   border-radius: 2px;
-  box-shadow: inset 0 1px 0 rgba(255, 245, 230, 0.05);
+  color: #df857d;
+  font-weight: 600;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-.belt-bp-owned:hover {
-  border-color: rgba(163, 230, 53, 0.65);
-  background: linear-gradient(180deg, #231d16 0%, #191510 100%);
+.ref-btn-crimson:hover:not(:disabled) {
+  background-color: rgba(150, 56, 48, 0.3);
+  color: #ffd5d1;
 }
 
-.belt-bp-owned-selected {
-  background: linear-gradient(180deg, #262015 0%, #1a1610 100%);
-  border: 1px solid #a3e635;
-  border-left: 4px solid #a3e635;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(163, 230, 53, 0.35), 0 10px 24px -14px rgba(163, 230, 53, 0.35);
-}
-
-.belt-bp-unowned {
-  background-color: #0e0c0a;
-  border: 1px dashed rgba(155, 143, 128, 0.24);
-  border-left: 3px solid rgba(155, 143, 128, 0.25);
+/* Owned vs Unowned Blueprint cards in SC Refinery palette */
+.ref-bp-owned {
+  background-color: #1b1e24;
+  border: 1px solid rgba(157, 169, 56, 0.38);
+  border-left: 3px solid #9da938;
   border-radius: 2px;
 }
 
-.belt-bp-unowned:hover {
-  border-color: rgba(234, 179, 8, 0.45);
-  background-color: #14110d;
+.ref-bp-owned:hover {
+  border-color: rgba(181, 194, 68, 0.72);
+  background-color: #21252d;
 }
 
-.belt-bp-unowned-selected {
-  background-color: #19140d;
-  border: 1px solid #eab308;
-  border-left: 4px solid #eab308;
+.ref-bp-owned-selected {
+  background-color: #23272c;
+  border: 1px solid #b5c244;
+  border-left: 4px solid #b5c244;
   border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.3);
+  box-shadow: 0 0 0 1px rgba(157, 169, 56, 0.35);
 }
 
-/* Pulsing industrial amber indicator */
-@keyframes belt-blink {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
+.ref-bp-unowned {
+  background-color: #131519;
+  border: 1px solid rgba(139, 146, 158, 0.14);
+  border-left: 3px solid #353b47;
+  border-radius: 2px;
 }
 
-.belt-led {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 1px;
-  animation: belt-blink 2s steps(2, start) infinite;
+.ref-bp-unowned:hover {
+  border-color: rgba(200, 100, 40, 0.5);
+  background-color: #181a20;
 }
 
-/* Raw steel scrollbars */
+.ref-bp-unowned-selected {
+  background-color: #1e1a18;
+  border: 1px solid #c86428;
+  border-left: 4px solid #c86428;
+  border-radius: 2px;
+}
+
+/* Clean industrial scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0907;
+  background: #121316;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(214, 189, 158, 0.24);
+  background: #3b4352;
   border-radius: 1px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(234, 88, 12, 0.65);
+  background: #9da938;
 }

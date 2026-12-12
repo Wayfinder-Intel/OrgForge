@@ -13,7 +13,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Legendary Industrialist',
       tier: 5,
       score: s,
-      badgeClass: 'border-[#EA580C]/70 bg-[#EA580C]/20 text-[#FDBA74]',
+      badgeClass: 'border-[#9DA938] bg-[#9DA938]/25 text-[#E4EE88]',
       shortLabel: 'Legend',
     };
   }
@@ -22,7 +22,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Quartermaster Elite',
       tier: 4,
       score: s,
-      badgeClass: 'border-[#EAB308]/60 bg-[#EAB308]/15 text-[#FDE047]',
+      badgeClass: 'border-[#C86428] bg-[#C86428]/20 text-[#F2A679]',
       shortLabel: 'Elite',
     };
   }
@@ -31,7 +31,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Master Forger',
       tier: 3,
       score: s,
-      badgeClass: 'border-[#F97316]/50 bg-[#F97316]/15 text-[#FED7AA]',
+      badgeClass: 'border-[#9DA938]/65 bg-[#9DA938]/15 text-[#C9D464]',
       shortLabel: 'Master',
     };
   }
@@ -40,7 +40,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Journeyman Artisan',
       tier: 2,
       score: s,
-      badgeClass: 'border-[#84CC16]/50 bg-[#84CC16]/15 text-[#BEF264]',
+      badgeClass: 'border-[#525D70] bg-[#3B4352]/50 text-[#E6E8EC]',
       shortLabel: 'Artisan',
     };
   }
@@ -49,7 +49,7 @@ export function getCrafterRank(score: number | undefined): CrafterRankInfo {
       title: 'Apprentice Crafter',
       tier: 1,
       score: s,
-      badgeClass: 'border-[#D6BD9E]/35 bg-[#1F1A15] text-[#EFE9DD]',
+      badgeClass: 'border-[#525D70]/60 bg-[#242933] text-[#B8C0CC]',
       shortLabel: 'Crafter',
     };
   }

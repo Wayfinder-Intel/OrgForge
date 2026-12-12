@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Eraser,
@@ -18,6 +18,7 @@ import type {
   StockpileMap,
 } from '../types/ops';
 import { computeMiningBill, formatMaterialAmount } from '../utils/miningBill';
+import { ComponentWireframe } from './ComponentWireframe';
 import { CrafterRankBadge } from './CrafterRankBadge';
 import { StatusBadge, StatusPipeline } from './StatusPipeline';
 
@@ -86,9 +87,34 @@ export function ClaimedMiningTab({
   onClearStockpile,
   onGoToLogbook,
 }: ClaimedMiningTabProps) {
-  const [crafterFilter, setCrafterFilter] = useState<'all' | 'mine'>('all');
+  const activeCrafter = useMemo(
+    () =>
+      currentUsername
+        ? miners.find(
+            (m) => m.name.trim().toLowerCase() === currentUsername.trim().toLowerCase(),
+          ) ?? null
+        : null,
+    [miners, currentUsername],
+  );
+
+  const [crafterFilter, setCrafterFilter] = useState<'all' | 'mine'>(() =>
+    activeCrafter ? 'mine' : 'all',
+  );
   const [showDelivered, setShowDelivered] = useState(false);
-  const [billScope, setBillScope] = useState<BillScope>('all-claimed');
+  const [billScope, setBillScope] = useState<BillScope>(() =>
+    activeCrafter ? 'selected-crafter' : 'all-claimed',
+  );
+  const userTouchedScopeRef = useRef(false);
+
+  useEffect(() => {
+    if (!userTouchedScopeRef.current) {
+      setCrafterFilter(activeCrafter ? 'mine' : 'all');
+      setBillScope(activeCrafter ? 'selected-crafter' : 'all-claimed');
+    } else if (!activeCrafter && billScope === 'selected-crafter') {
+      setBillScope('all-claimed');
+    }
+  }, [activeCrafter, billScope]);
+
   const [useCscu, setUseCscu] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [craftingPromptOrderId, setCraftingPromptOrderId] = useState<string | null>(null);
@@ -112,16 +138,6 @@ export function ClaimedMiningTab({
     setHangarKeys(empty);
     saveHangarKeys(empty);
   }
-
-  const activeCrafter = useMemo(
-    () =>
-      currentUsername
-        ? miners.find(
-            (m) => m.name.trim().toLowerCase() === currentUsername.trim().toLowerCase(),
-          ) ?? null
-        : null,
-    [miners, currentUsername],
-  );
 
   const claimedOrders = useMemo(() => {
     return orders.filter((order) => {
@@ -288,7 +304,7 @@ export function ClaimedMiningTab({
     const rows = Array.from(combined.values());
     return (
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
-        <span className="font-mono-tech font-bold tracking-wider text-[#574E44] uppercase">
+        <span className="font-mono-tech font-semibold tracking-wider text-[#6E7685] uppercase">
           MATS:
         </span>
         {rows.map((row) => (
@@ -299,15 +315,15 @@ export function ClaimedMiningTab({
             title={`Click to view ${row.material} mining locations (Stanton / Pyro / Nyx)`}
             className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] border px-1.5 py-0.5 transition hover:brightness-125 ${
               row.qualityBucket === 'high'
-                ? 'border-[#EAB308]/45 bg-[#EAB308]/12 text-[#FEF08A]'
-                : 'border-[#D6BD9E]/20 bg-[#0E0C0A] text-[#C8BBA8]'
+                ? 'border-[#C86428]/60 bg-[#C86428]/15 text-[#F2A679]'
+                : 'border-[#3B4352] bg-[#131519] text-[#B8C0CC]'
             }`}
           >
             <span className="text-[9px] font-bold uppercase opacity-75">
               {row.qualityBucket === 'high' ? 'HQ' : 'LQ'}
             </span>
             <span>{row.material}</span>
-            <span className="font-bold text-[#EFE9DD]">
+            <span className="font-bold text-[#E6E8EC]">
               {formatMaterialAmount(row.amount, row.unit, useCscu)}
             </span>
           </button>
@@ -326,12 +342,8 @@ export function ClaimedMiningTab({
     return (
       <div
         key={row.key}
-        className={`flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-l-[3px] px-2.5 py-2 transition ${
-          isInHangar
-            ? 'border-[#D6BD9E]/10 border-l-[#84CC16]/40 bg-[#0E0C0A]/60 opacity-45'
-            : isCovered
-              ? 'border-[#84CC16]/35 border-l-[#A3E635] bg-[#84CC16]/[0.06]'
-              : 'border-[#D6BD9E]/16 border-l-[#EA580C] bg-[#0E0C0A]'
+        className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-[#252A34] py-2.5 transition last:border-b-0 ${
+          isInHangar ? 'opacity-45' : ''
         }`}
       >
         <div className="flex shrink-0 items-center gap-1">
@@ -340,7 +352,7 @@ export function ClaimedMiningTab({
             onClick={() => setLocationModal(getMineralLocationInfo(row.material, row.materialType))}
             aria-label={`Where to find ${row.material}`}
             title={`Where to mine ${row.material} (Stanton / Pyro / Nyx)`}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[#D6BD9E]/20 bg-[#171310] text-[#F97316] transition hover:border-[#F97316] hover:bg-[#EA580C]/20"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[#3B4352] bg-[#1D2129] text-[#C86428] transition hover:border-[#C86428] hover:bg-[#C86428]/20"
           >
             <Globe className="h-3.5 w-3.5" />
           </button>
@@ -360,8 +372,8 @@ export function ClaimedMiningTab({
             }
             className={`inline-flex h-7 w-7 items-center justify-center rounded-[2px] border transition ${
               isInHangar
-                ? 'border-[#A3E635] bg-[#84CC16]/25 text-[#BEF264]'
-                : 'border-[#D6BD9E]/20 bg-[#171310] text-[#9B8F80] hover:border-[#A3E635]/60 hover:text-[#BEF264]'
+                ? 'border-[#9DA938] bg-[#9DA938] text-[#121316]'
+                : 'border-[#3B4352] bg-[#1D2129] text-[#8B929E] hover:border-[#9DA938] hover:text-[#DCE67A]'
             }`}
           >
             <ShoppingBag className="h-3.5 w-3.5" />
@@ -371,28 +383,28 @@ export function ClaimedMiningTab({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`font-display text-base font-bold tracking-[0.06em] uppercase ${
-                isInHangar ? 'text-[#786D60] line-through' : 'text-[#EFE9DD]'
+              className={`font-display text-sm font-semibold tracking-[0.06em] uppercase ${
+                isInHangar ? 'text-[#6E7685] line-through' : 'text-[#E6E8EC]'
               }`}
             >
               {row.material}
             </span>
-            <span className="font-mono-tech text-[9px] font-bold tracking-wider text-[#574E44] uppercase">
+            <span className="font-mono-tech text-[9px] tracking-wider text-[#6E7685] uppercase">
               {isOre ? 'ORE' : 'GEM'}
               {row.hasEstimate ? ' · ~EST' : ''}
             </span>
             {isInHangar && (
-              <span className="font-mono-tech rounded-[2px] bg-[#84CC16] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#0B0907] uppercase">
+              <span className="font-mono-tech rounded-[2px] bg-[#9DA938] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#121316] uppercase">
                 IN HANGAR
               </span>
             )}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#9B8F80]">
-            REQ{' '}
-            <span className="font-mono-tech font-semibold text-[#EFE9DD]">
+          <div className="mt-0.5 text-[11px] text-[#8B929E]">
+            NEED{' '}
+            <span className="font-mono-tech font-semibold text-[#E6E8EC]">
               {formatMaterialAmount(row.requiredAmount, row.unit, useCscu)}
             </span>{' '}
-            <span className="text-[#574E44]">
+            <span className="text-[#5F6673]">
               ({row.contributingOrders.map((c) => `${c.quantity}× ${c.itemName}`).join(', ')})
             </span>
           </div>
@@ -411,21 +423,21 @@ export function ClaimedMiningTab({
               const normalized = isOre && useCscu ? raw / 100 : raw;
               onChangeStockpile(row.key, normalized);
             }}
-            className="belt-input font-mono-tech w-24 px-2 py-1 text-xs placeholder:text-[#574E44]"
+            className="ref-input font-mono-tech w-24 px-2 py-1 text-xs placeholder:text-[#5F6673]"
           />
 
           <div className="min-w-[84px] text-right">
             {isInHangar ? (
-              <span className="font-mono-tech text-[10px] font-bold tracking-wider text-[#A3E635] uppercase">
+              <span className="font-mono-tech text-[10px] font-bold tracking-wider text-[#9DA938] uppercase">
                 READY
               </span>
             ) : isCovered ? (
-              <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] font-bold tracking-wider text-[#A3E635] uppercase">
+              <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] font-bold tracking-wider text-[#9DA938] uppercase">
                 <CheckCircle2 className="h-3 w-3" />
-                COVERED
+                COMPLETE
               </span>
             ) : (
-              <span className="font-mono-tech text-xs font-bold text-[#FDE047]">
+              <span className="font-mono-tech text-xs font-bold text-[#F2A679]">
                 {formatMaterialAmount(row.remainingAmount, row.unit, useCscu)}
               </span>
             )}
@@ -437,53 +449,56 @@ export function ClaimedMiningTab({
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-      {/* Left: Claimed Orders by Crafter */}
+      {/* Left: Active Refinery Work Orders by Crafter */}
       <section className="space-y-4 xl:col-span-7">
-        <div className="belt-panel overflow-hidden">
-          <div className="belt-bar">
-            <span className="flex items-center gap-2 text-[#EFE9DD]">
-              <span className="belt-led bg-[#EAB308]" />
-              CRAFTER OPS // ACTIVE PIPELINE
-            </span>
-            <span className="text-[#F97316]">{claimedOrders.length} ACTIVE</span>
+        <div className="ref-panel overflow-hidden">
+          <div className="ref-strip">
+            <span>// ACTIVE WORK ORDERS</span>
+            <span className="text-[#DCE67A]">{claimedOrders.length} PROCESSING · 01</span>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 p-3.5">
             {activeCrafter ? (
-              <div className="inline-flex border border-[#D6BD9E]/20 bg-[#0B0907]">
+              <div className="inline-flex border border-[#3B4352] bg-[#121316]">
                 <button
                   type="button"
-                  onClick={() => setCrafterFilter('all')}
+                  onClick={() => {
+                    userTouchedScopeRef.current = true;
+                    setCrafterFilter('mine');
+                  }}
                   className={`font-mono-tech px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase ${
-                    crafterFilter === 'all'
-                      ? 'bg-[#EA580C] text-[#0B0907]'
-                      : 'text-[#9B8F80] hover:text-[#EFE9DD]'
-                  }`}
-                >
-                  ALL CRAFTERS
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCrafterFilter('mine')}
-                  className={`font-mono-tech border-l border-[#D6BD9E]/20 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase ${
                     crafterFilter === 'mine'
-                      ? 'bg-[#EA580C] text-[#0B0907]'
-                      : 'text-[#9B8F80] hover:text-[#EFE9DD]'
+                      ? 'bg-[#9DA938] text-[#121316]'
+                      : 'text-[#8B929E] hover:text-white'
                   }`}
                 >
                   {activeCrafter.name} ONLY
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    userTouchedScopeRef.current = true;
+                    setCrafterFilter('all');
+                  }}
+                  className={`font-mono-tech border-l border-[#3B4352] px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase ${
+                    crafterFilter === 'all'
+                      ? 'bg-[#9DA938] text-[#121316]'
+                      : 'text-[#8B929E] hover:text-white'
+                  }`}
+                >
+                  ALL CRAFTERS
+                </button>
               </div>
             ) : (
-              <span className="font-mono-tech text-[10px] tracking-wider text-[#786D60] uppercase">
-                ALL CREW CRAFTERS
+              <span className="font-mono-tech text-[10px] tracking-wider text-[#6E7685] uppercase">
+                ALL ORG CRAFTERS
               </span>
             )}
 
             <button
               type="button"
               onClick={() => setShowDelivered((v) => !v)}
-              className="belt-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase"
+              className="ref-btn-steel font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
             >
               {showDelivered ? 'DELIVERED: ON' : 'DELIVERED: OFF'}
             </button>
@@ -491,230 +506,261 @@ export function ClaimedMiningTab({
         </div>
 
         {groupedByCrafter.length === 0 ? (
-          <div className="belt-panel border-dashed p-8 text-center">
-            <p className="font-mono-tech text-xs tracking-wider text-[#574E44] uppercase">
-              NO CLAIMED JOBS YET.
+          <div className="ref-panel p-8 text-center">
+            <p className="font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
+              NO ACTIVE WORK ORDERS.
             </p>
             <button
               type="button"
               onClick={onGoToLogbook}
-              className="belt-btn-rust font-mono-tech mt-3 px-4 py-2 text-[10px] tracking-wider uppercase"
+              className="ref-btn-olive font-mono-tech mt-3 px-4 py-2 text-[10px] tracking-wider uppercase"
             >
               OPEN LOGBOOK →
             </button>
           </div>
         ) : (
           <div className="space-y-4">
-            {groupedByCrafter.map(([crafterName, crafterOrders]) => (
-              <section key={crafterName} className="belt-panel overflow-hidden">
-                <div className="belt-bar">
-                  <div className="flex items-center gap-2">
-                    <span className="font-display text-sm font-bold tracking-[0.08em] text-[#EFE9DD] uppercase">
-                      {crafterName}
-                    </span>
-                    <CrafterRankBadge
-                      score={crafterScores[crafterName.trim().toLowerCase()]}
-                      showTitle
+            {groupedByCrafter.map(([crafterName, crafterOrders]) => {
+              const allDone = crafterOrders.every(
+                (o) => o.status === 'Crafted' || o.status === 'Delivered',
+              );
+              return (
+                <section key={crafterName} className="ref-panel overflow-hidden">
+                  {/* Signature SC Refinery Hatch + COMPLETED / PROCESSING Header */}
+                  <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
+                    <div
+                      className={`h-3.5 flex-1 ${
+                        allDone ? 'ref-hatch-olive' : 'ref-hatch-orange'
+                      }`}
                     />
+                    <span className="font-display text-lg font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
+                      {allDone ? 'COMPLETED' : 'PROCESSING'}
+                    </span>
                   </div>
-                  <span className="text-[#F97316]">{crafterOrders.length} JOB(S)</span>
-                </div>
+                  <div className="ref-strip">
+                    <div className="flex items-center gap-2">
+                      <span>// WORK ORDERS · {crafterName}</span>
+                      <CrafterRankBadge
+                        score={crafterScores[crafterName.trim().toLowerCase()]}
+                        showTitle
+                      />
+                    </div>
+                    <span>01</span>
+                  </div>
 
-                <div className="space-y-2.5 p-3.5">
-                  {crafterOrders.map((order) => {
-                    const isBusy = busyOrderId === order.id;
-                    return (
-                      <div
-                        key={order.id}
-                        className={`rounded-[2px] border border-[#D6BD9E]/15 border-l-[3px] bg-[#0E0C0A] p-3 ${
-                          order.status === 'Delivered'
-                            ? 'border-l-[#84CC16] opacity-65'
-                            : order.status === 'Crafted'
-                              ? 'border-l-[#EAB308]'
-                              : 'border-l-[#EA580C]'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono-tech text-xs font-bold text-[#F97316]">
-                                {order.quantity}×
-                              </span>
-                              <span className="font-display text-lg font-bold tracking-[0.06em] text-[#EFE9DD] uppercase">
-                                {order.itemName}
-                              </span>
-                              {order.qualityPreference === 'High-Q (800+q)' && (
-                                <span className="font-mono-tech rounded-[2px] border border-[#EAB308]/50 bg-[#EAB308]/15 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#FDE047] uppercase">
-                                  800+Q
-                                </span>
-                              )}
+                  <div className="space-y-2.5 p-3.5">
+                    {crafterOrders.map((order) => {
+                      const isBusy = busyOrderId === order.id;
+                      return (
+                        <div
+                          key={order.id}
+                          className={`rounded-[2px] border border-[#2B323E] border-l-[3px] bg-[#131519] p-3 ${
+                            order.status === 'Delivered'
+                              ? 'border-l-[#9DA938] opacity-65'
+                              : order.status === 'Crafted'
+                                ? 'border-l-[#9DA938]'
+                                : 'border-l-[#C86428]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                              <ComponentWireframe
+                                item={
+                                  catalogById.get(order.blueprintId) ?? {
+                                    name: order.itemName,
+                                    category: '',
+                                  }
+                                }
+                                size="card"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono-tech text-xs font-bold text-[#9DA938]">
+                                    {order.quantity}×
+                                  </span>
+                                  <span className="font-display text-base font-semibold tracking-[0.06em] text-[#E6E8EC] uppercase">
+                                    {order.itemName}
+                                  </span>
+                                  {order.qualityPreference === 'High-Q (800+q)' && (
+                                    <span className="font-mono-tech rounded-[2px] border border-[#C86428] bg-[#C86428]/18 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#F2A679] uppercase">
+                                      800+Q
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 text-xs text-[#8B929E]">
+                                  REQ: <span className="text-[#E6E8EC]">{order.requesterName}</span>
+                                  {order.note ? ` · “${order.note}”` : ''}
+                                </p>
+                                {(order.pickupLocation || order.crafterNote) && (
+                                  <p className="font-mono-tech mt-1 text-[11px] text-[#DCE67A]">
+                                    {order.pickupLocation ? `PICKUP // ${order.pickupLocation}` : ''}
+                                    {order.pickupLocation && order.crafterNote ? ' · ' : ''}
+                                    {order.crafterNote ? `“${order.crafterNote}”` : ''}
+                                  </p>
+                                )}
+                                {renderOrderIngredients(order)}
+                              </div>
                             </div>
-                            <p className="mt-0.5 text-xs text-[#9B8F80]">
-                              FOR <span className="text-[#EFE9DD]">{order.requesterName}</span>
-                              {order.note ? ` · “${order.note}”` : ''}
-                            </p>
-                            {(order.pickupLocation || order.crafterNote) && (
-                              <p className="font-mono-tech mt-1 text-[11px] text-[#FDE047]">
-                                {order.pickupLocation ? `PICKUP // ${order.pickupLocation}` : ''}
-                                {order.pickupLocation && order.crafterNote ? ' · ' : ''}
-                                {order.crafterNote ? `“${order.crafterNote}”` : ''}
-                              </p>
-                            )}
-                            {renderOrderIngredients(order)}
+                            <StatusBadge status={order.status} showIcon={false} />
                           </div>
-                          <StatusBadge status={order.status} showIcon={false} />
-                        </div>
 
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#D6BD9E]/12 pt-2.5">
-                          <StatusPipeline status={order.status} />
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#2B323E] pt-2.5">
+                            <StatusPipeline status={order.status} />
 
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            {order.status === 'Claimed' && (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void handleUnclaim(order.id)}
-                                  className="belt-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase"
-                                >
-                                  Release
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => {
-                                    if (craftingPromptOrderId === order.id) {
-                                      setCraftingPromptOrderId(null);
-                                    } else {
-                                      setCraftingPromptOrderId(order.id);
-                                      setPickupInput(order.pickupLocation ?? '');
-                                      setCrafterNoteInput(order.crafterNote ?? '');
-                                    }
-                                  }}
-                                  className="belt-btn-ochre font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase"
-                                >
-                                  <Hammer className="h-3 w-3" />
-                                  <span>Mark Crafted</span>
-                                </button>
-                              </>
-                            )}
-                            {order.status === 'Crafted' && (
-                              <>
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              {order.status === 'Claimed' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void handleUnclaim(order.id)}
+                                    className="ref-btn-crimson font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
+                                  >
+                                    Release
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                      if (craftingPromptOrderId === order.id) {
+                                        setCraftingPromptOrderId(null);
+                                      } else {
+                                        setCraftingPromptOrderId(order.id);
+                                        setPickupInput(order.pickupLocation ?? '');
+                                        setCrafterNoteInput(order.crafterNote ?? '');
+                                      }
+                                    }}
+                                    className="ref-btn-olive font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase"
+                                  >
+                                    <Hammer className="h-3 w-3" />
+                                    <span>Mark Crafted</span>
+                                  </button>
+                                </>
+                              )}
+                              {order.status === 'Crafted' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void handleStatusChange(order.id, 'Claimed')}
+                                    className="ref-btn-steel font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
+                                  >
+                                    Revert
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void handleStatusChange(order.id, 'Delivered')}
+                                    className="ref-btn-olive font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
+                                  >
+                                    Collect / Delivered
+                                  </button>
+                                </>
+                              )}
+                              {order.status === 'Delivered' && (
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => void handleStatusChange(order.id, 'Claimed')}
-                                  className="belt-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase"
+                                  className="ref-btn-steel font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
                                 >
-                                  Revert
+                                  Reopen
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {craftingPromptOrderId === order.id && order.status === 'Claimed' && (
+                            <div className="mt-3 space-y-2.5 rounded-[2px] border border-[#C86428] bg-[#C86428]/[0.08] p-3">
+                              <div className="font-mono-tech text-[10px] font-bold tracking-wider text-[#F2A679] uppercase">
+                                // PICKUP STATION &amp; CRAFTER NOTE
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                {PICKUP_STATION_PRESETS.map((st) => (
+                                  <button
+                                    key={st}
+                                    type="button"
+                                    onClick={() => setPickupInput(st)}
+                                    className={`font-mono-tech rounded-[2px] px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase transition ${
+                                      pickupInput === st
+                                        ? 'bg-[#9DA938] text-[#121316]'
+                                        : 'border border-[#3B4352] bg-[#131519] text-[#B8C0CC] hover:border-[#C86428]'
+                                    }`}
+                                  >
+                                    {st}
+                                  </button>
+                                ))}
+                              </div>
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <input
+                                  type="text"
+                                  value={pickupInput}
+                                  onChange={(e) => setPickupInput(e.target.value)}
+                                  placeholder="Pickup station (e.g. Seraphim)"
+                                  className="ref-input px-2.5 py-1.5 text-xs placeholder:text-[#5F6673]"
+                                />
+                                <input
+                                  type="text"
+                                  value={crafterNoteInput}
+                                  onChange={(e) => setCrafterNoteInput(e.target.value)}
+                                  placeholder="Optional note"
+                                  className="ref-input px-2.5 py-1.5 text-xs placeholder:text-[#5F6673]"
+                                />
+                              </div>
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setCraftingPromptOrderId(null)}
+                                  className="ref-btn-steel font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
+                                >
+                                  Cancel
                                 </button>
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() => void handleStatusChange(order.id, 'Delivered')}
-                                  className="belt-btn-lime font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
+                                  onClick={() =>
+                                    void handleStatusChange(order.id, 'Crafted', {
+                                      pickupLocation: pickupInput,
+                                      crafterNote: crafterNoteInput,
+                                    })
+                                  }
+                                  className="ref-btn-olive font-mono-tech px-3 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
                                 >
-                                  Mark Delivered
+                                  Confirm Crafted
                                 </button>
-                              </>
-                            )}
-                            {order.status === 'Delivered' && (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void handleStatusChange(order.id, 'Claimed')}
-                                className="belt-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase"
-                              >
-                                Reopen
-                              </button>
-                            )}
-                          </div>
+                              </div>
+                            </div>
+                          )}
                         </div>
-
-                        {craftingPromptOrderId === order.id && order.status === 'Claimed' && (
-                          <div className="mt-3 space-y-2.5 rounded-[2px] border border-[#EAB308]/40 bg-[#EAB308]/[0.07] p-3">
-                            <div className="font-mono-tech text-[10px] font-bold tracking-wider text-[#FDE047] uppercase">
-                              PICKUP STATION &amp; CRAFTER NOTE
-                            </div>
-                            <div className="flex flex-wrap gap-1">
-                              {PICKUP_STATION_PRESETS.map((st) => (
-                                <button
-                                  key={st}
-                                  type="button"
-                                  onClick={() => setPickupInput(st)}
-                                  className={`font-mono-tech rounded-[2px] px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase transition ${
-                                    pickupInput === st
-                                      ? 'bg-[#EAB308] text-[#0B0907]'
-                                      : 'border border-[#D6BD9E]/20 bg-[#0E0C0A] text-[#C8BBA8] hover:border-[#EAB308]'
-                                  }`}
-                                >
-                                  {st}
-                                </button>
-                              ))}
-                            </div>
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                              <input
-                                type="text"
-                                value={pickupInput}
-                                onChange={(e) => setPickupInput(e.target.value)}
-                                placeholder="Pickup station (e.g. Seraphim)"
-                                className="belt-input px-2.5 py-1.5 text-xs placeholder:text-[#574E44]"
-                              />
-                              <input
-                                type="text"
-                                value={crafterNoteInput}
-                                onChange={(e) => setCrafterNoteInput(e.target.value)}
-                                placeholder="Optional note"
-                                className="belt-input px-2.5 py-1.5 text-xs placeholder:text-[#574E44]"
-                              />
-                            </div>
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setCraftingPromptOrderId(null)}
-                                className="belt-btn-ghost font-mono-tech px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  void handleStatusChange(order.id, 'Crafted', {
-                                    pickupLocation: pickupInput,
-                                    crafterNote: crafterNoteInput,
-                                  })
-                                }
-                                className="belt-btn-ochre font-mono-tech px-3 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
-                              >
-                                Confirm Crafted
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* Right: Belter Rock-Hopper Extraction Manifest */}
+      {/* Right: SC Refinery Materials Yield Manifest */}
       <section className="xl:col-span-5">
-        <div className="belt-panel overflow-hidden">
-          <div className="belt-hazard-ochre w-full" />
-          <div className="belt-bar">
-            <span className="text-[#EFE9DD]">ORE &amp; GEM MANIFEST</span>
+        <div className="ref-panel overflow-hidden">
+          <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
+            <div className="ref-hatch-olive h-3.5 flex-1" />
+            <span className="font-display text-lg font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
+              MATERIAL NEEDS
+            </span>
+          </div>
+
+          <div className="ref-strip">
+            <span>// MATERIALS REQUIRED ({useCscu ? 'CSCU' : 'SCU'})</span>
             <div className="flex items-center gap-2">
-              <div className="inline-flex border border-[#D6BD9E]/20 bg-[#0B0907]">
+              <div className="inline-flex border border-[#525D70] bg-[#121316]">
                 <button
                   type="button"
                   onClick={() => setUseCscu(false)}
                   className={`px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
-                    !useCscu ? 'bg-[#EA580C] text-[#0B0907]' : 'text-[#9B8F80]'
+                    !useCscu ? 'bg-[#9DA938] text-[#121316]' : 'text-[#8B929E]'
                   }`}
                 >
                   SCU
@@ -722,8 +768,8 @@ export function ClaimedMiningTab({
                 <button
                   type="button"
                   onClick={() => setUseCscu(true)}
-                  className={`border-l border-[#D6BD9E]/20 px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
-                    useCscu ? 'bg-[#EA580C] text-[#0B0907]' : 'text-[#9B8F80]'
+                  className={`border-l border-[#525D70] px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                    useCscu ? 'bg-[#9DA938] text-[#121316]' : 'text-[#8B929E]'
                   }`}
                 >
                   cSCU
@@ -738,31 +784,56 @@ export function ClaimedMiningTab({
                     clearHangarKeys();
                   }}
                   title="Clear stockpile numbers and hangar checkmarks"
-                  className="belt-btn-ghost inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-bold"
+                  className="ref-btn-steel inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px]"
                 >
                   <Eraser className="h-3 w-3" />
                   <span>CLR</span>
                 </button>
               )}
+              <span className="text-[#B8C0CC]">02</span>
             </div>
           </div>
 
           <div className="p-4">
-            <p className="font-mono-tech text-[10px] tracking-wider text-[#9B8F80] uppercase">
-              1 SCU = 100 cSCU · <span className="text-[#F97316]">GLOBE</span> LOCATIONS ·{' '}
-              <span className="text-[#A3E635]">BAG</span> IN HANGAR
+            <p className="font-mono-tech text-[10px] tracking-wider text-[#8B929E] uppercase">
+              1 SCU = 100 cSCU · <span className="text-[#C86428]">GLOBE</span> LOCATIONS ·{' '}
+              <span className="text-[#9DA938]">BAG</span> IN HANGAR
             </p>
 
-            {/* Clear Scope Selector */}
+            {/* Outlined Orange Scope Selector */}
             <div className="mt-3 space-y-2">
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                 <button
                   type="button"
-                  onClick={() => setBillScope('all-claimed')}
-                  className={`rounded-[2px] border border-l-[3px] px-2.5 py-2 text-left transition ${
+                  disabled={!activeCrafter}
+                  onClick={() => {
+                    userTouchedScopeRef.current = true;
+                    setBillScope('selected-crafter');
+                  }}
+                  className={`rounded-[2px] border px-2.5 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                    billScope === 'selected-crafter'
+                      ? 'border-[#C86428] bg-[#C86428]/18 text-[#E6E8EC]'
+                      : 'border-[#2B323E] bg-[#131519] text-[#8B929E] hover:border-[#525D70] hover:text-white'
+                  }`}
+                >
+                  <div className="font-mono-tech truncate text-[10px] font-bold tracking-wider uppercase">
+                    {activeCrafter ? `${activeCrafter.name} (MY NEEDS)` : 'MY NEEDS'}
+                  </div>
+                  <div className="font-mono-tech mt-0.5 text-[10px] opacity-80">
+                    {selectedCrafterActiveOrders.length} CLAIMED
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    userTouchedScopeRef.current = true;
+                    setBillScope('all-claimed');
+                  }}
+                  className={`rounded-[2px] border px-2.5 py-2 text-left transition ${
                     billScope === 'all-claimed'
-                      ? 'border-[#EA580C]/60 border-l-[#EA580C] bg-[#EA580C]/15 text-[#EFE9DD]'
-                      : 'border-[#D6BD9E]/15 border-l-transparent bg-[#0E0C0A] text-[#9B8F80] hover:text-[#EFE9DD]'
+                      ? 'border-[#C86428] bg-[#C86428]/18 text-[#E6E8EC]'
+                      : 'border-[#2B323E] bg-[#131519] text-[#8B929E] hover:border-[#525D70] hover:text-white'
                   }`}
                 >
                   <div className="font-mono-tech text-[10px] font-bold tracking-wider uppercase">
@@ -775,29 +846,14 @@ export function ClaimedMiningTab({
 
                 <button
                   type="button"
-                  disabled={!activeCrafter}
-                  onClick={() => setBillScope('selected-crafter')}
-                  className={`rounded-[2px] border border-l-[3px] px-2.5 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                    billScope === 'selected-crafter'
-                      ? 'border-[#EA580C]/60 border-l-[#EA580C] bg-[#EA580C]/15 text-[#EFE9DD]'
-                      : 'border-[#D6BD9E]/15 border-l-transparent bg-[#0E0C0A] text-[#9B8F80] hover:text-[#EFE9DD]'
-                  }`}
-                >
-                  <div className="font-mono-tech truncate text-[10px] font-bold tracking-wider uppercase">
-                    {activeCrafter ? activeCrafter.name : 'SINGLE'}
-                  </div>
-                  <div className="font-mono-tech mt-0.5 text-[10px] opacity-80">
-                    {selectedCrafterActiveOrders.length} CLAIMED
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setBillScope('entire-queue')}
-                  className={`rounded-[2px] border border-l-[3px] px-2.5 py-2 text-left transition ${
+                  onClick={() => {
+                    userTouchedScopeRef.current = true;
+                    setBillScope('entire-queue');
+                  }}
+                  className={`rounded-[2px] border px-2.5 py-2 text-left transition ${
                     billScope === 'entire-queue'
-                      ? 'border-[#EA580C]/60 border-l-[#EA580C] bg-[#EA580C]/15 text-[#EFE9DD]'
-                      : 'border-[#D6BD9E]/15 border-l-transparent bg-[#0E0C0A] text-[#9B8F80] hover:text-[#EFE9DD]'
+                      ? 'border-[#C86428] bg-[#C86428]/18 text-[#E6E8EC]'
+                      : 'border-[#2B323E] bg-[#131519] text-[#8B929E] hover:border-[#525D70] hover:text-white'
                   }`}
                 >
                   <div className="font-mono-tech text-[10px] font-bold tracking-wider uppercase">
@@ -809,49 +865,45 @@ export function ClaimedMiningTab({
                 </button>
               </div>
 
-              <p className="rounded-[2px] border border-[#D6BD9E]/12 bg-[#0E0C0A] px-3 py-1.5 text-[11px] text-[#9B8F80]">
+              <p className="border border-[#2B323E] bg-[#131519] px-3 py-1.5 text-[11px] text-[#8B929E]">
                 {scopeExplanation}
               </p>
             </div>
 
             {miningBillRows.length === 0 ? (
-              <div className="mt-4 border border-dashed border-[#D6BD9E]/15 p-6 text-center font-mono-tech text-[11px] tracking-wider text-[#574E44] uppercase">
+              <div className="mt-4 border border-[#2B323E] bg-[#131519] p-6 text-center font-mono-tech text-[11px] tracking-wider text-[#6E7685] uppercase">
                 NO ACTIVE MATERIALS IN SCOPE.
               </div>
             ) : (
               <div className="mt-4 space-y-4">
                 <div>
-                  <div className="mb-2 flex items-center justify-between border-b border-[#EAB308]/35 pb-1">
-                    <h3 className="font-mono-tech text-[10px] font-bold tracking-widest text-[#FDE047] uppercase">
-                      HIGH-Q EXTRACTION // 800+Q
-                    </h3>
-                    <span className="font-mono-tech text-[10px] text-[#786D60]">
-                      [{highQualityRows.length}]
-                    </span>
+                  <div className="ref-strip-dark">
+                    <span className="text-[#F2A679]">// HIGH-Q EXTRACTION (800+Q)</span>
+                    <span>[{highQualityRows.length}]</span>
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="px-1">
                     {highQualityRows.length > 0 ? (
                       highQualityRows.map(renderBillRow)
                     ) : (
-                      <p className="font-mono-tech text-[11px] text-[#574E44]">NONE REQUIRED.</p>
+                      <p className="py-2 font-mono-tech text-[11px] text-[#5F6673]">
+                        NONE REQUIRED.
+                      </p>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <div className="mb-2 flex items-center justify-between border-b border-[#D6BD9E]/20 pb-1">
-                    <h3 className="font-mono-tech text-[10px] font-bold tracking-widest text-[#FDBA74] uppercase">
-                      LOW-Q STRUCTURAL // 500–800Q
-                    </h3>
-                    <span className="font-mono-tech text-[10px] text-[#786D60]">
-                      [{lowQualityRows.length}]
-                    </span>
+                  <div className="ref-strip-dark">
+                    <span className="text-[#DCE67A]">// LOW-Q STRUCTURAL (500–800Q)</span>
+                    <span>[{lowQualityRows.length}]</span>
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="px-1">
                     {lowQualityRows.length > 0 ? (
                       lowQualityRows.map(renderBillRow)
                     ) : (
-                      <p className="font-mono-tech text-[11px] text-[#574E44]">NONE REQUIRED.</p>
+                      <p className="py-2 font-mono-tech text-[11px] text-[#5F6673]">
+                        NONE REQUIRED.
+                      </p>
                     )}
                   </div>
                 </div>
@@ -864,35 +916,34 @@ export function ClaimedMiningTab({
       {/* Mineral Mining Locations Popup (Stanton / Pyro / Nyx) */}
       {locationModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0907]/85 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#121316]/85 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label={`Where to mine ${locationModal.name}`}
           onClick={() => setLocationModal(null)}
         >
           <div
-            className="belt-panel w-full max-w-lg overflow-hidden"
+            className="ref-panel w-full max-w-lg overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="belt-hazard-stripe w-full" />
-            <div className="belt-bar">
-              <span className="text-[#EFE9DD]">MINERAL SURVEY // {locationModal.method}</span>
+            <div className="ref-strip">
+              <span>// MINERAL SURVEY · {locationModal.method}</span>
               <button
                 type="button"
                 onClick={() => setLocationModal(null)}
                 aria-label="Close"
-                className="belt-btn-ghost p-1"
+                className="ref-btn-steel p-1"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
             <div className="p-5">
-              <div className="border-b border-[#D6BD9E]/15 pb-3">
-                <h3 className="font-display text-2xl font-bold tracking-[0.08em] text-[#EFE9DD] uppercase">
+              <div className="border-b border-[#2B323E] pb-3">
+                <h3 className="font-display text-2xl font-medium tracking-[0.1em] text-[#E6E8EC] uppercase">
                   {locationModal.name}
                 </h3>
-                <p className="mt-1 text-xs text-[#B4A796]">{locationModal.tip}</p>
+                <p className="mt-1 text-xs text-[#A0A7B4]">{locationModal.tip}</p>
               </div>
 
               <div className="mt-4 space-y-2.5">
@@ -900,30 +951,30 @@ export function ClaimedMiningTab({
                   [
                     {
                       system: 'Stanton',
-                      accent: 'border-l-[#F97316] text-[#FDBA74]',
+                      accent: 'border-l-[#9DA938] text-[#DCE67A]',
                       spots: locationModal.stanton,
                     },
                     {
                       system: 'Pyro',
-                      accent: 'border-l-[#EAB308] text-[#FDE047]',
+                      accent: 'border-l-[#C86428] text-[#F2A679]',
                       spots: locationModal.pyro,
                     },
                     {
                       system: 'Nyx',
-                      accent: 'border-l-[#A3E635] text-[#BEF264]',
+                      accent: 'border-l-[#525D70] text-[#B8C0CC]',
                       spots: locationModal.nyx,
                     },
                   ] as const
                 ).map((sys) => (
                   <div
                     key={sys.system}
-                    className={`rounded-[2px] border border-[#D6BD9E]/15 border-l-[3px] bg-[#0E0C0A] p-3 ${sys.accent}`}
+                    className={`rounded-[2px] border border-[#2B323E] border-l-[3px] bg-[#131519] p-3 ${sys.accent}`}
                   >
                     <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-bold tracking-widest uppercase">
                       <MapPin className="h-3.5 w-3.5" />
                       <span>{sys.system} SYSTEM</span>
                     </div>
-                    <ul className="mt-1.5 space-y-1 text-xs text-[#EFE9DD]">
+                    <ul className="mt-1.5 space-y-1 text-xs text-[#E6E8EC]">
                       {sys.spots.map((spot) => (
                         <li key={spot} className="flex items-start gap-2">
                           <span className="mt-1.5 h-1 w-1 shrink-0 bg-current opacity-70" />

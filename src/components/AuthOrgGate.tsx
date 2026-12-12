@@ -96,16 +96,15 @@ export function AuthOrgGate({
   }
 
   const content = !signedInUsername ? (
-    <div className="belt-panel relative w-full max-w-md overflow-hidden">
-      <div className="belt-hazard-stripe w-full" />
-      <div className="belt-bar">
-        <span className="text-[#EFE9DD]">BELT-NET // DISCORD AUTH</span>
+    <div className="ref-panel relative w-full max-w-md overflow-hidden shadow-2xl">
+      <div className="ref-strip">
+        <span>// USER AUTHENTICATION</span>
         {isModal && onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="belt-btn-ghost p-1"
+            className="ref-btn-steel p-1"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -113,11 +112,11 @@ export function AuthOrgGate({
       </div>
       <div className="p-6">
         <div className="text-center">
-          <h1 className="font-display text-3xl font-bold tracking-[0.14em] text-[#EFE9DD] uppercase">
+          <h1 className="font-display text-2xl font-semibold tracking-[0.16em] text-[#E6E8EC] uppercase">
             OrgForge
           </h1>
-          <p className="mt-1.5 text-xs text-[#9B8F80]">
-            Star Citizen Crew Crafting, Blueprint Logbook &amp; Mining Ops
+          <p className="mt-1.5 text-xs text-[#8B929E]">
+            Star Citizen Production, Blueprint Logbook &amp; Mining Ops
           </p>
         </div>
 
@@ -197,9 +196,9 @@ export function AuthOrgGate({
             <button
               type="submit"
               disabled={busy}
-              className="belt-btn-rust font-mono-tech w-full px-4 py-2.5 text-[11px] tracking-wider uppercase disabled:opacity-60"
+              className="ref-btn-olive font-mono-tech w-full px-4 py-2.5 text-[11px] tracking-wider uppercase disabled:opacity-60"
             >
-              {busy ? 'CONNECTING...' : 'CONTINUE (LOCAL PREVIEW)'}
+              {busy ? 'PROCESSING...' : 'CONTINUE (LOCAL PREVIEW)'}
             </button>
           </form>
         </div>

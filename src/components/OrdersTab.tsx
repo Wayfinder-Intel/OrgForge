@@ -1,8 +1,10 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Bookmark,
   Building2,
   Check,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   LayoutGrid,
   List,
@@ -20,6 +22,7 @@ import type {
   OrderQualityPreference,
   WishlistEntry,
 } from '../types/ops';
+import { ComponentWireframe } from './ComponentWireframe';
 import { CrafterRankBadge } from './CrafterRankBadge';
 import { StatusBadge } from './StatusPipeline';
 import { formatBlueprintMeta } from '../utils/blueprintCopy';
@@ -110,7 +113,7 @@ export function OrdersTab({
   // Highlighted blueprint (starts empty so nothing is pre-selected)
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
-  const [qualityPreference, setQualityPreference] = useState<OrderQualityPreference>('Standard');
+  const [qualityPreference, setQualityPreference] = useState<OrderQualityPreference>('High-Q (800+q)');
   const [reason, setReason] = useState('');
   const [confirmingOrderId, setConfirmingOrderId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -126,6 +129,10 @@ export function OrdersTab({
   // Removing own order
   const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
 
+  // Latest added org blueprints hero carousel
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+
   const holdersByBlueprint = useMemo(() => {
     const map = new Map<string, MinerProfile[]>();
     for (const item of catalog) {
@@ -138,6 +145,58 @@ export function OrdersTab({
     }
     return map;
   }, [catalog, miners]);
+
+  const recentOrgBlueprints = useMemo(() => {
+    const catalogById = new Map(catalog.map((item) => [item.id, item]));
+    const sortedMiners = [...miners].sort(
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    );
+    const seen = new Set<string>();
+    const entries: {
+      blueprint: BlueprintItem;
+      loggedBy: string;
+      updatedAt: string;
+      holderCount: number;
+    }[] = [];
+
+    for (const miner of sortedMiners) {
+      // Newly synced BPs are appended to the end of blueprintIds, so iterate in reverse
+      for (let i = miner.blueprintIds.length - 1; i >= 0; i -= 1) {
+        const bpId = miner.blueprintIds[i];
+        if (seen.has(bpId)) continue;
+        const bp = catalogById.get(bpId);
+        if (!bp) continue;
+        seen.add(bpId);
+        entries.push({
+          blueprint: bp,
+          loggedBy: miner.name,
+          updatedAt: miner.updatedAt,
+          holderCount: holdersByBlueprint.get(bpId)?.length ?? 1,
+        });
+        if (entries.length >= 6) return entries;
+      }
+    }
+    return entries;
+  }, [catalog, miners, holdersByBlueprint]);
+
+  useEffect(() => {
+    if (heroIndex >= recentOrgBlueprints.length && recentOrgBlueprints.length > 0) {
+      setHeroIndex(0);
+    }
+  }, [heroIndex, recentOrgBlueprints.length]);
+
+  useEffect(() => {
+    if (heroPaused || recentOrgBlueprints.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setHeroIndex((prev) => (prev + 1) % recentOrgBlueprints.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [heroPaused, recentOrgBlueprints.length]);
+
+  const activeHeroEntry =
+    recentOrgBlueprints.length > 0
+      ? recentOrgBlueprints[heroIndex % recentOrgBlueprints.length]
+      : null;
 
   const craftableCatalog = useMemo(
     () => catalog.filter((item) => (holdersByBlueprint.get(item.id)?.length ?? 0) > 0),
@@ -283,7 +342,7 @@ export function OrdersTab({
       setOrderScope('mine');
       setSelectedBlueprintId('');
       setQuantity(1);
-      setQualityPreference('Standard');
+      setQualityPreference('High-Q (800+q)');
       setReason('');
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Failed to submit order.');
@@ -335,17 +394,33 @@ export function OrdersTab({
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Left: Craftable Master Blueprint Catalog Browser */}
       <section className="space-y-4 lg:col-span-7">
-        <div className="belt-panel overflow-hidden">
-          <div className="belt-bar">
-            <span className="flex items-center gap-2 text-[#EFE9DD]">
-              <span className="belt-led bg-[#EA580C]" />
-              SCHEMATICS MANIFEST
-            </span>
-            <div className="flex items-center gap-3">
-              <span className="text-[#EAB308]">
-                {filteredCatalog.length} / {catalog.length}
+        <div className="relative border border-[#525D70]/70 bg-[#17191E]">
+          {/* Subtle steel corner anchors matching SETUP & NEW */}
+          <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B8C0CC]/80" />
+          <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B8C0CC]/80" />
+          <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B8C0CC]/80" />
+          <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B8C0CC]/80" />
+
+          {/* Unified Top Header matching SETUP & NEW */}
+          <div className="px-4 pt-3.5 pb-2">
+            <div className="flex items-center gap-3.5">
+              <div className="ref-hatch-steel h-3.5 flex-1" />
+              <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#F0F2F5] uppercase">
+                SCHEMATIC CATALOG
               </span>
-              <div className="inline-flex border border-[#D6BD9E]/20 bg-[#0B0907]">
+            </div>
+            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
+              <span>PRODUCTION INDEX</span>
+              <span>
+                {filteredCatalog.length} / {catalog.length} SCHEMATICS
+              </span>
+            </div>
+          </div>
+
+          <div className="ref-strip">
+            <span>// FILTER &amp; DISPLAY</span>
+            <div className="flex items-center gap-3">
+              <div className="inline-flex border border-[#525D70] bg-[#121316]">
                 <button
                   type="button"
                   onClick={() => setLayout('tile')}
@@ -353,8 +428,8 @@ export function OrdersTab({
                   title="Tile view"
                   className={`inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase transition ${
                     layout === 'tile'
-                      ? 'bg-[#EA580C] text-[#0B0907]'
-                      : 'text-[#9B8F80] hover:text-[#EFE9DD]'
+                      ? 'bg-[#9DA938] text-[#121316]'
+                      : 'text-[#8B929E] hover:text-white'
                   }`}
                 >
                   <LayoutGrid className="h-3 w-3" />
@@ -365,16 +440,17 @@ export function OrdersTab({
                   onClick={() => setLayout('list')}
                   aria-label="List view"
                   title="List view"
-                  className={`inline-flex items-center gap-1 border-l border-[#D6BD9E]/20 px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase transition ${
+                  className={`inline-flex items-center gap-1 border-l border-[#525D70] px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase transition ${
                     layout === 'list'
-                      ? 'bg-[#EA580C] text-[#0B0907]'
-                      : 'text-[#9B8F80] hover:text-[#EFE9DD]'
+                      ? 'bg-[#9DA938] text-[#121316]'
+                      : 'text-[#8B929E] hover:text-white'
                   }`}
                 >
                   <List className="h-3 w-3" />
                   <span>LIST</span>
                 </button>
               </div>
+              <span className="text-[#B8C0CC]">01</span>
             </div>
           </div>
 
@@ -382,17 +458,17 @@ export function OrdersTab({
             {/* Search + Category Strip */}
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#786D60]" />
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6E7685]" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search schematics, class, or hull..."
-                  className="belt-input w-full py-1.5 pr-3 pl-8 text-xs placeholder:text-[#574E44]"
+                  className="ref-input w-full py-1.5 pr-3 pl-8 text-xs placeholder:text-[#5F6673]"
                 />
               </div>
 
-              <div className="flex flex-wrap border border-[#D6BD9E]/18 bg-[#0C0A08]">
+              <div className="flex flex-wrap border border-[#3B4352] bg-[#121316]">
                 {CATEGORY_GROUPS.map((group, idx) => (
                   <button
                     key={group}
@@ -401,12 +477,12 @@ export function OrdersTab({
                       setCategoryGroup(group);
                       setSubCategory('All');
                     }}
-                    className={`font-mono-tech px-2.5 py-1.5 text-[10px] font-bold tracking-wider uppercase transition ${
-                      idx > 0 ? 'border-l border-[#D6BD9E]/15' : ''
+                    className={`font-mono-tech px-2.5 py-1.5 text-[10px] font-semibold tracking-wider uppercase transition ${
+                      idx > 0 ? 'border-l border-[#3B4352]' : ''
                     } ${
                       categoryGroup === group
-                        ? 'bg-[#EA580C] text-[#0B0907]'
-                        : 'text-[#9B8F80] hover:bg-[#1C1713] hover:text-[#EFE9DD]'
+                        ? 'bg-[#3B4352] text-white'
+                        : 'text-[#8B929E] hover:bg-[#1E222B] hover:text-[#E6E8EC]'
                     }`}
                   >
                     {group}
@@ -416,7 +492,7 @@ export function OrdersTab({
             </div>
 
             {/* Availability + Sub-category Row */}
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#D6BD9E]/12 pt-2.5">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#2B323E] pt-2.5">
               {!isGuestBrowse ? (
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
@@ -436,11 +512,11 @@ export function OrdersTab({
                       className={`font-mono-tech rounded-[2px] border px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase transition ${
                         availabilityFilter === f.id
                           ? f.id === 'craftable'
-                            ? 'border-[#A3E635] bg-[#84CC16]/20 text-[#D9F99D]'
+                            ? 'border-[#9DA938] bg-[#9DA938] text-[#121316]'
                             : f.id === 'unowned'
-                              ? 'border-[#EAB308] bg-[#EAB308]/15 text-[#FEF08A]'
-                              : 'border-[#EA580C] bg-[#EA580C]/20 text-[#FED7AA]'
-                          : 'border-[#D6BD9E]/15 bg-[#0C0A08] text-[#9B8F80] hover:text-[#EFE9DD]'
+                              ? 'border-[#C86428] bg-[#C86428] text-[#121316]'
+                              : 'border-[#525D70] bg-[#3B4352] text-white'
+                          : 'border-[#2B323E] bg-[#121316] text-[#8B929E] hover:text-white'
                       }`}
                     >
                       {f.label}
@@ -448,8 +524,8 @@ export function OrdersTab({
                   ))}
                 </div>
               ) : (
-                <span className="font-mono-tech text-[10px] tracking-wider text-[#786D60] uppercase">
-                  SELECT ANY SCHEMATIC TO INSPECT MATERIALS
+                <span className="font-mono-tech text-[10px] tracking-wider text-[#6E7685] uppercase">
+                  SELECT SCHEMATIC TO INSPECT MATERIAL YIELD
                 </span>
               )}
 
@@ -457,7 +533,7 @@ export function OrdersTab({
                 <div className="flex items-center gap-1.5">
                   <label
                     htmlFor="sub-category-select"
-                    className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#786D60] uppercase"
+                    className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#6E7685] uppercase"
                   >
                     CLASS:
                   </label>
@@ -465,13 +541,13 @@ export function OrdersTab({
                     id="sub-category-select"
                     value={subCategory}
                     onChange={(e) => setSubCategory(e.target.value)}
-                    className="belt-input font-mono-tech px-2 py-1 text-[10px] tracking-wider text-[#EFE9DD] uppercase"
+                    className="ref-input font-mono-tech px-2 py-1 text-[10px] tracking-wider text-[#E6E8EC] uppercase"
                   >
-                    <option value="All" className="bg-[#0B0907]">
+                    <option value="All" className="bg-[#121316]">
                       ALL CLASSES
                     </option>
                     {availableSubCategories.map(([sub, count]) => (
-                      <option key={sub} value={sub} className="bg-[#0B0907]">
+                      <option key={sub} value={sub} className="bg-[#121316]">
                         {sub} ({count})
                       </option>
                     ))}
@@ -482,9 +558,9 @@ export function OrdersTab({
           </div>
         </div>
 
-        {/* Blueprint Results — HIGH CONTRAST Owned vs Unowned */}
+        {/* Blueprint Results — Authentic SC Refinery Olive vs Graphite Contrast */}
         {filteredCatalog.length === 0 ? (
-          <div className="belt-panel border-dashed p-8 text-center font-mono-tech text-xs tracking-wider text-[#786D60] uppercase">
+          <div className="ref-panel p-8 text-center font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
             NO SCHEMATICS MATCH QUERY.
           </div>
         ) : layout === 'tile' ? (
@@ -498,15 +574,15 @@ export function OrdersTab({
 
               const cardClass = isGuestBrowse
                 ? isSelected
-                  ? 'belt-bp-owned-selected'
-                  : 'belt-panel border-l-[3px] border-l-[#EA580C]/70 hover:border-[#EA580C]/60'
+                  ? 'ref-bp-owned-selected'
+                  : 'ref-panel border-l-[3px] border-l-[#C86428]/70 hover:border-[#C86428]'
                 : hasHolders
                   ? isSelected
-                    ? 'belt-bp-owned-selected'
-                    : 'belt-bp-owned'
+                    ? 'ref-bp-owned-selected'
+                    : 'ref-bp-owned'
                   : isSelected
-                    ? 'belt-bp-unowned-selected'
-                    : 'belt-bp-unowned';
+                    ? 'ref-bp-unowned-selected'
+                    : 'ref-bp-unowned';
 
               return (
                 <article
@@ -523,29 +599,29 @@ export function OrdersTab({
                   className={`flex cursor-pointer flex-col justify-between p-3.5 text-left transition duration-150 ${cardClass}`}
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2 border-b border-[#D6BD9E]/12 pb-2">
+                    <div className="flex items-center justify-between gap-2 border-b border-[#2B323E] pb-2">
                       <span
                         className={`font-mono-tech truncate text-[10px] tracking-wider uppercase ${
-                          hasHolders || isGuestBrowse ? 'text-[#C8BBA8]' : 'text-[#574E44]'
+                          hasHolders || isGuestBrowse ? 'text-[#B8C0CC]' : 'text-[#5F6673]'
                         }`}
                       >
                         {formatBlueprintMeta(item)}
                       </span>
                       {!isGuestBrowse &&
                         (hasHolders ? (
-                          <span className="font-mono-tech inline-flex shrink-0 items-center gap-1 rounded-[2px] bg-[#84CC16] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#0B0907] uppercase">
+                          <span className="font-mono-tech inline-flex shrink-0 items-center gap-1 rounded-[2px] bg-[#9DA938] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#121316] uppercase">
                             OWNED · {holders.length}
                           </span>
                         ) : (
-                          <span className="font-mono-tech inline-flex shrink-0 items-center rounded-[2px] border border-[#574E44]/50 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-[#6E6357] uppercase">
+                          <span className="font-mono-tech inline-flex shrink-0 items-center rounded-[2px] border border-[#353B47] px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-[#6E7685] uppercase">
                             UNOWNED
                           </span>
                         ))}
                     </div>
 
                     <h3
-                      className={`font-display mt-2 text-lg font-bold tracking-[0.06em] uppercase ${
-                        hasHolders || isGuestBrowse ? 'text-[#F5EFE6]' : 'text-[#8C8073]'
+                      className={`font-display mt-2 text-base font-semibold tracking-[0.08em] uppercase ${
+                        hasHolders || isGuestBrowse ? 'text-[#F0F2F5]' : 'text-[#7C828D]'
                       }`}
                     >
                       {item.name}
@@ -553,34 +629,37 @@ export function OrdersTab({
 
                     <p
                       className={`mt-1 text-xs leading-relaxed ${
-                        hasHolders || isGuestBrowse ? 'text-[#B4A796]' : 'text-[#665C51]'
+                        hasHolders || isGuestBrowse ? 'text-[#A0A7B4]' : 'text-[#5F6673]'
                       }`}
                     >
                       {item.description}
                     </p>
 
                     {!isGuestBrowse && hasHolders && (
-                      <p className="font-mono-tech mt-2 truncate text-[10px] text-[#A3E635]/90">
-                        CREW: <span className="text-[#EFE9DD]">{holders.map((h) => h.name).join(', ')}</span>
+                      <p className="font-mono-tech mt-2 truncate text-[10px] text-[#9DA938]">
+                        HOLDERS:{' '}
+                        <span className="text-[#E6E8EC]">
+                          {holders.map((h) => h.name).join(', ')}
+                        </span>
                       </p>
                     )}
 
                     {item.recommendedFor.length > 0 && (
                       <p
                         className={`mt-1.5 text-[11px] ${
-                          hasHolders || isGuestBrowse ? 'text-[#8C8073]' : 'text-[#574E44]'
+                          hasHolders || isGuestBrowse ? 'text-[#7C8594]' : 'text-[#545B66]'
                         }`}
                       >
-                        <span className="font-mono-tech text-[9px] font-bold tracking-wider uppercase">
-                          FIT //
+                        <span className="font-mono-tech text-[9px] font-semibold tracking-wider uppercase">
+                          // FIT
                         </span>{' '}
                         {item.recommendedFor.join(', ')}
                       </p>
                     )}
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-[#D6BD9E]/12 pt-2.5">
-                    <div className="font-mono-tech flex items-center gap-2 text-[10px] tracking-wider text-[#6E6357] uppercase">
+                  <div className="mt-3 flex items-center justify-between border-t border-[#2B323E] pt-2.5">
+                    <div className="font-mono-tech flex items-center gap-2 text-[10px] tracking-wider text-[#6E7685] uppercase">
                       {!hasHolders ? (
                         <>
                           <span>{wishCount > 0 ? `${wishCount} WANTED` : 'NO HOLDER'}</span>
@@ -589,14 +668,14 @@ export function OrdersTab({
                             target="_blank"
                             rel="noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-0.5 text-[#9B8F80] hover:text-[#F97316]"
+                            className="inline-flex items-center gap-0.5 text-[#8B929E] hover:text-[#C86428]"
                           >
                             <span>SCMDB</span>
                             <ExternalLink className="h-2.5 w-2.5" />
                           </a>
                         </>
                       ) : (
-                        <span className="text-[#9B8F80]">
+                        <span className="text-[#8B929E]">
                           {item.recipe.length > 0
                             ? `${item.recipe.length} MAT ${item.recipe.length === 1 ? 'SLOT' : 'SLOTS'}`
                             : 'RECIPE TBD'}
@@ -611,8 +690,8 @@ export function OrdersTab({
                           e.stopPropagation();
                           handleHighlightBlueprint(item);
                         }}
-                        className={`font-mono-tech px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase transition ${
-                          isSelected ? 'belt-btn-lime' : 'belt-btn-rust'
+                        className={`font-mono-tech px-2.5 py-0.5 text-[10px] tracking-wider uppercase transition ${
+                          isSelected ? 'ref-btn-olive' : 'ref-btn-steel'
                         }`}
                       >
                         {isSelected ? 'SELECTED' : 'ORDER'}
@@ -624,8 +703,8 @@ export function OrdersTab({
                           e.stopPropagation();
                           handleHighlightBlueprint(item);
                         }}
-                        className={`font-mono-tech inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase transition ${
-                          isSelected || alreadyWishlisted ? 'belt-btn-ochre' : 'belt-btn-ghost'
+                        className={`font-mono-tech inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] tracking-wider uppercase transition ${
+                          isSelected || alreadyWishlisted ? 'ref-btn-orange' : 'ref-btn-steel'
                         }`}
                       >
                         {alreadyWishlisted ? (
@@ -647,8 +726,8 @@ export function OrdersTab({
             })}
           </div>
         ) : (
-          <div className="belt-panel overflow-hidden">
-            <div className="divide-y divide-[#D6BD9E]/12">
+          <div className="ref-panel overflow-hidden">
+            <div className="divide-y divide-[#2B323E]">
               {filteredCatalog.map((item) => {
                 const holders = holdersByBlueprint.get(item.id) ?? [];
                 const hasHolders = holders.length > 0;
@@ -670,44 +749,47 @@ export function OrdersTab({
                     className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 border-l-[3px] px-3.5 py-2.5 transition ${
                       hasHolders
                         ? isSelected
-                          ? 'border-l-[#A3E635] bg-[#84CC16]/12'
-                          : 'border-l-[#A3E635] bg-[#181410] hover:bg-[#201A14]'
+                          ? 'border-l-[#B5C244] bg-[#9DA938]/14'
+                          : 'border-l-[#9DA938] bg-[#1B1E24] hover:bg-[#22262E]'
                         : isSelected
-                          ? 'border-l-[#EAB308] bg-[#EAB308]/10'
-                          : 'border-l-[#3E372F] bg-[#0D0B09] opacity-70 hover:opacity-100'
+                          ? 'border-l-[#C86428] bg-[#C86428]/12'
+                          : 'border-l-[#353B47] bg-[#131519] opacity-75 hover:opacity-100'
                     }`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`font-display text-base font-bold tracking-[0.06em] uppercase ${
-                            hasHolders ? 'text-[#F5EFE6]' : 'text-[#8C8073]'
-                          }`}
-                        >
-                          {item.name}
-                        </span>
-                        <span className="font-mono-tech text-[10px] tracking-wider text-[#786D60] uppercase">
-                          {formatBlueprintMeta(item)}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-[#9B8F80]">
-                        {item.description}
-                        {item.recommendedFor.length > 0 && (
-                          <span className="text-[#574E44]">
-                            {' '}
-                            // {item.recommendedFor.join(', ')}
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <ComponentWireframe item={item} size="list" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`font-display text-sm font-semibold tracking-[0.06em] uppercase ${
+                              hasHolders ? 'text-[#F0F2F5]' : 'text-[#7C828D]'
+                            }`}
+                          >
+                            {item.name}
                           </span>
-                        )}
-                      </p>
+                          <span className="font-mono-tech text-[10px] tracking-wider text-[#6E7685] uppercase">
+                            {formatBlueprintMeta(item)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-[#8B929E]">
+                          {item.description}
+                          {item.recommendedFor.length > 0 && (
+                            <span className="text-[#5F6673]">
+                              {' '}
+                              // {item.recommendedFor.join(', ')}
+                            </span>
+                          )}
+                        </p>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-3">
                       {hasHolders ? (
-                        <span className="font-mono-tech rounded-[2px] bg-[#84CC16]/15 px-2 py-0.5 text-[10px] font-bold text-[#BEF264] uppercase">
+                        <span className="font-mono-tech rounded-[2px] bg-[#9DA938]/20 px-2 py-0.5 text-[10px] font-bold text-[#DCE67A] uppercase">
                           {holders.map((h) => h.name).join(', ')}
                         </span>
                       ) : (
-                        <span className="font-mono-tech text-[10px] text-[#574E44] uppercase">
+                        <span className="font-mono-tech text-[10px] text-[#5F6673] uppercase">
                           UNOWNED
                         </span>
                       )}
@@ -719,8 +801,8 @@ export function OrdersTab({
                             e.stopPropagation();
                             handleHighlightBlueprint(item);
                           }}
-                          className={`font-mono-tech px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                            isSelected ? 'belt-btn-lime' : 'belt-btn-rust'
+                          className={`font-mono-tech px-2.5 py-0.5 text-[10px] tracking-wider uppercase ${
+                            isSelected ? 'ref-btn-olive' : 'ref-btn-steel'
                           }`}
                         >
                           {isSelected ? 'SELECTED' : 'ORDER'}
@@ -732,8 +814,8 @@ export function OrdersTab({
                             e.stopPropagation();
                             handleHighlightBlueprint(item);
                           }}
-                          className={`font-mono-tech px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                            isSelected || alreadyWishlisted ? 'belt-btn-ochre' : 'belt-btn-ghost'
+                          className={`font-mono-tech px-2.5 py-0.5 text-[10px] tracking-wider uppercase ${
+                            isSelected || alreadyWishlisted ? 'ref-btn-orange' : 'ref-btn-steel'
                           }`}
                         >
                           {alreadyWishlisted ? 'TRACKED' : isSelected ? 'SELECTED' : 'WISHLIST'}
@@ -748,152 +830,156 @@ export function OrdersTab({
         )}
       </section>
 
-      {/* Right: Fabrication Dispatch Terminal + Queue */}
+      {/* Right: Cohesive SC Production Work-Order Setup Console (modeled on ARC-L2 SETUP) */}
       <aside className="space-y-4 lg:col-span-5">
-        <div className="belt-panel overflow-hidden">
-          <div className="belt-hazard-stripe w-full" />
-          <div className="belt-bar">
-            <span className="text-[#EFE9DD]">
-              {isGuestBrowse
-                ? 'SCHEMATIC INSPECTOR'
-                : isWishlistMode && selectedBlueprint
-                  ? 'WISHLIST REQUEST'
-                  : 'FABRICATION DISPATCH'}
-            </span>
-            {!isGuestBrowse && !isWishlistMode && (
-              <span className="text-[#F97316]">OPR // {currentUsername}</span>
-            )}
+        <div className="relative border border-[#9AA2AF]/75 bg-[#15171C] shadow-[0_0_0_1px_rgba(230,232,236,0.08),0_12px_28px_rgba(0,0,0,0.45)]">
+          {/* Signature crisp white corner ticks framing the whole module as ONE cohesive unit */}
+          <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-white" />
+          <span className="pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 border-white" />
+          <span className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b-2 border-l-2 border-white" />
+          <span className="pointer-events-none absolute -right-px -bottom-px h-3 w-3 border-r-2 border-b-2 border-white" />
+
+          {/* Unified Top Header */}
+          <div className="px-4 pt-3.5 pb-2">
+            <div className="flex items-center gap-3.5">
+              <div
+                className={`h-3.5 flex-1 ${
+                  isWishlistMode && selectedBlueprint ? 'ref-hatch-crimson' : 'ref-hatch-orange'
+                }`}
+              />
+              <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#F0F2F5] uppercase">
+                {isGuestBrowse
+                  ? 'INSPECT'
+                  : isWishlistMode && selectedBlueprint
+                    ? 'WISHLIST'
+                    : 'SETUP'}
+              </span>
+            </div>
+            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
+              <span>
+                {isGuestBrowse
+                  ? 'SCHEMATIC INSPECTOR'
+                  : isWishlistMode && selectedBlueprint
+                    ? 'UNOWNED TARGET'
+                    : 'WORK ORDER'}
+              </span>
+              {!isGuestBrowse && <span>OPR // {currentUsername}</span>}
+            </div>
           </div>
 
-          <div className="p-4">
-            {isGuestBrowse ? (
-              <div className="space-y-4">
+          {isGuestBrowse ? (
+            <div>
+              <div className="ref-strip">
+                <span>// SCHEMATIC DETAILS</span>
+                <span>01</span>
+              </div>
+              <div className="space-y-4 p-4">
                 {selectedBlueprint ? (
-                  <div className="rounded-[2px] border border-[#D6BD9E]/18 bg-[#0E0C0A] p-3.5 text-xs">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-display text-lg font-bold tracking-[0.06em] text-[#EFE9DD] uppercase">
+                  <div className="space-y-3 text-xs">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-display text-base font-semibold tracking-[0.08em] text-[#E6E8EC] uppercase">
                           {selectedBlueprint.name}
                         </div>
-                        <div className="font-mono-tech mt-0.5 text-[10px] tracking-wider text-[#F97316] uppercase">
+                        <div className="font-mono-tech mt-0.5 text-[10px] tracking-wider text-[#C86428] uppercase">
                           {formatBlueprintMeta(selectedBlueprint)}
                         </div>
+                        <p className="mt-2 leading-relaxed text-[#A0A7B4]">
+                          {selectedBlueprint.description}
+                        </p>
                       </div>
-                      <a
-                        href="https://scmdb.net/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-mono-tech inline-flex items-center gap-0.5 text-[10px] text-[#9B8F80] hover:text-[#F97316]"
-                      >
-                        <span>SCMDB</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
+                      <ComponentWireframe item={selectedBlueprint} />
                     </div>
-                    <p className="mt-2 leading-relaxed text-[#B4A796]">
-                      {selectedBlueprint.description}
-                    </p>
-                    <div className="mt-3 border-t border-[#D6BD9E]/12 pt-2.5">
-                      <div className="font-mono-tech mb-1.5 text-[10px] font-bold tracking-widest text-[#9B8F80] uppercase">
-                        MATERIAL SLOTS
+                    <div className="border-t border-[#2B323E] pt-2.5">
+                      <div className="font-mono-tech mb-1.5 flex justify-between text-[10px] text-[#8B929E] uppercase">
+                        <span>MATERIAL</span>
+                        <span>REQUIRED</span>
                       </div>
                       {selectedBlueprint.recipe.length > 0 ? (
-                        <ul className="divide-y divide-[#D6BD9E]/10">
+                        <ul className="divide-y divide-[#252A34]">
                           {selectedBlueprint.recipe.map((slot, idx) => (
                             <li
                               key={`${slot.slotName}-${idx}`}
-                              className="flex items-center justify-between py-1 text-[#EFE9DD]"
+                              className="flex items-center justify-between py-1.5 text-[#E6E8EC]"
                             >
-                              <span>
+                              <span className="font-mono-tech text-[11px] uppercase">
                                 {slot.material}{' '}
-                                <span className="font-mono-tech text-[10px] text-[#786D60]">
-                                  [{slot.slotName}]
+                                <span className="text-[10px] text-[#6E7685]">
+                                  ({slot.slotName})
                                 </span>
                               </span>
-                              <span className="font-mono-tech font-bold text-[#EAB308]">
+                              <span className="font-mono-tech text-[11px] font-semibold text-[#DCE67A]">
                                 {slot.amount} {slot.unit}
                               </span>
                             </li>
                           ))}
                         </ul>
                       ) : (
-                        <p className="font-mono-tech text-[11px] text-[#574E44]">UNKNOWN</p>
+                        <p className="font-mono-tech text-[11px] text-[#5F6673]">UNKNOWN</p>
                       )}
                     </div>
                   </div>
                 ) : (
                   <div>
-                    <h2 className="font-display text-lg font-bold tracking-[0.08em] text-[#EFE9DD] uppercase">
-                      Place Crafting Orders with Your Crew
+                    <h2 className="font-display text-base font-semibold tracking-[0.1em] text-[#E6E8EC] uppercase">
+                      Place Crafting Orders with Your Org
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-[#9B8F80]">
-                      Select any schematic on the left to inspect its material slots. Link Discord
-                      and join your crew to see owned blueprints, submit orders, and pull mining
-                      manifests.
+                    <p className="mt-1 text-xs leading-relaxed text-[#8B929E]">
+                      Select any schematic on the left to inspect required materials. Sign in with
+                      Discord and link your org to view owned blueprints and setup work orders.
                     </p>
                   </div>
                 )}
 
                 {!currentUsername ? (
-                  <div className="rounded-[2px] border border-[#D6BD9E]/15 bg-[#0E0C0A] px-3 py-2.5 text-center font-mono-tech text-[10px] tracking-wider text-[#9B8F80] uppercase">
-                    USE <span className="font-bold text-[#F97316]">LINK DISCORD</span> ABOVE TO
-                    CONNECT YOUR CREW
+                  <div className="border border-[#2B323E] bg-[#111317] px-3 py-2.5 text-center font-mono-tech text-[10px] tracking-wider text-[#8B929E] uppercase">
+                    SELECT <span className="font-bold text-[#9DA938]">SIGN IN</span> ABOVE TO LINK
+                    YOUR ORG
                   </div>
                 ) : (
-                  <div className="border-t border-[#D6BD9E]/12 pt-3">
-                    <button
-                      type="button"
-                      onClick={onOpenOrgModal}
-                      className="belt-btn-rust font-mono-tech flex w-full items-center justify-center gap-2 px-4 py-2 text-xs tracking-wider uppercase"
-                    >
-                      <Building2 className="h-4 w-4" />
-                      <span>Join or Create Crew</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : isWishlistMode && selectedBlueprint ? (
-              <div>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Bookmark className="h-4 w-4 text-[#EAB308]" />
-                    <h2 className="font-display text-base font-bold tracking-[0.08em] text-[#EFE9DD] uppercase">
-                      Wishlist Schematic
-                    </h2>
-                  </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedBlueprintId('')}
-                    className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#9B8F80] uppercase hover:text-[#EFE9DD]"
+                    onClick={onOpenOrgModal}
+                    className="ref-btn-olive font-mono-tech flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs tracking-wider uppercase"
                   >
-                    ← Back
+                    <Building2 className="h-4 w-4" />
+                    <span>Join or Create Org</span>
                   </button>
-                </div>
-
-                <div className="rounded-[2px] border border-[#EAB308]/35 bg-[#0E0C0A] p-3 text-xs">
-                  <div className="font-display text-base font-bold tracking-[0.06em] text-[#EFE9DD] uppercase">
-                    {selectedBlueprint.name}
-                  </div>
-                  <div className="font-mono-tech mt-0.5 text-[10px] tracking-wider text-[#EAB308] uppercase">
-                    {formatBlueprintMeta(selectedBlueprint)} · UNOWNED
-                  </div>
-                  {selectedBlueprint.sourceHint && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#D6BD9E]/12 pt-2 text-[#FDBA74]">
-                      <span>Acquire via: {selectedBlueprint.sourceHint}</span>
-                      <a
-                        href="https://scmdb.net/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-mono-tech inline-flex items-center gap-0.5 text-[10px] text-[#9B8F80] hover:text-[#F97316]"
-                      >
-                        <span>SCMDB</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
+                )}
+              </div>
+            </div>
+          ) : isWishlistMode && selectedBlueprint ? (
+            <div>
+              <div className="ref-strip">
+                <span>// WISHLIST TARGET</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBlueprintId('')}
+                  className="text-[#E6E8EC] underline-offset-2 hover:text-[#DCE67A] hover:underline"
+                >
+                  ← BACK TO SETUP
+                </button>
+              </div>
+              <div className="p-4">
+                <div className="flex items-start justify-between gap-3 border-b border-[#2B323E] pb-3 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-display text-base font-semibold tracking-[0.06em] text-[#E6E8EC] uppercase">
+                      {selectedBlueprint.name}
                     </div>
-                  )}
+                    <div className="font-mono-tech mt-0.5 text-[10px] tracking-wider text-[#F2A679] uppercase">
+                      {formatBlueprintMeta(selectedBlueprint)} · UNOWNED
+                    </div>
+                    {selectedBlueprint.sourceHint && (
+                      <div className="mt-2 text-[#B8C0CC]">
+                        Acquire via: <span className="text-[#DCE67A]">{selectedBlueprint.sourceHint}</span>
+                      </div>
+                    )}
+                  </div>
+                  <ComponentWireframe item={selectedBlueprint} />
                 </div>
 
                 {userWishlistedIds.has(selectedBlueprint.id) ? (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#EAB308]/40 bg-[#EAB308]/12 px-3 py-2 text-xs text-[#FEF08A]">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-[#C86428] bg-[#C86428]/15 px-3 py-2 text-xs text-[#FFD7BE]">
                     <span>Already tracking {selectedBlueprint.name}.</span>
                     <button
                       type="button"
@@ -908,9 +994,9 @@ export function OrdersTab({
                     <div>
                       <label
                         htmlFor="wishlist-note"
-                        className="font-mono-tech mb-1 block text-[10px] font-semibold tracking-wider text-[#9B8F80] uppercase"
+                        className="font-mono-tech mb-1 block text-[10px] font-semibold tracking-wider text-[#8B929E] uppercase"
                       >
-                        Note <span className="text-[#574E44]">(Optional)</span>
+                        Note <span className="text-[#5F6673]">(Optional)</span>
                       </label>
                       <textarea
                         id="wishlist-note"
@@ -918,13 +1004,13 @@ export function OrdersTab({
                         value={wishlistNote}
                         onChange={(e) => setWishlistNote(e.target.value)}
                         placeholder="e.g. Stealth Sabre refit or Aaron Halo mining"
-                        className="belt-input w-full px-3 py-2 text-xs placeholder:text-[#574E44]"
+                        className="ref-input w-full px-3 py-2 text-xs placeholder:text-[#5F6673]"
                       />
                     </div>
 
                     {wishlistError && <p className="text-xs text-rose-300">{wishlistError}</p>}
                     {wishlistMessage && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#BEF264]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#DCE67A]">
                         <span>{wishlistMessage}</span>
                         <button
                           type="button"
@@ -939,74 +1025,82 @@ export function OrdersTab({
                     <button
                       type="submit"
                       disabled={submittingWishlist}
-                      className="belt-btn-ochre font-mono-tech w-full px-4 py-2 text-xs tracking-widest uppercase disabled:opacity-60"
+                      className="ref-btn-orange font-mono-tech w-full px-4 py-2.5 text-xs tracking-widest uppercase disabled:opacity-60"
                     >
                       {submittingWishlist ? 'LOGGING...' : 'ADD TO WISHLIST'}
                     </button>
                   </form>
                 )}
               </div>
-            ) : (
-              <div>
-                <form onSubmit={(e) => void handleOrderSubmit(e)} className="space-y-3">
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
-                    <div className="sm:col-span-3">
-                      <label
-                        htmlFor="order-item-select"
-                        className="font-mono-tech mb-1 block text-[10px] font-semibold tracking-wider text-[#9B8F80] uppercase"
-                      >
-                        Owned Schematic
-                      </label>
-                      <select
-                        id="order-item-select"
-                        value={
-                          selectedBlueprint && selectedHolders.length > 0
-                            ? selectedBlueprint.id
-                            : ''
-                        }
-                        onChange={(e) => setSelectedBlueprintId(e.target.value)}
-                        className="belt-input w-full px-2.5 py-2 text-xs"
-                      >
-                        <option value="" className="bg-[#0B0907]">
-                          — Select owned schematic —
-                        </option>
-                        {craftableCatalog.map((item) => (
-                          <option key={item.id} value={item.id} className="bg-[#0B0907]">
-                            {item.name} ({item.category})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+            </div>
+          ) : (
+            <form onSubmit={(e) => void handleOrderSubmit(e)}>
+              {/* Section 01: Schematic & Quantity */}
+              <div className="ref-strip">
+                <span>// SCHEMATIC &amp; QUANTITY</span>
+                <span>01</span>
+              </div>
 
-                    <div className="sm:col-span-1">
-                      <label
-                        htmlFor="order-qty"
-                        className="font-mono-tech mb-1 block text-[10px] font-semibold tracking-wider text-[#9B8F80] uppercase"
-                      >
-                        Qty
-                      </label>
-                      <input
-                        id="order-qty"
-                        type="number"
-                        min={1}
-                        max={50}
-                        value={quantity}
-                        onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                        className="belt-input font-mono-tech w-full px-2.5 py-2 text-xs"
-                      />
-                    </div>
+              <div className="space-y-2.5 p-4 pb-3.5">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+                  <div className="sm:col-span-3">
+                    <label
+                      htmlFor="order-item-select"
+                      className="font-mono-tech mb-1 block text-[10px] tracking-wider text-[#8B929E] uppercase"
+                    >
+                      Blueprint
+                    </label>
+                    <select
+                      id="order-item-select"
+                      value={
+                        selectedBlueprint && selectedHolders.length > 0
+                          ? selectedBlueprint.id
+                          : ''
+                      }
+                      onChange={(e) => setSelectedBlueprintId(e.target.value)}
+                      className="ref-selector w-full px-2.5 py-2 text-xs"
+                    >
+                      <option value="" className="bg-[#121316]">
+                        — Select owned schematic —
+                      </option>
+                      {craftableCatalog.map((item) => (
+                        <option key={item.id} value={item.id} className="bg-[#121316]">
+                          {item.name} ({item.category})
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
-                  {selectedBlueprint && selectedHolders.length > 0 && (
-                    <div className="rounded-[2px] border border-[#84CC16]/35 bg-[#0E0C0A] px-3 py-2 text-xs">
-                      <div className="flex flex-wrap items-center gap-1.5 text-[#9B8F80]">
-                        <span className="font-mono-tech text-[10px] font-bold tracking-wider text-[#A3E635] uppercase">
-                          BUILDERS:
-                        </span>
+                  <div className="sm:col-span-1">
+                    <label
+                      htmlFor="order-qty"
+                      className="font-mono-tech mb-1 block text-[10px] tracking-wider text-[#8B929E] uppercase"
+                    >
+                      Qty
+                    </label>
+                    <input
+                      id="order-qty"
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={quantity}
+                      onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                      className="ref-input font-mono-tech w-full px-2.5 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+
+                {selectedBlueprint && selectedHolders.length > 0 && (
+                  <div className="border-t border-[#2B323E] pt-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[#8B929E]">
+                      <span className="font-mono-tech text-[10px] tracking-wider uppercase">
+                        BUILDERS
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {selectedHolders.map((h) => (
                           <span
                             key={h.id}
-                            className="inline-flex items-center gap-1 text-[#EFE9DD]"
+                            className="inline-flex items-center gap-1 text-[#E6E8EC]"
                           >
                             <span>{h.name}</span>
                             <CrafterRankBadge
@@ -1015,121 +1109,275 @@ export function OrdersTab({
                           </span>
                         ))}
                       </div>
-                      <div className="font-mono-tech mt-1 border-t border-[#D6BD9E]/12 pt-1 text-[10px] text-[#FDE047]">
-                        {selectedBlueprint.recipe.length > 0
-                          ? selectedBlueprint.recipe
-                              .map((s) => `${s.amount} ${s.unit} ${s.material}`)
-                              .join(' · ')
-                          : 'RECIPE: UNKNOWN'}
-                      </div>
                     </div>
-                  )}
-
-                  <div>
-                    <span className="font-mono-tech mb-1 block text-[10px] font-semibold tracking-wider text-[#9B8F80] uppercase">
-                      Quality Grade
-                    </span>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {(['Standard', 'High-Q (800+q)'] as const).map((qOpt) => (
-                        <button
-                          key={qOpt}
-                          type="button"
-                          onClick={() => setQualityPreference(qOpt)}
-                          className={`font-mono-tech px-3 py-1.5 text-[10px] font-bold tracking-wider uppercase transition ${
-                            qualityPreference === qOpt
-                              ? qOpt === 'High-Q (800+q)'
-                                ? 'belt-btn-ochre'
-                                : 'belt-btn-rust'
-                              : 'belt-btn-ghost'
-                          }`}
-                        >
-                          {qOpt}
-                        </button>
-                      ))}
+                    <div className="font-mono-tech mt-1 text-[10px] text-[#9AA2AF]">
+                      {selectedBlueprint.recipe.length > 0
+                        ? selectedBlueprint.recipe
+                            .map((s) => `${s.amount} ${s.unit} ${s.material}`)
+                            .join(' · ')
+                        : 'RECIPE: UNKNOWN'}
                     </div>
                   </div>
-
-                  <div>
-                    <label
-                      htmlFor="order-justification"
-                      className="font-mono-tech mb-1 block text-[10px] font-semibold tracking-wider text-[#9B8F80] uppercase"
-                    >
-                      Job Note <span className="text-[#574E44]">(Required)</span>
-                    </label>
-                    <textarea
-                      id="order-justification"
-                      rows={2}
-                      required
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      placeholder="e.g. Hornet shield refit for Friday op"
-                      className="belt-input w-full px-3 py-2 text-xs placeholder:text-[#574E44]"
-                    />
-                  </div>
-
-                  {submitError && <p className="text-xs text-rose-300">{submitError}</p>}
-                  {submitMessage && <p className="text-xs text-[#BEF264]">{submitMessage}</p>}
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="belt-btn-rust font-mono-tech w-full px-4 py-2.5 text-xs tracking-widest uppercase disabled:opacity-60"
-                  >
-                    {submitting ? 'TRANSMITTING...' : 'TRANSMIT ORDER'}
-                  </button>
-                </form>
+                )}
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* Active Orders Queue */}
-        {!isGuestBrowse && (
-          <div className="belt-panel overflow-hidden">
-            <div className="belt-bar">
-              <span className="text-[#EFE9DD]">
-                {orderScope === 'mine' && currentUsername
-                  ? `${currentUsername} // ORDERS`
-                  : 'CREW ORDER QUEUE'}
-              </span>
+              {/* Section 02: Quality & Mission Note */}
+              <div className="ref-strip">
+                <span>// PARAMETERS &amp; NOTE</span>
+                <span>02</span>
+              </div>
 
-              {currentUsername && (
-                <div className="inline-flex border border-[#D6BD9E]/20 bg-[#0B0907]">
+              <div className="space-y-3 p-4">
+                {/* Hardware toggle row matching the ARC-L2 REFINE toggle */}
+                <div className="flex items-center justify-between gap-3 border-b border-[#252A34] pb-2.5">
+                  <div>
+                    <div className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#E6E8EC] uppercase">
+                      HIGH-Q TARGET (800+Q)
+                    </div>
+                    <div className="text-[11px] text-[#6E7685]">
+                      {qualityPreference === 'High-Q (800+q)'
+                        ? 'Requesting 800+q materials where applicable'
+                        : 'Standard quality build (any grade materials)'}
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setOrderScope('mine')}
-                    className={`px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
-                      orderScope === 'mine'
-                        ? 'bg-[#EA580C] text-[#0B0907]'
-                        : 'text-[#9B8F80] hover:text-[#EFE9DD]'
+                    role="switch"
+                    aria-checked={qualityPreference === 'High-Q (800+q)'}
+                    onClick={() =>
+                      setQualityPreference((prev) =>
+                        prev === 'High-Q (800+q)' ? 'Standard' : 'High-Q (800+q)',
+                      )
+                    }
+                    className={`relative inline-flex h-5 w-10 shrink-0 items-center rounded-full border transition ${
+                      qualityPreference === 'High-Q (800+q)'
+                        ? 'border-[#C86428] bg-[#C86428]/25'
+                        : 'border-[#525D70] bg-[#111317]'
                     }`}
                   >
-                    MINE [{myOrders.length}]
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOrderScope('all')}
-                    className={`border-l border-[#D6BD9E]/20 px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
-                      orderScope === 'all'
-                        ? 'bg-[#EA580C] text-[#0B0907]'
-                        : 'text-[#9B8F80] hover:text-[#EFE9DD]'
-                    }`}
-                  >
-                    ALL [{orders.length}]
+                    <span
+                      className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
+                        qualityPreference === 'High-Q (800+q)'
+                          ? 'translate-x-5 bg-[#E07839]'
+                          : 'translate-x-0.5 bg-[#6E7685]'
+                      }`}
+                    />
                   </button>
                 </div>
+
+                <div>
+                  <label
+                    htmlFor="order-justification"
+                    className="font-mono-tech mb-1 block text-[10px] tracking-wider text-[#8B929E] uppercase"
+                  >
+                    Order Note <span className="text-[#5F6673]">(Required)</span>
+                  </label>
+                  <textarea
+                    id="order-justification"
+                    rows={2}
+                    required
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="e.g. Hornet shield refit for Friday op"
+                    className="ref-input w-full px-3 py-2 text-xs placeholder:text-[#5F6673]"
+                  />
+                </div>
+
+                {submitError && <p className="text-xs text-rose-300">{submitError}</p>}
+                {submitMessage && <p className="text-xs text-[#DCE67A]">{submitMessage}</p>}
+
+                {/* Single primary solid olive CTA at the bottom of the unified module */}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="ref-btn-olive font-mono-tech w-full px-4 py-2.5 text-xs tracking-[0.16em] uppercase disabled:opacity-60"
+                >
+                  {submitting ? 'PROCESSING...' : 'CONFIRM WORK ORDER'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Latest Added Org Blueprints Hero Carousel (Balanced Emphasis + Component Wireframe) */}
+        {!isGuestBrowse && activeHeroEntry && (
+          <section
+            onMouseEnter={() => setHeroPaused(true)}
+            onMouseLeave={() => setHeroPaused(false)}
+            className="relative border border-[#9DA938]/55 bg-[#17191E] shadow-[0_0_16px_rgba(157,169,56,0.08)]"
+          >
+            {/* Subtle olive-green corner anchors */}
+            <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-[#B5C244]/90" />
+            <span className="pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 border-[#B5C244]/90" />
+            <span className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b-2 border-l-2 border-[#B5C244]/90" />
+            <span className="pointer-events-none absolute -right-px -bottom-px h-3 w-3 border-r-2 border-b-2 border-[#B5C244]/90" />
+
+            {/* Unified Top Header matching SETUP panel */}
+            <div className="px-4 pt-3.5 pb-2">
+              <div className="flex items-center gap-3.5">
+                <div className="ref-hatch-olive h-3.5 flex-1" />
+                <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#DCE67A] uppercase">
+                  NEW
+                </span>
+              </div>
+              <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
+                <span>ORG SCHEMATIC FEED</span>
+                <span>AUTO-CYCLE</span>
+              </div>
+            </div>
+
+            <div className="ref-strip">
+              <span>// FRESH ORG SCHEMATICS</span>
+              <div className="flex items-center gap-1.5">
+                {recentOrgBlueprints.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Previous new blueprint"
+                      onClick={() =>
+                        setHeroIndex(
+                          (prev) =>
+                            (prev - 1 + recentOrgBlueprints.length) % recentOrgBlueprints.length,
+                        )
+                      }
+                      className="rounded-[2px] border border-[#525D70] bg-[#121316] p-0.5 text-[#E6E8EC] transition hover:border-[#9DA938] hover:text-[#DCE67A]"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="font-mono-tech min-w-[34px] text-center text-[10px] text-[#E6E8EC]">
+                      {String((heroIndex % recentOrgBlueprints.length) + 1).padStart(2, '0')}/
+                      {String(recentOrgBlueprints.length).padStart(2, '0')}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Next new blueprint"
+                      onClick={() =>
+                        setHeroIndex((prev) => (prev + 1) % recentOrgBlueprints.length)
+                      }
+                      className="rounded-[2px] border border-[#525D70] bg-[#121316] p-0.5 text-[#E6E8EC] transition hover:border-[#9DA938] hover:text-[#DCE67A]"
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#C86428] uppercase">
+                    {formatBlueprintMeta(activeHeroEntry.blueprint)}
+                  </div>
+                  <h3 className="font-display mt-0.5 text-lg font-semibold tracking-[0.06em] text-[#F0F2F5] uppercase">
+                    {activeHeroEntry.blueprint.name}
+                  </h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#9AA2AF]">
+                    {activeHeroEntry.blueprint.description}
+                  </p>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleHighlightBlueprint(activeHeroEntry.blueprint)}
+                      className={`font-mono-tech px-3 py-1 text-[10px] tracking-wider uppercase ${
+                        selectedBlueprintId === activeHeroEntry.blueprint.id
+                          ? 'ref-btn-olive'
+                          : 'ref-btn-steel'
+                      }`}
+                    >
+                      {selectedBlueprintId === activeHeroEntry.blueprint.id
+                        ? 'SELECTED'
+                        : 'LOAD IN SETUP'}
+                    </button>
+                    <span className="font-mono-tech text-[10px] text-[#6E7685] uppercase">
+                      BY <strong className="text-[#C4CBD6]">{activeHeroEntry.loggedBy}</strong>
+                      {activeHeroEntry.holderCount > 1
+                        ? ` +${activeHeroEntry.holderCount - 1}`
+                        : ''}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Custom SVG Technical Wireframe Viewport */}
+                <ComponentWireframe item={activeHeroEntry.blueprint} />
+              </div>
+
+              {recentOrgBlueprints.length > 1 && (
+                <div className="mt-3.5 flex items-center gap-1.5">
+                  {recentOrgBlueprints.map((entry, idx) => {
+                    const isCurrent = idx === heroIndex % recentOrgBlueprints.length;
+                    return (
+                      <button
+                        key={entry.blueprint.id}
+                        type="button"
+                        aria-label={`Show ${entry.blueprint.name}`}
+                        onClick={() => setHeroIndex(idx)}
+                        className={`h-1 flex-1 rounded-[1px] transition ${
+                          isCurrent
+                            ? 'bg-[#9DA938]'
+                            : 'bg-[#2B323E] hover:bg-[#525D70]'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
               )}
+            </div>
+          </section>
+        )}
+
+        {/* Active Work Orders */}
+        {!isGuestBrowse && (
+          <div className="ref-panel overflow-hidden">
+            <div className="ref-strip">
+              <span>
+                //{' '}
+                {orderScope === 'mine' && currentUsername
+                  ? `${currentUsername} WORK ORDERS`
+                  : 'ORG WORK ORDERS'}
+              </span>
+
+              <div className="flex items-center gap-2">
+                {currentUsername && (
+                  <div className="inline-flex border border-[#525D70] bg-[#121316]">
+                    <button
+                      type="button"
+                      onClick={() => setOrderScope('mine')}
+                      className={`px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                        orderScope === 'mine'
+                          ? 'bg-[#9DA938] text-[#121316]'
+                          : 'text-[#8B929E] hover:text-white'
+                      }`}
+                    >
+                      MINE [{myOrders.length}]
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOrderScope('all')}
+                      className={`border-l border-[#525D70] px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                        orderScope === 'all'
+                          ? 'bg-[#9DA938] text-[#121316]'
+                          : 'text-[#8B929E] hover:text-white'
+                      }`}
+                    >
+                      ALL [{orders.length}]
+                    </button>
+                  </div>
+                )}
+                <span className="text-[#B8C0CC]">03</span>
+              </div>
             </div>
 
             <div className="p-3.5">
               {displayedOrders.length === 0 ? (
-                <p className="border border-dashed border-[#D6BD9E]/15 p-5 text-center font-mono-tech text-[11px] tracking-wider text-[#574E44] uppercase">
+                <p className="border border-[#2B323E] bg-[#131519] p-5 text-center font-mono-tech text-[11px] tracking-wider text-[#6E7685] uppercase">
                   {orderScope === 'mine' && currentUsername
-                    ? `NO ACTIVE ORDERS FOR ${currentUsername}.`
-                    : 'ORDER QUEUE EMPTY.'}
+                    ? `NO ACTIVE WORK ORDERS FOR ${currentUsername}.`
+                    : 'WORK ORDER QUEUE EMPTY.'}
                 </p>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {displayedOrders.map((order) => {
                     const isOwnOrder =
                       Boolean(currentUsername) &&
@@ -1139,32 +1387,32 @@ export function OrdersTab({
                     return (
                       <div
                         key={order.id}
-                        className={`rounded-[2px] border border-[#D6BD9E]/15 border-l-[3px] bg-[#0E0C0A] p-3 ${
+                        className={`rounded-[2px] border border-[#2B323E] border-l-[3px] bg-[#131519] p-3 ${
                           order.status === 'Delivered'
-                            ? 'border-l-[#84CC16] opacity-70'
+                            ? 'border-l-[#9DA938] opacity-75'
                             : order.status === 'Crafted'
-                              ? 'border-l-[#EAB308]'
+                              ? 'border-l-[#9DA938]'
                               : order.status === 'Claimed'
-                                ? 'border-l-[#EA580C]'
-                                : 'border-l-[#574E44]'
+                                ? 'border-l-[#C86428]'
+                                : 'border-l-[#525D70]'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono-tech text-xs font-bold text-[#F97316]">
+                              <span className="font-mono-tech text-xs font-bold text-[#9DA938]">
                                 {order.quantity}×
                               </span>
-                              <span className="font-display text-base font-bold tracking-[0.06em] text-[#EFE9DD] uppercase">
+                              <span className="font-display text-sm font-semibold tracking-[0.06em] text-[#E6E8EC] uppercase">
                                 {order.itemName}
                               </span>
                               {order.qualityPreference === 'High-Q (800+q)' && (
-                                <span className="font-mono-tech rounded-[2px] border border-[#EAB308]/50 bg-[#EAB308]/15 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#FDE047] uppercase">
+                                <span className="font-mono-tech rounded-[2px] border border-[#C86428] bg-[#C86428]/18 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#F2A679] uppercase">
                                   800+Q
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#9B8F80]">
+                            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#8B929E]">
                               <span>{order.requesterName}</span>
                               {order.assignedCrafter ? (
                                 <span className="inline-flex items-center gap-1">
@@ -1176,7 +1424,7 @@ export function OrdersTab({
                                   />
                                 </span>
                               ) : (
-                                <span className="font-mono-tech text-[10px] text-[#574E44] uppercase">
+                                <span className="font-mono-tech text-[10px] text-[#5F6673] uppercase">
                                   · QUEUED
                                 </span>
                               )}
@@ -1192,7 +1440,7 @@ export function OrdersTab({
                                 onClick={() => void handleDeleteOrder(order.id)}
                                 title="Remove this order"
                                 aria-label={`Remove ${order.itemName} order`}
-                                className="rounded-[2px] p-1 text-[#574E44] transition hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-50"
+                                className="rounded-[2px] p-1 text-[#6E7685] transition hover:bg-[#963830]/25 hover:text-[#DF857D] disabled:opacity-50"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1200,10 +1448,10 @@ export function OrdersTab({
                           </div>
                         </div>
                         {order.note && (
-                          <p className="mt-1.5 text-xs text-[#B4A796]">“{order.note}”</p>
+                          <p className="mt-1.5 text-xs text-[#A0A7B4]">“{order.note}”</p>
                         )}
                         {(order.pickupLocation || order.crafterNote) && (
-                          <p className="font-mono-tech mt-1.5 text-[11px] text-[#FDE047]">
+                          <p className="font-mono-tech mt-1.5 text-[11px] text-[#DCE67A]">
                             {order.pickupLocation ? `PICKUP // ${order.pickupLocation}` : ''}
                             {order.pickupLocation && order.crafterNote ? ' · ' : ''}
                             {order.crafterNote ? `“${order.crafterNote}”` : ''}
@@ -1213,8 +1461,8 @@ export function OrdersTab({
                           order.status === 'Delivered' &&
                           !order.deliveryConfirmed &&
                           onConfirmDelivery && (
-                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#84CC16]/40 bg-[#84CC16]/10 px-3 py-2 text-xs">
-                              <span className="text-[#D9F99D]">Confirm receipt?</span>
+                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border border-[#9DA938] bg-[#9DA938]/12 px-3 py-2 text-xs">
+                              <span className="text-[#E4EE88]">Confirm receipt?</span>
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <button
                                   type="button"
@@ -1227,11 +1475,11 @@ export function OrdersTab({
                                       setConfirmingOrderId(null);
                                     }
                                   }}
-                                  className="belt-btn-lime font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
+                                  className="ref-btn-olive font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
                                 >
                                   <ThumbsUp className="h-3 w-3" />
                                   <span>
-                                    Confirm + Thank {order.assignedCrafter || 'Crafter'}
+                                    Collect + Thank {order.assignedCrafter || 'Crafter'}
                                   </span>
                                 </button>
                                 <button
@@ -1245,7 +1493,7 @@ export function OrdersTab({
                                       setConfirmingOrderId(null);
                                     }
                                   }}
-                                  className="belt-btn-ghost font-mono-tech px-2 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
+                                  className="ref-btn-steel font-mono-tech px-2 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
                                 >
                                   Confirm Only
                                 </button>
@@ -1253,8 +1501,9 @@ export function OrdersTab({
                             </div>
                           )}
                         {order.deliveryConfirmed && (
-                          <div className="font-mono-tech mt-1.5 text-[10px] font-bold tracking-wider text-[#A3E635] uppercase">
-                            ✓ CONFIRMED{order.thumbsUpGiven ? ' · CRAFTER THANKED' : ''}
+                          <div className="font-mono-tech mt-1.5 text-[10px] font-bold tracking-wider text-[#9DA938] uppercase">
+                            ✓ WORK ORDER COMPLETE
+                            {order.thumbsUpGiven ? ' · CRAFTER THANKED' : ''}
                           </div>
                         )}
                       </div>
