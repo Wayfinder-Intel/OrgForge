@@ -16,7 +16,6 @@ const CHANGELOG: ChangelogEntry[] = [
     items: [
       'Complete Star Citizen Production Center visual redesign with unified diagonal-hatch module headers, corner anchors, and matte graphite / olive / industrial orange hierarchy across all tabs.',
       'Added 29 custom Star Citizen technical wireframe schematics across the auto-cycling NEW org schematics carousel, Catalog List view, Wishlist, Logbook, Crafter Ops, Sign-In Gate, and System Info modal.',
-      'Added 1-Click Quick Re-Scan for your local Star Citizen logbackups folder (remembers folder handle in-browser via File System Access API on Chromium, with automatic fallback on other browsers).',
       'Added shareable Canvas Manifest Cards: 1-click OP CARD for Extraction Op ore/gem manifests and CARD for Crafted/Delivered Work Order pickup receipts (ready to Copy & Paste straight into Discord or Download as PNG).',
       'Upgraded Discord #OrgForge webhooks to @ping the customer directly when orders are Ready for Pickup or when Wishlisted blueprints unlock.',
       'Added System Administrator Activity Log tracking sign-ups, new orgs, orders, claims, crafted/delivered updates, wishlists, and blueprint syncs.',
