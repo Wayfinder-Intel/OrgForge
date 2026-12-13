@@ -1,6 +1,6 @@
 import { ExternalLink, Sparkles, X } from 'lucide-react';
 
-export const APP_VERSION = 'v1.1';
+export const APP_VERSION = 'v1.2';
 export const GITHUB_REPO_URL = 'https://github.com/Wayfinder-Intel/OrgForge';
 
 interface ChangelogEntry {
@@ -10,6 +10,19 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v1.2',
+    date: 'Dec 2026',
+    items: [
+      'Complete Star Citizen Production Center visual redesign with unified diagonal-hatch module headers, corner anchors, and matte graphite / olive / industrial orange hierarchy across all tabs.',
+      'Added 29 custom Star Citizen technical wireframe schematics across the auto-cycling NEW org schematics carousel, Catalog List view, Wishlist, Logbook, Crafter Ops, Sign-In Gate, and System Info modal.',
+      'Added 1-Click Quick Re-Scan for your local Star Citizen logbackups folder (remembers folder handle in-browser via File System Access API on Chromium, with automatic fallback on other browsers).',
+      'Added shareable Canvas Manifest Cards: 1-click OP CARD for Extraction Op ore/gem manifests and CARD for Crafted/Delivered Work Order pickup receipts (ready to Copy & Paste straight into Discord or Download as PNG).',
+      'Upgraded Discord #OrgForge webhooks to @ping the customer directly when orders are Ready for Pickup or when Wishlisted blueprints unlock.',
+      'Added System Administrator Activity Log tracking sign-ups, new orgs, orders, claims, crafted/delivered updates, wishlists, and blueprint syncs.',
+      'Workflow & UI polish: High-Q (800+q) enabled by default on new orders, Crafter Ops defaults to your own Material Needs, unified Queued → Claimed → Crafted → Delivered progress pipeline in Logbook, and clickable OF-V1.2 version badge.',
+    ],
+  },
   {
     version: 'v1.1',
     date: 'Dec 2026',

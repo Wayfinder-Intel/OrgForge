@@ -178,7 +178,7 @@ export function TopNav({
                     title="About OrgForge & Changelog"
                     className="rounded-[2px] border border-[#D86E58]/40 bg-[#D86E58]/10 px-1 py-px text-[#F2A679] transition hover:border-[#9DA938] hover:bg-[#9DA938]/20 hover:text-[#DCE67A]"
                   >
-                    OF-V1.1
+                    OF-V1.2
                   </button>
                 </span>
                 <span className="text-[#525D70]">·</span>

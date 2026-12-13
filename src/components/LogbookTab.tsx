@@ -3,7 +3,7 @@ import { CheckCircle2, Hand, Layers, ListOrdered, Lock, UserCheck } from 'lucide
 import type { BlueprintItem, CraftingOrder, MinerProfile } from '../types/ops';
 import { computeRequesterFairShare, sortOrdersByFairShare } from '../utils/fairShare';
 import { ComponentWireframe } from './ComponentWireframe';
-import { StatusBadge } from './StatusPipeline';
+import { StatusBadge, StatusPipeline } from './StatusPipeline';
 
 interface LogbookTabProps {
   catalog: BlueprintItem[];
@@ -429,7 +429,7 @@ export function LogbookTab({
               return (
                 <div
                   key={order.id}
-                  className={`flex flex-col gap-3 border-l-[3px] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between ${
+                  className={`border-l-[3px] px-4 py-3.5 ${
                     order.status === 'Delivered'
                       ? 'border-l-[#9DA938]/60 opacity-60'
                       : isPriority
@@ -437,68 +437,74 @@ export function LogbookTab({
                         : 'border-l-[#C86428]/70'
                   }`}
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                    <ComponentWireframe
-                      item={
-                        catalogById.get(order.blueprintId) ?? {
-                          name: order.itemName,
-                          category: '',
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                      <ComponentWireframe
+                        item={
+                          catalogById.get(order.blueprintId) ?? {
+                            name: order.itemName,
+                            category: '',
+                          }
                         }
-                      }
-                      size="card"
-                    />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono-tech text-[11px] font-bold text-[#6E7685]">
-                          #{String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <span className="font-mono-tech text-xs font-bold text-[#9DA938]">
-                          {order.quantity}×
-                        </span>
-                        <span className="font-display text-base font-semibold tracking-[0.06em] text-[#E6E8EC] uppercase">
-                          {order.itemName}
-                        </span>
-                        <StatusBadge status={order.status} />
-                        {order.qualityPreference === 'High-Q (800+q)' && (
-                          <span className="font-mono-tech rounded-[2px] border border-[#C86428] bg-[#C86428]/18 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#F2A679] uppercase">
-                            800+Q
+                        size="card"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono-tech text-[11px] font-bold text-[#6E7685]">
+                            #{String(idx + 1).padStart(2, '0')}
                           </span>
-                        )}
-                        {isPriority && (
-                          <span className="font-mono-tech rounded-[2px] bg-[#9DA938] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#121316] uppercase">
-                            PRIORITY
+                          <span className="font-mono-tech text-xs font-bold text-[#9DA938]">
+                            {order.quantity}×
                           </span>
+                          <span className="font-display text-base font-semibold tracking-[0.06em] text-[#E6E8EC] uppercase">
+                            {order.itemName}
+                          </span>
+                          {order.qualityPreference === 'High-Q (800+q)' && (
+                            <span className="font-mono-tech rounded-[2px] border border-[#C86428] bg-[#C86428]/18 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#F2A679] uppercase">
+                              800+Q
+                            </span>
+                          )}
+                          {isPriority && (
+                            <span className="font-mono-tech rounded-[2px] bg-[#9DA938] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#121316] uppercase">
+                              PRIORITY
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-xs text-[#8B929E]">
+                          REQ: <strong className="text-[#E6E8EC]">{order.requesterName}</strong>
+                          {stats ? (
+                            <span className="font-mono-tech text-[10px] text-[#6E7685]">
+                              {' '}
+                              [{stats.deliveredOrders} DONE · {stats.activeOrders} ACTIVE]
+                            </span>
+                          ) : (
+                            ''
+                          )}
+                          {' // '}
+                          HOLDERS:{' '}
+                          <span className="text-[#B8C0CC]">
+                            {eligibleCrafters.length > 0
+                              ? eligibleCrafters.map((c) => c.name).join(', ')
+                              : 'NONE'}
+                          </span>
+                        </p>
+
+                        {order.note && (
+                          <p className="text-xs text-[#A0A7B4]">“{order.note}”</p>
                         )}
+
+                        {renderIngredientsBill(order.blueprintId, order.quantity)}
                       </div>
-
-                      <p className="text-xs text-[#8B929E]">
-                        REQ: <strong className="text-[#E6E8EC]">{order.requesterName}</strong>
-                        {stats ? (
-                          <span className="font-mono-tech text-[10px] text-[#6E7685]">
-                            {' '}
-                            [{stats.deliveredOrders} DONE · {stats.activeOrders} ACTIVE]
-                          </span>
-                        ) : (
-                          ''
-                        )}
-                        {' // '}
-                        HOLDERS:{' '}
-                        <span className="text-[#B8C0CC]">
-                          {eligibleCrafters.length > 0
-                            ? eligibleCrafters.map((c) => c.name).join(', ')
-                            : 'NONE'}
-                        </span>
-                      </p>
-
-                      {order.note && (
-                        <p className="text-xs text-[#A0A7B4]">“{order.note}”</p>
-                      )}
-
-                      {renderIngredientsBill(order.blueprintId, order.quantity)}
                     </div>
+
+                    <StatusBadge status={order.status} showIcon={false} />
                   </div>
 
-                  <div className="shrink-0">{renderClaimControl(order)}</div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#2B323E] pt-2.5">
+                    <StatusPipeline status={order.status} />
+                    <div className="shrink-0">{renderClaimControl(order)}</div>
+                  </div>
                 </div>
               );
             })}

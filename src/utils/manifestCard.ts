@@ -315,7 +315,7 @@ export async function renderWorkOrderManifestPng(params: {
     month: 'short',
     day: 'numeric',
   });
-  ctx.fillText(`VERIFIED // ORGFORGE OF-V1.1 · ${dateStr.toUpperCase()}`, bx + 32, footY + 20);
+  ctx.fillText(`VERIFIED // ORGFORGE OF-V1.2 · ${dateStr.toUpperCase()}`, bx + 32, footY + 20);
 
   // Stylised barcode bars on right
   const barEndX = bx + bw - 32;
@@ -466,7 +466,7 @@ export async function renderMiningOpManifestPng(params: {
   ctx.font = '600 16px "JetBrains Mono", Consolas, monospace';
   ctx.fillStyle = '#6E7685';
   ctx.fillText(
-    `DROP IN #MINING-OPS · ORGFORGE OF-V1.1 · ${visibleRows.length} TARGET(S)`,
+    `DROP IN #MINING-OPS · ORGFORGE OF-V1.2 · ${visibleRows.length} TARGET(S)`,
     bx + 32,
     footY + 20,
   );
