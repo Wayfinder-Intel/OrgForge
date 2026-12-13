@@ -133,6 +133,10 @@ const WIREFRAME_IMAGES: Partial<Record<WireframeKind, string>> = {
   'scu-box': '/wireframes/scu-box.png',
 };
 
+export function resolveWireframeImage(item: WireframeItemLike): string | undefined {
+  return WIREFRAME_IMAGES[resolveWireframeKind(item)];
+}
+
 export function ComponentWireframe({
   item,
   size = 'hero',

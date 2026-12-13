@@ -5,6 +5,7 @@ import {
   Globe,
   Hammer,
   MapPin,
+  Share2,
   ShoppingBag,
   X,
 } from 'lucide-react';
@@ -18,8 +19,13 @@ import type {
   StockpileMap,
 } from '../types/ops';
 import { computeMiningBill, formatMaterialAmount } from '../utils/miningBill';
-import { ComponentWireframe } from './ComponentWireframe';
+import {
+  renderMiningOpManifestPng,
+  renderWorkOrderManifestPng,
+} from '../utils/manifestCard';
+import { ComponentWireframe, resolveWireframeImage } from './ComponentWireframe';
 import { CrafterRankBadge } from './CrafterRankBadge';
+import { ManifestCardModal, type ManifestCardModalData } from './ManifestCardModal';
 import { StatusBadge, StatusPipeline } from './StatusPipeline';
 
 const PICKUP_STATION_PRESETS = [
@@ -101,6 +107,8 @@ export function ClaimedMiningTab({
     activeCrafter ? 'mine' : 'all',
   );
   const [showDelivered, setShowDelivered] = useState(false);
+  const [manifestCard, setManifestCard] = useState<ManifestCardModalData | null>(null);
+  const [exportingCard, setExportingCard] = useState(false);
   const [billScope, setBillScope] = useState<BillScope>(() =>
     activeCrafter ? 'selected-crafter' : 'all-claimed',
   );
@@ -258,6 +266,58 @@ export function ClaimedMiningTab({
     for (const bp of catalog) map.set(bp.id, bp);
     return map;
   }, [catalog]);
+
+  async function handleExportOrderCard(order: CraftingOrder) {
+    setExportingCard(true);
+    try {
+      const bp = catalogById.get(order.blueprintId);
+      const wireframeSrc = resolveWireframeImage(
+        bp ?? { name: order.itemName, category: '' },
+      );
+      const blob = await renderWorkOrderManifestPng({
+        order,
+        blueprint: bp,
+        wireframeSrc,
+      });
+      const slug = order.itemName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      setManifestCard({
+        title: `WORK ORDER MANIFEST · ${order.itemName.toUpperCase()}`,
+        filename: `orgforge-order-${slug}.png`,
+        blob,
+      });
+    } catch {
+      // Non-fatal: canvas rendering unavailable
+    } finally {
+      setExportingCard(false);
+    }
+  }
+
+  async function handleExportMiningOpCard() {
+    setExportingCard(true);
+    try {
+      const scopeLabel =
+        billScope === 'selected-crafter' && activeCrafter
+          ? `${activeCrafter.name} Extraction Bill`
+          : billScope === 'entire-queue'
+            ? 'Full Queue Extraction Bill'
+            : 'All Claimed Extraction Bill';
+      const blob = await renderMiningOpManifestPng({
+        rows: miningBillRows,
+        useCscu,
+        scopeLabel,
+        operatorName: activeCrafter?.name || currentUsername || 'Crew',
+      });
+      setManifestCard({
+        title: `EXTRACTION OP MANIFEST · ${scopeLabel.toUpperCase()}`,
+        filename: `orgforge-mining-op.png`,
+        blob,
+      });
+    } catch {
+      // Non-fatal: canvas rendering unavailable
+    } finally {
+      setExportingCard(false);
+    }
+  }
 
   function renderOrderIngredients(order: CraftingOrder) {
     if (order.status === 'Crafted' || order.status === 'Delivered') return null;
@@ -641,6 +701,16 @@ export function ClaimedMiningTab({
                                 <>
                                   <button
                                     type="button"
+                                    disabled={isBusy || exportingCard}
+                                    onClick={() => void handleExportOrderCard(order)}
+                                    title="Generate shareable Pickup Manifest PNG for Discord"
+                                    className="ref-btn-steel font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase"
+                                  >
+                                    <Share2 className="h-3 w-3" />
+                                    <span>Card</span>
+                                  </button>
+                                  <button
+                                    type="button"
                                     disabled={isBusy}
                                     onClick={() => void handleStatusChange(order.id, 'Claimed')}
                                     className="ref-btn-steel font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
@@ -658,14 +728,26 @@ export function ClaimedMiningTab({
                                 </>
                               )}
                               {order.status === 'Delivered' && (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void handleStatusChange(order.id, 'Claimed')}
-                                  className="ref-btn-steel font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
-                                >
-                                  Reopen
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy || exportingCard}
+                                    onClick={() => void handleExportOrderCard(order)}
+                                    title="Generate shareable Delivery Manifest PNG"
+                                    className="ref-btn-steel font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase"
+                                  >
+                                    <Share2 className="h-3 w-3" />
+                                    <span>Card</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void handleStatusChange(order.id, 'Claimed')}
+                                    className="ref-btn-steel font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
+                                  >
+                                    Reopen
+                                  </button>
+                                </>
                               )}
                             </div>
                           </div>
@@ -775,6 +857,19 @@ export function ClaimedMiningTab({
                   cSCU
                 </button>
               </div>
+
+              {miningBillRows.length > 0 && (
+                <button
+                  type="button"
+                  disabled={exportingCard}
+                  onClick={() => void handleExportMiningOpCard()}
+                  title="Generate shareable Extraction Op Manifest PNG for Discord"
+                  className="ref-btn-steel inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] tracking-wider uppercase"
+                >
+                  <Share2 className="h-3 w-3" />
+                  <span>OP CARD</span>
+                </button>
+              )}
 
               {(Object.values(stockpile).some((v) => v > 0) || hangarKeys.size > 0) && (
                 <button
@@ -1010,6 +1105,9 @@ export function ClaimedMiningTab({
             </div>
           </div>
         </div>
+      )}
+      {manifestCard && (
+        <ManifestCardModal card={manifestCard} onClose={() => setManifestCard(null)} />
       )}
     </div>
   );

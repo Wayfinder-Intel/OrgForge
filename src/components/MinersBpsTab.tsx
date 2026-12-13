@@ -10,6 +10,7 @@ import {
   FolderOpen,
   Loader2,
   Lock,
+  RefreshCw,
   Search,
   Sparkles,
   Square,
@@ -17,6 +18,14 @@ import {
 } from 'lucide-react';
 import type { BlueprintItem, MinerProfile, RegisterMinerInput, WishlistEntry } from '../types/ops';
 import { formatBlueprintMeta } from '../utils/blueprintCopy';
+import {
+  clearSavedLogFolderHandle,
+  isDirectoryPickerSupported,
+  loadSavedLogFolderHandle,
+  pickAndSaveLogFolderHandle,
+  readFilesFromDirectoryHandle,
+  type ExtendedDirectoryHandle,
+} from '../utils/logFolderHandle';
 import { scanLogFiles, type LogParseResult, type ScanProgress } from '../utils/logParser';
 
 const DEFAULT_LOGBACKUPS_PATH =
@@ -85,6 +94,18 @@ export function MinersBpsTab({
   const [newlyFoundIds, setNewlyFoundIds] = useState<string[]>([]);
   const [unmatchedBlueprints, setUnmatchedBlueprints] = useState<string[]>([]);
   const [showUnmatched, setShowUnmatched] = useState(false);
+  const [savedFolderHandle, setSavedFolderHandle] = useState<ExtendedDirectoryHandle | null>(null);
+  const supportsDirectoryPicker = useMemo(() => isDirectoryPickerSupported(), []);
+
+  useEffect(() => {
+    let active = true;
+    void loadSavedLogFolderHandle().then((handle) => {
+      if (active && handle) setSavedFolderHandle(handle);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [scanSummary, setScanSummary] = useState<{
     filesScanned: number;
     matchedCount: number;
@@ -191,11 +212,11 @@ export function MinersBpsTab({
     });
   }
 
-  async function handleFolderSelected(e: ChangeEvent<HTMLInputElement>) {
-    const fileList = e.target.files;
-    if (!fileList || fileList.length === 0) return;
-
-    const files = Array.from(fileList);
+  async function runScanOnFiles(files: File[]) {
+    if (files.length === 0) {
+      setError('No readable .log / .txt / .json / .csv files were found in that folder.');
+      return;
+    }
     setError(null);
     setScanningProgress({
       scannedFiles: 0,
@@ -216,8 +237,59 @@ export function MinersBpsTab({
       );
     } finally {
       setScanningProgress(null);
-      e.target.value = '';
     }
+  }
+
+  async function handleFolderSelected(e: ChangeEvent<HTMLInputElement>) {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const files = Array.from(fileList);
+    await runScanOnFiles(files);
+    e.target.value = '';
+  }
+
+  async function handleQuickRescan(targetHandle?: ExtendedDirectoryHandle) {
+    const handle = targetHandle ?? savedFolderHandle;
+    if (!handle) return;
+    setError(null);
+    setScanningProgress({
+      scannedFiles: 0,
+      totalFiles: 1,
+      currentFile: `Reading ${handle.name}...`,
+    });
+    try {
+      const files = await readFilesFromDirectoryHandle(handle);
+      await runScanOnFiles(files);
+    } catch (err) {
+      setScanningProgress(null);
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not access the remembered folder. Try selecting it again.',
+      );
+    }
+  }
+
+  async function handlePickFolderViaApi() {
+    setError(null);
+    try {
+      const handle = await pickAndSaveLogFolderHandle();
+      if (!handle) return; // user cancelled picker
+      setSavedFolderHandle(handle);
+      await handleQuickRescan(handle);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not open the folder picker in this browser.',
+      );
+    }
+  }
+
+  async function handleForgetFolder() {
+    await clearSavedLogFolderHandle();
+    setSavedFolderHandle(null);
   }
 
   async function handleCopyPath() {
@@ -311,18 +383,60 @@ export function MinersBpsTab({
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              <label className="ref-btn-olive font-mono-tech inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-[10px] tracking-wider uppercase">
-                <FolderOpen className="h-4 w-4" />
-                <span>Select logbackups Folder</span>
-                <input
-                  type="file"
-                  multiple
-                  {...FOLDER_INPUT_PROPS}
-                  onChange={(e) => void handleFolderSelected(e)}
+              {supportsDirectoryPicker && savedFolderHandle ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isScanning}
+                    onClick={() => void handleQuickRescan()}
+                    className="ref-btn-olive font-mono-tech inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-[10px] tracking-wider uppercase disabled:opacity-60"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${isScanning ? 'animate-spin' : ''}`} />
+                    <span>Quick Re-Scan ({savedFolderHandle.name})</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isScanning}
+                    onClick={() => void handlePickFolderViaApi()}
+                    className="ref-btn-steel font-mono-tech inline-flex items-center gap-1.5 px-3 py-2 text-[10px] tracking-wider uppercase disabled:opacity-60"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    <span>Change Folder</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isScanning}
+                    onClick={() => void handleForgetFolder()}
+                    title="Forget remembered folder"
+                    className="font-mono-tech inline-flex items-center gap-1 px-2 py-2 text-[10px] tracking-wider text-[#6E7685] uppercase transition hover:text-[#E6E8EC]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              ) : supportsDirectoryPicker ? (
+                <button
+                  type="button"
                   disabled={isScanning}
-                  className="sr-only"
-                />
-              </label>
+                  onClick={() => void handlePickFolderViaApi()}
+                  className="ref-btn-olive font-mono-tech inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-[10px] tracking-wider uppercase disabled:opacity-60"
+                >
+                  <FolderOpen className="h-4 w-4" />
+                  <span>Select logbackups Folder</span>
+                </button>
+              ) : (
+                <label className="ref-btn-olive font-mono-tech inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-[10px] tracking-wider uppercase">
+                  <FolderOpen className="h-4 w-4" />
+                  <span>Select logbackups Folder</span>
+                  <input
+                    type="file"
+                    multiple
+                    {...FOLDER_INPUT_PROPS}
+                    onChange={(e) => void handleFolderSelected(e)}
+                    disabled={isScanning}
+                    className="sr-only"
+                  />
+                </label>
+              )}
 
               <button
                 type="button"
