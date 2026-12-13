@@ -148,35 +148,50 @@ export function OrdersTab({
 
   const recentOrgBlueprints = useMemo(() => {
     const catalogById = new Map(catalog.map((item) => [item.id, item]));
-    const sortedMiners = [...miners].sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    );
-    const seen = new Set<string>();
-    const entries: {
-      blueprint: BlueprintItem;
-      loggedBy: string;
-      updatedAt: string;
-      holderCount: number;
-    }[] = [];
+    // Compute each blueprint's FIRST unlock across the whole org (earliest holder updatedAt)
+    // so a second orgmate syncing an already-owned blueprint does not mark it as NEW.
+    const firstUnlockByBp = new Map<
+      string,
+      {
+        blueprint: BlueprintItem;
+        loggedBy: string;
+        firstUnlockedAtMs: number;
+        updatedAt: string;
+        orderInList: number;
+        holderCount: number;
+      }
+    >();
 
-    for (const miner of sortedMiners) {
-      // Newly synced BPs are appended to the end of blueprintIds, so iterate in reverse
-      for (let i = miner.blueprintIds.length - 1; i >= 0; i -= 1) {
+    for (const miner of miners) {
+      const minerMs = Date.parse(miner.updatedAt) || 0;
+      for (let i = 0; i < miner.blueprintIds.length; i += 1) {
         const bpId = miner.blueprintIds[i];
-        if (seen.has(bpId)) continue;
         const bp = catalogById.get(bpId);
         if (!bp) continue;
-        seen.add(bpId);
-        entries.push({
-          blueprint: bp,
-          loggedBy: miner.name,
-          updatedAt: miner.updatedAt,
-          holderCount: holdersByBlueprint.get(bpId)?.length ?? 1,
-        });
-        if (entries.length >= 6) return entries;
+
+        const existing = firstUnlockByBp.get(bpId);
+        if (!existing || minerMs < existing.firstUnlockedAtMs) {
+          firstUnlockByBp.set(bpId, {
+            blueprint: bp,
+            loggedBy: miner.name,
+            firstUnlockedAtMs: minerMs,
+            updatedAt: miner.updatedAt,
+            orderInList: i,
+            holderCount: holdersByBlueprint.get(bpId)?.length ?? 1,
+          });
+        }
       }
     }
-    return entries;
+
+    // Sort by newest org-wide first unlock (with later-appended BPs in the same sync first)
+    return Array.from(firstUnlockByBp.values())
+      .sort(
+        (a, b) =>
+          b.firstUnlockedAtMs - a.firstUnlockedAtMs ||
+          b.orderInList - a.orderInList ||
+          a.blueprint.name.localeCompare(b.blueprint.name),
+      )
+      .slice(0, 6);
   }, [catalog, miners, holdersByBlueprint]);
 
   useEffect(() => {
