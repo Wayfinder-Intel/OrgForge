@@ -535,7 +535,7 @@ export function App() {
             {!session.user ? (
               <section className="ref-panel overflow-hidden">
                 <div className="ref-strip">
-                  <span>// ORG PROFILE · PRODUCTION &amp; FABRICATION</span>
+                  <span>// ORGFORGE OVERVIEW · PRODUCTION &amp; FABRICATION</span>
                   <span>00</span>
                 </div>
                 <div className="p-5 sm:p-6">
@@ -548,11 +548,11 @@ export function App() {
                         </span>
                       </div>
                       <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#8B929E] sm:text-sm">
-                        Browse {catalog.length} Star Citizen schematics below — or select{' '}
+                        Browse Star Citizen schematics below.{' '}
                         <span className="font-mono-tech font-bold text-[#9DA938] uppercase">
                           Sign In
                         </span>{' '}
-                        in the top bar to link your organization workspace.
+                        with the top bar to access your workspace.
                       </p>
                     </div>
                   </div>
@@ -564,21 +564,21 @@ export function App() {
                         icon: Building2,
                         accent: 'text-[#C86428]',
                         title: 'Link Station / Org',
-                        desc: 'Authenticate with Discord, join via invite or password, or open a private org console.',
+                        desc: 'Authenticate with Discord, join an org via invite or password, or open a private org console.',
                       },
                       {
                         idx: '02',
                         icon: ShoppingBag,
                         accent: 'text-[#9DA938]',
                         title: 'Setup Work Orders',
-                        desc: 'Order owned schematics in Standard or High-Q (800+q), or wishlist missing blueprints.',
+                        desc: 'Order from org owned blueprints, or wishlist missing blueprints.',
                       },
                       {
                         idx: '03',
                         icon: Upload,
                         accent: 'text-[#C86428]',
                         title: 'Sync Game Logs',
-                        desc: 'Scan your local Star Citizen logbackups folder in-browser to sync unlocked schematics.',
+                        desc: 'Scan your local Star Citizen logbackups folder in-browser to sync unlocked blueprints.',
                       },
                       {
                         idx: '04',

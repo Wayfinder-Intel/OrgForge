@@ -1,22 +1,28 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  Activity,
   Ban,
+  Bookmark,
   Building2,
   CheckCircle2,
   Database,
   Download,
   Globe,
+  Hammer,
   KeyRound,
   Loader2,
+  Package,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   Trash2,
   Upload,
   UserCheck,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -32,6 +38,7 @@ import {
   getAdminOverview,
 } from '../data/wixStore';
 import type {
+  AdminEventKind,
   AdminOverviewData,
   BlueprintItem,
   CatalogSyncResult,
@@ -51,8 +58,69 @@ interface AdminTabProps {
   onOrgsOrUsersChanged?: () => void;
 }
 
-type AdminSection = 'users' | 'orgs' | 'recipes' | 'catalog';
+type AdminSection = 'events' | 'users' | 'orgs' | 'recipes' | 'catalog';
 type UserFilter = 'all' | 'active' | 'banned' | 'legacy';
+type EventFilter = 'all' | 'accounts' | 'orders' | 'fulfillment' | 'wishlist' | 'sync';
+
+function formatRelativeTime(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return '—';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return 'just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  return new Date(ms).toLocaleDateString();
+}
+
+const EVENT_META: Record<
+  AdminEventKind,
+  { label: string; badgeClass: string; icon: typeof Activity }
+> = {
+  user_signup: {
+    label: 'SIGN-UP',
+    badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+    icon: UserPlus,
+  },
+  org_created: {
+    label: 'NEW ORG',
+    badgeClass: 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300',
+    icon: Building2,
+  },
+  order_created: {
+    label: 'ORDER',
+    badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+    icon: ShoppingBag,
+  },
+  order_claimed: {
+    label: 'CLAIMED',
+    badgeClass: 'border-orange-500/40 bg-orange-500/15 text-orange-300',
+    icon: UserCheck,
+  },
+  order_crafted: {
+    label: 'CRAFTED',
+    badgeClass: 'border-lime-500/40 bg-lime-500/15 text-lime-300',
+    icon: Hammer,
+  },
+  order_delivered: {
+    label: 'DELIVERED',
+    badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+    icon: Package,
+  },
+  wishlist_added: {
+    label: 'WISHLIST',
+    badgeClass: 'border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-300',
+    icon: Bookmark,
+  },
+  blueprints_synced: {
+    label: 'BP SYNC',
+    badgeClass: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
+    icon: Upload,
+  },
+};
 
 export function AdminTab({
   catalog,
@@ -60,7 +128,9 @@ export function AdminTab({
   onBlueprintUpdated,
   onOrgsOrUsersChanged,
 }: AdminTabProps) {
-  const [section, setSection] = useState<AdminSection>('users');
+  const [section, setSection] = useState<AdminSection>('events');
+  const [eventFilter, setEventFilter] = useState<EventFilter>('all');
+  const [eventSearch, setEventSearch] = useState('');
 
   // Recipe editor state
   const [recipeSearch, setRecipeSearch] = useState('');
@@ -123,6 +193,47 @@ export function AdminTab({
     }
     return map;
   }, [overview]);
+
+  const filteredEvents = useMemo(() => {
+    const list = overview?.events ?? [];
+    const q = eventSearch.trim().toLowerCase();
+    return list.filter((ev) => {
+      if (
+        eventFilter === 'accounts' &&
+        ev.kind !== 'user_signup' &&
+        ev.kind !== 'org_created'
+      ) {
+        return false;
+      }
+      if (
+        eventFilter === 'orders' &&
+        ev.kind !== 'order_created' &&
+        ev.kind !== 'order_claimed'
+      ) {
+        return false;
+      }
+      if (
+        eventFilter === 'fulfillment' &&
+        ev.kind !== 'order_crafted' &&
+        ev.kind !== 'order_delivered'
+      ) {
+        return false;
+      }
+      if (eventFilter === 'wishlist' && ev.kind !== 'wishlist_added') {
+        return false;
+      }
+      if (eventFilter === 'sync' && ev.kind !== 'blueprints_synced') {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        ev.summary.toLowerCase().includes(q) ||
+        ev.actor.toLowerCase().includes(q) ||
+        (ev.orgName ?? '').toLowerCase().includes(q) ||
+        (ev.detail ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [overview, eventFilter, eventSearch]);
 
   const filteredUsers = useMemo(() => {
     const list = overview?.users ?? [];
@@ -528,6 +639,12 @@ export function AdminTab({
         {(
           [
             {
+              id: 'events',
+              label: 'Activity Log',
+              count: overview?.events?.length,
+              icon: Activity,
+            },
+            {
               id: 'users',
               label: 'Users & Bans',
               count: overview?.stats.totalUsers,
@@ -584,6 +701,105 @@ export function AdminTab({
       {adminMessage && (
         <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
           {adminMessage}
+        </div>
+      )}
+
+      {/* SECTION 0: SYSTEM ACTIVITY LOG */}
+      {section === 'events' && (
+        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <input
+                type="text"
+                value={eventSearch}
+                onChange={(e) => setEventSearch(e.target.value)}
+                placeholder="Search user, org, item, or note..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1 rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'accounts', label: 'Sign-Ups & Orgs' },
+                  { id: 'orders', label: 'Orders' },
+                  { id: 'fulfillment', label: 'Crafted & Delivered' },
+                  { id: 'wishlist', label: 'Wishlist' },
+                  { id: 'sync', label: 'BP Syncs' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setEventFilter(f.id)}
+                  className={`rounded-md px-2.5 py-1 font-medium transition ${
+                    eventFilter === f.id
+                      ? 'bg-slate-800 text-slate-100'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {loadingOverview && !overview ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Loading system activity log...</span>
+            </div>
+          ) : filteredEvents.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-800 py-10 text-center text-xs text-slate-500">
+              No matching events yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-800/80 overflow-hidden rounded-lg border border-slate-800 bg-slate-950/60">
+              {filteredEvents.map((ev) => {
+                const meta = EVENT_META[ev.kind];
+                const Icon = meta.icon;
+                const exactTime = Number.isFinite(Date.parse(ev.timestamp))
+                  ? new Date(ev.timestamp).toLocaleString()
+                  : ev.timestamp;
+                return (
+                  <div
+                    key={ev.id}
+                    className="flex flex-wrap items-start justify-between gap-2.5 px-3.5 py-2.5 text-xs transition hover:bg-slate-900/70"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <span
+                        className={`font-mono-tech mt-0.5 inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${meta.badgeClass}`}
+                      >
+                        <Icon className="h-3 w-3" />
+                        <span>{meta.label}</span>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-slate-100">{ev.summary}</span>
+                          {ev.orgName && (
+                            <span className="font-mono-tech rounded border border-slate-700/80 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300">
+                              {ev.orgName}
+                            </span>
+                          )}
+                        </div>
+                        {ev.detail && (
+                          <p className="mt-0.5 text-[11px] text-slate-400">{ev.detail}</p>
+                        )}
+                      </div>
+                    </div>
+                    <span
+                      title={exactTime}
+                      className="font-mono-tech shrink-0 text-[11px] text-slate-500"
+                    >
+                      {formatRelativeTime(ev.timestamp)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

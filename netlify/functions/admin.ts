@@ -4,6 +4,7 @@ import type {
   AdminUserRow,
   RecipeSlot,
 } from '../../src/types/ops';
+import { buildAdminEvents } from '../../src/utils/adminEvents';
 import {
   hashOrgPassword,
   isAdminDiscordId,
@@ -130,6 +131,14 @@ async function buildAdminOverview(
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const events = buildAdminEvents({
+    users: rawUsers,
+    orgs: rawOrgs,
+    orders,
+    wishlist,
+    miners,
+  });
+
   return {
     stats: {
       totalUsers: users.length,
@@ -144,6 +153,7 @@ async function buildAdminOverview(
     },
     users,
     orgs,
+    events,
   };
 }
 

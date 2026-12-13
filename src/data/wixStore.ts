@@ -30,6 +30,7 @@ import {
   SEED_WISHLIST,
   type LocalOrgRecord,
 } from './seedData';
+import { buildAdminEvents } from '../utils/adminEvents';
 
 const STORAGE_KEYS = {
   orgs: 'orgforge_orgs_v1',
@@ -1068,6 +1069,14 @@ function buildLocalAdminOverview(): AdminOverviewData {
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const events = buildAdminEvents({
+    users: rawUsers,
+    orgs: rawOrgs.map(toPublicOrg),
+    orders,
+    wishlist,
+    miners,
+  });
+
   return {
     stats: {
       totalUsers: users.length,
@@ -1082,6 +1091,7 @@ function buildLocalAdminOverview(): AdminOverviewData {
     },
     users,
     orgs,
+    events,
   };
 }
 

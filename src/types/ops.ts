@@ -118,6 +118,26 @@ export interface AdminOrgRow extends OrgSummary {
   members: { id: string; username: string; discordId: string; banned?: boolean }[];
 }
 
+export type AdminEventKind =
+  | 'user_signup'
+  | 'org_created'
+  | 'order_created'
+  | 'order_claimed'
+  | 'order_crafted'
+  | 'order_delivered'
+  | 'wishlist_added'
+  | 'blueprints_synced';
+
+export interface AdminEventRow {
+  id: string;
+  kind: AdminEventKind;
+  timestamp: string;
+  actor: string;
+  orgName?: string;
+  summary: string;
+  detail?: string;
+}
+
 export interface AdminOverviewData {
   stats: {
     totalUsers: number;
@@ -132,6 +152,7 @@ export interface AdminOverviewData {
   };
   users: AdminUserRow[];
   orgs: AdminOrgRow[];
+  events?: AdminEventRow[];
 }
 
 export interface AuthSession {
