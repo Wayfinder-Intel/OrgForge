@@ -17,6 +17,7 @@ import {
   parseJsonArray,
   pushUserNotifications,
   queryAll,
+  formatDiscordUserMention,
   reconcileOrphanedOrgOrders,
   sendOrgDiscordWebhook,
 } from './_lib/wixServer';
@@ -275,7 +276,7 @@ export default async function handler(req: Request): Promise<Response> {
       const createdOrder = mapOrder(inserted as Record<string, unknown>);
       await sendOrgDiscordWebhook(wixClient, orgId, {
         title: `📦 New Crafting Order: ${createdOrder.quantity}× ${createdOrder.itemName}`,
-        description: `Requested by **${user.username}**`,
+        description: `Requested by ${formatDiscordUserMention(user.discordId, user.username)}`,
         color: 0x0ea5e9,
         fields: [
           { name: 'Quality', value: qualityPreference, inline: true },
@@ -423,12 +424,19 @@ export default async function handler(req: Request): Promise<Response> {
         const fields: { name: string; value: string; inline?: boolean }[] = [];
         if (pickupLocation) fields.push({ name: 'Pickup Location', value: pickupLocation, inline: true });
         if (crafterNote) fields.push({ name: 'Crafter Note', value: crafterNote, inline: false });
-        await sendOrgDiscordWebhook(wixClient, orgId, {
-          title: `🔨 Ready for Pickup: ${mappedOrder.quantity}× ${mappedOrder.itemName}`,
-          description: `**${user.username}** finished crafting for **${mappedOrder.requesterName}**.`,
-          color: 0xf59e0b,
-          fields: fields.length > 0 ? fields : undefined,
-        });
+        await sendOrgDiscordWebhook(
+          wixClient,
+          orgId,
+          {
+            title: `🔨 Ready for Pickup: ${mappedOrder.quantity}× ${mappedOrder.itemName}`,
+            description: `**${user.username}** finished crafting for ${formatDiscordUserMention(mappedOrder.requesterDiscordId, mappedOrder.requesterName)}.`,
+            color: 0xf59e0b,
+            fields: fields.length > 0 ? fields : undefined,
+          },
+          {
+            mentionDiscordIds: [mappedOrder.requesterDiscordId],
+          },
+        );
       } else if (status === 'Delivered' && String(doc.status ?? '') !== 'Delivered') {
         const targetDiscordIds: string[] = [];
         const targetUsernames: string[] = [];
@@ -667,11 +675,18 @@ export default async function handler(req: Request): Promise<Response> {
             user.discordId,
           );
 
-          await sendOrgDiscordWebhook(wixClient, w.orgId, {
-            title: `✨ Wishlist Unlocked → Auto-Ordered: ${w.itemName}`,
-            description: `**${user.username}** synced the **${w.itemName}** blueprint! **${w.requesterName}**'s wishlist request was automatically added to the Logbook.`,
-            color: 0x10b981,
-          });
+          await sendOrgDiscordWebhook(
+            wixClient,
+            w.orgId,
+            {
+              title: `✨ Wishlist Unlocked → Auto-Ordered: ${w.itemName}`,
+              description: `**${user.username}** synced the **${w.itemName}** blueprint! ${formatDiscordUserMention(w.requesterDiscordId, w.requesterName)}'s wishlist request was automatically added to the Logbook.`,
+              color: 0x10b981,
+            },
+            {
+              mentionDiscordIds: [w.requesterDiscordId],
+            },
+          );
         }
       }
 

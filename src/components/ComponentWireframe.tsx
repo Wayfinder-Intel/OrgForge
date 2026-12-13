@@ -27,7 +27,8 @@ type WireframeKind =
   | 'fps-lmg'
   | 'pistol'
   | 'optic'
-  | 'magazine';
+  | 'magazine'
+  | 'scu-box';
 
 type WireframeItemLike = Pick<BlueprintItem, 'name' | 'category'> & {
   size?: string;
@@ -61,6 +62,7 @@ function resolveWireframeKind(item: WireframeItemLike): WireframeKind {
     return 'missile';
   }
   if (cat.includes('backpack')) return 'backpack';
+  if (/\b(crate|stor-all|container|cargo box|scu)\b/.test(cat)) return 'scu-box';
   if (cat.includes('magazine') || cat.includes('ammo') || cat.includes('mag ')) return 'magazine';
   if (/\b(optic|scope|sight|reflex|holo)\b/.test(cat)) return 'optic';
   if (cat.includes('sidearm') || cat.includes('pistol')) return 'pistol';
@@ -128,6 +130,7 @@ const WIREFRAME_IMAGES: Partial<Record<WireframeKind, string>> = {
   pistol: '/wireframes/pistol.png',
   optic: '/wireframes/optic.png',
   magazine: '/wireframes/magazine.png',
+  'scu-box': '/wireframes/scu-box.png',
 };
 
 export function ComponentWireframe({

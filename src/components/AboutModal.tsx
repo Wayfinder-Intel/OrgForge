@@ -1,4 +1,4 @@
-import { ExternalLink, Info, Sparkles, X } from 'lucide-react';
+import { ExternalLink, Sparkles, X } from 'lucide-react';
 
 export const APP_VERSION = 'v1.1';
 export const GITHUB_REPO_URL = 'https://github.com/Wayfinder-Intel/OrgForge';
@@ -87,9 +87,24 @@ export function AboutModal({ onClose }: AboutModalProps) {
         </div>
 
         <div className="p-5 sm:p-6">
-          <div className="flex items-center gap-3 border-b border-[#2B323E] pb-4">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-[#9DA938] bg-[#9DA938]/15 text-[#DCE67A]">
-              <Info className="h-4 w-4" />
+          <div className="flex items-center gap-4 border-b border-[#2B323E] pb-4">
+            <div
+              className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[2px] border border-[#3B4352]/80 bg-[#101216]"
+              style={{
+                backgroundImage:
+                  'linear-gradient(to right, rgba(139,146,158,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(139,146,158,0.07) 1px, transparent 1px)',
+                backgroundSize: '12px 12px',
+              }}
+            >
+              <span className="pointer-events-none absolute top-1 left-1 h-1.5 w-1.5 border-t border-l border-[#9DA938]/80" />
+              <span className="pointer-events-none absolute top-1 right-1 h-1.5 w-1.5 border-t border-r border-[#9DA938]/80" />
+              <span className="pointer-events-none absolute bottom-1 left-1 h-1.5 w-1.5 border-b border-l border-[#9DA938]/80" />
+              <span className="pointer-events-none absolute right-1 bottom-1 h-1.5 w-1.5 border-r border-b border-[#9DA938]/80" />
+              <img
+                src="/wireframes/fabricator.png"
+                alt="OrgForge Fabricator"
+                className="h-[88%] w-[88%] object-contain drop-shadow-[0_0_6px_rgba(34,211,238,0.28)]"
+              />
             </div>
             <div>
               <h2 className="font-display text-xl font-semibold tracking-[0.12em] text-[#E6E8EC] uppercase">

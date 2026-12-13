@@ -425,6 +425,22 @@ export function isValidDiscordWebhookUrl(url: string): boolean {
   );
 }
 
+const DISCORD_SNOWFLAKE_RE = /^\d{15,22}$/;
+
+export function isDiscordSnowflake(id: string | undefined | null): id is string {
+  return typeof id === 'string' && DISCORD_SNOWFLAKE_RE.test(id.trim());
+}
+
+export function formatDiscordUserMention(
+  discordId: string | undefined | null,
+  fallbackName: string,
+): string {
+  if (isDiscordSnowflake(discordId)) {
+    return `<@${discordId.trim()}>`;
+  }
+  return `**${fallbackName}**`;
+}
+
 export async function sendOrgDiscordWebhook(
   client: ReturnType<typeof getWixServerClient>,
   orgId: string,
@@ -433,6 +449,10 @@ export async function sendOrgDiscordWebhook(
     description: string;
     color: number;
     fields?: { name: string; value: string; inline?: boolean }[];
+  },
+  options?: {
+    mentionDiscordIds?: (string | undefined | null)[];
+    content?: string;
   },
 ): Promise<void> {
   if (!orgId) return;
@@ -443,11 +463,29 @@ export async function sendOrgDiscordWebhook(
     const webhookUrl = String(orgDoc?.discordWebhookUrl ?? '').trim();
     if (!webhookUrl || !isValidDiscordWebhookUrl(webhookUrl)) return;
 
+    const validMentionIds = Array.from(
+      new Set(
+        (options?.mentionDiscordIds ?? [])
+          .filter(isDiscordSnowflake)
+          .map((id) => id.trim()),
+      ),
+    );
+    const mentionLine = validMentionIds.map((id) => `<@${id}>`).join(' ');
+    const content = options?.content
+      ? mentionLine
+        ? `${mentionLine} ${options.content}`
+        : options.content
+      : mentionLine || undefined;
+
     await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: 'OrgForge',
+        ...(content ? { content } : {}),
+        ...(validMentionIds.length > 0
+          ? { allowed_mentions: { users: validMentionIds } }
+          : {}),
         embeds: [
           {
             ...embed,

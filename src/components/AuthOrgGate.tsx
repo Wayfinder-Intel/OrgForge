@@ -111,7 +111,25 @@ export function AuthOrgGate({
         )}
       </div>
       <div className="p-6">
-        <div className="text-center">
+        <div className="flex flex-col items-center text-center">
+          <div
+            className="relative mb-3 flex h-24 w-24 items-center justify-center overflow-hidden rounded-[2px] border border-[#3B4352]/80 bg-[#101216]"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, rgba(139,146,158,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(139,146,158,0.07) 1px, transparent 1px)',
+              backgroundSize: '14px 14px',
+            }}
+          >
+            <span className="pointer-events-none absolute top-1 left-1 h-1.5 w-1.5 border-t border-l border-[#9DA938]/80" />
+            <span className="pointer-events-none absolute top-1 right-1 h-1.5 w-1.5 border-t border-r border-[#9DA938]/80" />
+            <span className="pointer-events-none absolute bottom-1 left-1 h-1.5 w-1.5 border-b border-l border-[#9DA938]/80" />
+            <span className="pointer-events-none absolute right-1 bottom-1 h-1.5 w-1.5 border-r border-b border-[#9DA938]/80" />
+            <img
+              src="/wireframes/fabricator.png"
+              alt="OrgForge Fabricator"
+              className="h-[88%] w-[88%] object-contain drop-shadow-[0_0_6px_rgba(34,211,238,0.28)]"
+            />
+          </div>
           <h1 className="font-display text-2xl font-semibold tracking-[0.16em] text-[#E6E8EC] uppercase">
             OrgForge
           </h1>

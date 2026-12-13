@@ -795,10 +795,32 @@ export function ClaimedMiningTab({
           </div>
 
           <div className="p-4">
-            <p className="font-mono-tech text-[10px] tracking-wider text-[#8B929E] uppercase">
-              1 SCU = 100 cSCU · <span className="text-[#C86428]">GLOBE</span> LOCATIONS ·{' '}
-              <span className="text-[#9DA938]">BAG</span> IN HANGAR
-            </p>
+            <div className="flex items-center gap-3">
+              <div
+                aria-hidden="true"
+                className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[2px] border border-[#3B4352]/70 bg-[#101216]"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(to right, rgba(139,146,158,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(139,146,158,0.07) 1px, transparent 1px)',
+                  backgroundSize: '10px 10px',
+                }}
+              >
+                <span className="pointer-events-none absolute top-0.5 left-0.5 h-1 w-1 border-t border-l border-[#9DA938]/70" />
+                <span className="pointer-events-none absolute top-0.5 right-0.5 h-1 w-1 border-t border-r border-[#9DA938]/70" />
+                <span className="pointer-events-none absolute bottom-0.5 left-0.5 h-1 w-1 border-b border-l border-[#9DA938]/70" />
+                <span className="pointer-events-none absolute right-0.5 bottom-0.5 h-1 w-1 border-r border-b border-[#9DA938]/70" />
+                <img
+                  src="/wireframes/scu-box.png"
+                  alt=""
+                  loading="lazy"
+                  className="h-[90%] w-[90%] object-contain drop-shadow-[0_0_5px_rgba(34,211,238,0.28)]"
+                />
+              </div>
+              <p className="font-mono-tech text-[10px] leading-relaxed tracking-wider text-[#8B929E] uppercase">
+                1 SCU = 100 cSCU · <span className="text-[#C86428]">GLOBE</span> LOCATIONS ·{' '}
+                <span className="text-[#9DA938]">BAG</span> IN HANGAR
+              </p>
+            </div>
 
             {/* Outlined Orange Scope Selector */}
             <div className="mt-3 space-y-2">
