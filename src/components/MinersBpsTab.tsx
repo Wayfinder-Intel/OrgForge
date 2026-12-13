@@ -394,15 +394,18 @@ export function MinersBpsTab({
                     <RefreshCw className={`h-4 w-4 ${isScanning ? 'animate-spin' : ''}`} />
                     <span>Quick Re-Scan ({savedFolderHandle.name})</span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={isScanning}
-                    onClick={() => void handlePickFolderViaApi()}
-                    className="ref-btn-steel font-mono-tech inline-flex items-center gap-1.5 px-3 py-2 text-[10px] tracking-wider uppercase disabled:opacity-60"
-                  >
+                  <label className="ref-btn-steel font-mono-tech inline-flex cursor-pointer items-center gap-1.5 px-3 py-2 text-[10px] tracking-wider uppercase">
                     <FolderOpen className="h-3.5 w-3.5" />
-                    <span>Change Folder</span>
-                  </button>
+                    <span>Browse Folder</span>
+                    <input
+                      type="file"
+                      multiple
+                      {...FOLDER_INPUT_PROPS}
+                      onChange={(e) => void handleFolderSelected(e)}
+                      disabled={isScanning}
+                      className="sr-only"
+                    />
+                  </label>
                   <button
                     type="button"
                     disabled={isScanning}
@@ -413,29 +416,33 @@ export function MinersBpsTab({
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </>
-              ) : supportsDirectoryPicker ? (
-                <button
-                  type="button"
-                  disabled={isScanning}
-                  onClick={() => void handlePickFolderViaApi()}
-                  className="ref-btn-olive font-mono-tech inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-[10px] tracking-wider uppercase disabled:opacity-60"
-                >
-                  <FolderOpen className="h-4 w-4" />
-                  <span>Select logbackups Folder</span>
-                </button>
               ) : (
-                <label className="ref-btn-olive font-mono-tech inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-[10px] tracking-wider uppercase">
-                  <FolderOpen className="h-4 w-4" />
-                  <span>Select logbackups Folder</span>
-                  <input
-                    type="file"
-                    multiple
-                    {...FOLDER_INPUT_PROPS}
-                    onChange={(e) => void handleFolderSelected(e)}
-                    disabled={isScanning}
-                    className="sr-only"
-                  />
-                </label>
+                <>
+                  <label className="ref-btn-olive font-mono-tech inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-[10px] tracking-wider uppercase">
+                    <FolderOpen className="h-4 w-4" />
+                    <span>Select logbackups Folder</span>
+                    <input
+                      type="file"
+                      multiple
+                      {...FOLDER_INPUT_PROPS}
+                      onChange={(e) => void handleFolderSelected(e)}
+                      disabled={isScanning}
+                      className="sr-only"
+                    />
+                  </label>
+                  {supportsDirectoryPicker && (
+                    <button
+                      type="button"
+                      disabled={isScanning}
+                      onClick={() => void handlePickFolderViaApi()}
+                      title="Link a folder outside C:\Program Files (e.g. D:\Games\StarCitizen) for 1-click Quick Re-Scan"
+                      className="ref-btn-steel font-mono-tech inline-flex items-center gap-1.5 px-3 py-2 text-[10px] tracking-wider uppercase disabled:opacity-60"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Link for 1-Click</span>
+                    </button>
+                  )}
+                </>
               )}
 
               <button
