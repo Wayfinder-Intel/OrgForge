@@ -52,6 +52,9 @@ interface TopNavProps {
   onOpenOrgsDirectoryModal: () => void;
   onOpenSignInModal: () => void;
   onOpenAboutModal: () => void;
+  onStartTour: () => void;
+  tourSeen?: boolean;
+  highlightedTab?: DashboardMode | null;
   onLogout: () => void;
   notifications: UserNotification[];
   onMarkNotificationsRead: (ids?: string[]) => void;
@@ -80,6 +83,9 @@ export function TopNav({
   onOpenOrgsDirectoryModal,
   onOpenSignInModal,
   onOpenAboutModal,
+  onStartTour,
+  tourSeen = false,
+  highlightedTab,
   onLogout,
   notifications,
   onMarkNotificationsRead,
@@ -189,6 +195,19 @@ export function TopNav({
                   className="text-[#B8C0CC] underline-offset-2 hover:text-[#9DA938] hover:underline"
                 >
                   ORGS
+                </button>
+                <span className="text-[#525D70]">·</span>
+                <button
+                  type="button"
+                  onClick={onStartTour}
+                  title="Guided Tour of OrgForge"
+                  className={
+                    tourSeen
+                      ? 'text-[#6E7685] underline-offset-2 transition hover:text-[#B8C0CC] hover:underline'
+                      : 'rounded-[2px] border border-[#9DA938]/45 bg-[#9DA938]/10 px-1.5 py-px text-[#DCE67A] transition hover:border-[#9DA938] hover:bg-[#9DA938]/25'
+                  }
+                >
+                  TOUR
                 </button>
               </div>
               <h1 className="font-display text-xl font-medium tracking-[0.14em] text-[#ECEEF2] uppercase sm:text-2xl">
@@ -486,6 +505,7 @@ export function TopNav({
             {tabs.map((tab, idx) => {
               const Icon = tab.icon;
               const isActive = mode === tab.id;
+              const isTourHighlighted = highlightedTab === tab.id;
               return (
                 <button
                   key={tab.id}
@@ -495,6 +515,10 @@ export function TopNav({
                     isActive
                       ? tab.activeTabClass
                       : 'border-[#2E3542] bg-[#1D2129] text-[#B8C0CC] hover:border-[#525D70] hover:bg-[#252B36] hover:text-white'
+                  } ${
+                    isTourHighlighted
+                      ? 'ring-2 ring-[#DCE67A] ring-offset-2 ring-offset-[#121316] shadow-[0_0_20px_rgba(157,169,56,0.45)]'
+                      : ''
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2">

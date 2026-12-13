@@ -19,6 +19,7 @@ import { OrdersTab } from './components/OrdersTab';
 import { OrgAdminModal } from './components/OrgAdminModal';
 import { OrgsDirectoryModal } from './components/OrgsDirectoryModal';
 import { TopNav } from './components/TopNav';
+import { LiveSpotlightTour, TUTORIAL_STEPS } from './components/TutorialOverlay';
 import { WishlistTab } from './components/WishlistTab';
 import {
   addWishlistEntry,
@@ -77,6 +78,33 @@ export function App() {
   const [orgsDirectoryOpen, setOrgsDirectoryOpen] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
+  const [tourStepIndex, setTourStepIndex] = useState<number | null>(null);
+  const [tourSeen, setTourSeen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('orgforge_tour_seen_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const markTourSeen = () => {
+    setTourSeen(true);
+    try {
+      window.localStorage.setItem('orgforge_tour_seen_v1', '1');
+    } catch {
+      // ignore storage unavailability
+    }
+  };
+
+  const handleTourStepChange = (nextIndex: number) => {
+    const clamped = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, nextIndex));
+    setTourStepIndex(clamped);
+    setMode(TUTORIAL_STEPS[clamped].mode);
+    if (clamped === TUTORIAL_STEPS.length - 1) {
+      markTourSeen();
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -430,6 +458,11 @@ export function App() {
         onOpenOrgsDirectoryModal={() => setOrgsDirectoryOpen(true)}
         onOpenSignInModal={() => setSignInModalOpen(true)}
         onOpenAboutModal={() => setAboutModalOpen(true)}
+        onStartTour={() => handleTourStepChange(0)}
+        tourSeen={tourSeen}
+        highlightedTab={
+          tourStepIndex !== null ? TUTORIAL_STEPS[tourStepIndex]?.mode ?? null : null
+        }
         onLogout={() => void handleLogout()}
         notifications={session.user?.notifications ?? []}
         onMarkNotificationsRead={(ids) => void handleMarkNotificationsRead(ids)}
@@ -781,6 +814,19 @@ export function App() {
       )}
 
       {aboutModalOpen && <AboutModal onClose={() => setAboutModalOpen(false)} />}
+
+      {tourStepIndex !== null && (
+        <LiveSpotlightTour
+          stepIndex={tourStepIndex}
+          isSignedIn={Boolean(session.user)}
+          onChangeStep={handleTourStepChange}
+          onClose={() => {
+            if (tourStepIndex > 0) markTourSeen();
+            setTourStepIndex(null);
+          }}
+          onOpenAuth={() => setSignInModalOpen(true)}
+        />
+      )}
     </div>
   );
 }
