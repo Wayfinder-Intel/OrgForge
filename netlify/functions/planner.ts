@@ -15,6 +15,7 @@ import { isAdminDiscordId, jsonResponse, readSessionFromRequest } from './_lib/s
 import {
   COLLECTIONS,
   findOrCreateDiscordUser,
+  formatDiscordUserMention,
   getWixServerClient,
   mapOrgUser,
   parseJsonArray,
@@ -328,21 +329,32 @@ export default async function handler(req: Request): Promise<Response> {
       if (created.discordNotify && activeOrgId) {
         const unixTs = Math.floor(Date.parse(created.startTimeUtc) / 1000);
         const inviteUrl = `${origin}/planner?event=${encodeURIComponent(created.slug)}`;
-        await sendOrgDiscordWebhook(wixClient, activeOrgId, {
-          title: `NEW OP // [${created.opType.toUpperCase()}] ${created.title}`,
-          description: created.description || 'Sign up on the Ops Planner fleet field.',
-          color: 0x9da938,
-          fields: [
-            { name: 'Host', value: user.username, inline: true },
-            {
-              name: 'Start Time',
-              value: Number.isFinite(unixTs) ? `<t:${unixTs}:F> (<t:${unixTs}:R>)` : created.startTimeUtc,
-              inline: true,
-            },
-            { name: 'Staging', value: created.location || 'TBD', inline: true },
-            { name: 'Join & Pick a Seat', value: inviteUrl, inline: false },
-          ],
-        });
+        const hostMention = formatDiscordUserMention(user.discordId, user.username);
+        await sendOrgDiscordWebhook(
+          wixClient,
+          activeOrgId,
+          {
+            title: `NEW OP // [${created.opType.toUpperCase()}] ${created.title}`,
+            description: created.description || 'Sign up on the Ops Planner fleet field.',
+            color: 0x9da938,
+            fields: [
+              { name: 'Host', value: hostMention, inline: true },
+              {
+                name: 'Start Time',
+                value: Number.isFinite(unixTs)
+                  ? `<t:${unixTs}:F> (<t:${unixTs}:R>)`
+                  : created.startTimeUtc,
+                inline: true,
+              },
+              { name: 'Staging', value: created.location || 'TBD', inline: true },
+              { name: 'Join & Pick a Seat', value: inviteUrl, inline: false },
+            ],
+          },
+          {
+            content: `New operation posted by ${hostMention}`,
+            mentionDiscordIds: [user.discordId],
+          },
+        );
       }
 
       return jsonResponse({ ok: true, event: created });
