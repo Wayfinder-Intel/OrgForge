@@ -1,6 +1,6 @@
 import { ExternalLink, Sparkles, X } from 'lucide-react';
 
-export const APP_VERSION = 'v1.2';
+export const APP_VERSION = 'v2.0';
 export const GITHUB_REPO_URL = 'https://github.com/Wayfinder-Intel/OrgForge';
 
 interface ChangelogEntry {
@@ -10,6 +10,18 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v2.0',
+    date: 'Dec 2026',
+    items: [
+      'Launched OrgForge // Ops Planner (/planner) — a visual, interactive fleet & mission planning tool sharing your Discord login and Org Discord webhooks.',
+      'Interactive Zoomable Tactical Fleet Field: frameless class-scaled ship & vehicle wireframes (Capital > Industrial > Fighter > Snub/Vehicle), click-to-inspect callout blueprints with smooth push-away animations, local drag-to-arrange, carrier hangar docking with schematic bus lines, and standalone Assault/Hangar/Engineering/Medical/Recon/Logistics squad buckets.',
+      '58 curated Star Citizen ship & vehicle hulls with Admin & promoted Architect Ship Pin Editor, verification queue (Pending → Live), and Violet Tentative RSVP indicators.',
+      'Copyable Op Manifest Cards (high-legibility PNG with indented carrier hangars + formatted Discord text brief) and a 4-step Guided Tour.',
+      'Unified Full-Width OrgForge Suite redesign: Production Center now spans full browser width with wireframes in blueprint tiles, inline top navigation, and the ORGFORGE // MODULE ▾ switcher to jump seamlessly between Production Center and Ops Planner.',
+      'Fixed scunpacked-data MinQuality classification in catalogSync so standard MinQuality: 1 slots properly classify by slot role.',
+    ],
+  },
   {
     version: 'v1.2',
     date: 'Dec 2026',

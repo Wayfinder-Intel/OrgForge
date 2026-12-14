@@ -5,11 +5,14 @@ import {
   BookmarkCheck,
   BookOpen,
   Building2,
+  CalendarRange,
   CheckCheck,
   CheckCircle2,
   ChevronDown,
+  ExternalLink,
   Hammer,
   Hand,
+  LayoutGrid,
   LogIn,
   LogOut,
   Pickaxe,
@@ -53,6 +56,7 @@ interface TopNavProps {
   onOpenSignInModal: () => void;
   onOpenAboutModal: () => void;
   onStartTour: () => void;
+  onSwitchToPlanner?: () => void;
   tourSeen?: boolean;
   highlightedTab?: DashboardMode | null;
   onLogout: () => void;
@@ -84,6 +88,7 @@ export function TopNav({
   onOpenSignInModal,
   onOpenAboutModal,
   onStartTour,
+  onSwitchToPlanner,
   tourSeen = false,
   highlightedTab,
   onLogout,
@@ -149,19 +154,27 @@ export function TopNav({
   ];
 
   const [notifOpen, setNotifOpen] = useState(false);
+  const [suiteOpen, setSuiteOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement | null>(null);
+  const suiteRef = useRef<HTMLDivElement | null>(null);
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   useEffect(() => {
-    if (!notifOpen) return;
+    if (!notifOpen && !suiteOpen) return;
     function handleOutside(e: MouseEvent) {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+      if (notifOpen && notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
+      }
+      if (suiteOpen && suiteRef.current && !suiteRef.current.contains(e.target as Node)) {
+        setSuiteOpen(false);
       }
     }
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [notifOpen]);
+  }, [notifOpen, suiteOpen]);
+
+  const plannerUrl =
+    import.meta.env.VITE_ORGFORGE_PLANNER_URL || 'http://localhost:5175/';
 
   const discordAuthHref = pendingInviteCode
     ? `/api/auth/discord?invite=${encodeURIComponent(pendingInviteCode)}`
@@ -169,22 +182,22 @@ export function TopNav({
 
   return (
     <header className="ref-header-bg sticky top-0 z-40 border-b border-[#3B4352]/70 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-col px-4 sm:px-6">
+      <div className="flex w-full flex-col px-4 sm:px-5">
         {/* SC Refinery Top Station Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-2">
           <div className="flex flex-wrap items-center gap-4">
-            {/* Station ID & Title (modeled on MIC-L2 LONG FOREST STATION) */}
-            <div>
+            {/* Unified OrgForge Brand + Integrated Module Switcher */}
+            <div className="relative" ref={suiteRef}>
               <div className="font-mono-tech flex items-center gap-2 text-[9px] font-semibold tracking-[0.14em] text-[#D86E58] uppercase">
                 <span>
-                  // PRODUCTION SYSTEM{' '}
+                  // ORGFORGE SUITE{' '}
                   <button
                     type="button"
                     onClick={onOpenAboutModal}
                     title="About OrgForge & Changelog"
                     className="rounded-[2px] border border-[#D86E58]/40 bg-[#D86E58]/10 px-1 py-px text-[#F2A679] transition hover:border-[#9DA938] hover:bg-[#9DA938]/20 hover:text-[#DCE67A]"
                   >
-                    OF-V1.2
+                    OF-V2.0
                   </button>
                 </span>
                 <span className="text-[#525D70]">·</span>
@@ -210,12 +223,99 @@ export function TopNav({
                   TOUR
                 </button>
               </div>
-              <h1 className="font-display text-xl font-medium tracking-[0.14em] text-[#ECEEF2] uppercase sm:text-2xl">
-                OrgForge{' '}
-                <span className="hidden text-sm font-normal tracking-[0.16em] text-[#8B929E] md:inline">
-                  PRODUCTION CENTER
-                </span>
-              </h1>
+              <div className="flex items-baseline gap-2">
+                <h1 className="font-display text-xl font-semibold tracking-[0.14em] text-[#ECEEF2] uppercase sm:text-2xl">
+                  OrgForge
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => setSuiteOpen((o) => !o)}
+                  title="Switch OrgForge tool"
+                  className="font-display inline-flex items-center gap-1 rounded-[2px] border border-transparent px-1.5 py-0.5 text-sm font-medium tracking-[0.16em] text-[#9DA938] uppercase transition hover:border-[#3B4352] hover:bg-[#17191E]/80"
+                >
+                  <span>PRODUCTION CENTER</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-[#8B929E]" />
+                </button>
+              </div>
+
+              {suiteOpen && (
+                <div className="ref-panel absolute top-full left-0 z-50 mt-2 w-64 overflow-hidden shadow-2xl">
+                  <div className="ref-strip">
+                    <span>// SWITCH ORGFORGE TOOL</span>
+                  </div>
+                  <div className="divide-y divide-[#262C36] bg-[#14161B]">
+                    <div className="flex items-center justify-between bg-[#1D2027]/80 px-3 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <Hammer className="h-4 w-4 text-[#9DA938]" />
+                        <div>
+                          <div className="font-display text-xs font-semibold tracking-wider text-[#ECEEF2] uppercase">
+                            Production Center
+                          </div>
+                          <div className="font-mono-tech text-[9px] text-[#9DA938]">
+                            ACTIVE MODULE
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {onSwitchToPlanner ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSuiteOpen(false);
+                          onSwitchToPlanner();
+                        }}
+                        className="flex w-full items-center justify-between px-3 py-2.5 text-left transition hover:bg-[#1D2027]"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <CalendarRange className="h-4 w-4 text-[#C86428]" />
+                          <div>
+                            <div className="font-display text-xs font-semibold tracking-wider text-[#E6E8EC] uppercase">
+                              Ops Planner
+                            </div>
+                            <div className="font-mono-tech text-[9px] text-[#8B929E]">
+                              Events, fleet tableau &amp; crew signups
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+                    ) : (
+                      <a
+                        href={plannerUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setSuiteOpen(false)}
+                        className="flex items-center justify-between px-3 py-2.5 transition hover:bg-[#1D2027]"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <CalendarRange className="h-4 w-4 text-[#C86428]" />
+                          <div>
+                            <div className="font-display text-xs font-semibold tracking-wider text-[#E6E8EC] uppercase">
+                              Ops Planner
+                            </div>
+                            <div className="font-mono-tech text-[9px] text-[#8B929E]">
+                              Events, fleet tableau &amp; crew signups
+                            </div>
+                          </div>
+                        </div>
+                        <ExternalLink className="h-3.5 w-3.5 text-[#6E7685]" />
+                      </a>
+                    )}
+
+                    <div className="flex items-center gap-2.5 px-3 py-2 opacity-50">
+                      <LayoutGrid className="h-4 w-4 text-[#6E7685]" />
+                      <div>
+                        <div className="font-display text-xs font-semibold tracking-wider text-[#8B929E] uppercase">
+                          OrgForge Hub
+                        </div>
+                        <div className="font-mono-tech text-[9px] text-[#6E7685]">
+                          Launcher home (coming soon)
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Outlined Burnt-Orange Station / Org Selector (pixel-centered) */}
@@ -274,6 +374,54 @@ export function TopNav({
                 <Building2 className="h-3 w-3" />
                 <span>Select Org</span>
               </button>
+            )}
+
+            {/* Inline Section Tabs (mirrors Ops Planner's single cohesive header bar) */}
+            {!user?.banned && (
+              <nav
+                aria-label="OrgForge Sections"
+                className="hidden items-center gap-1.5 border-l border-[#3B4352]/60 pl-3.5 xl:flex"
+              >
+                {tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = mode === tab.id;
+                  const isTourHighlighted = highlightedTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => onChangeMode(tab.id)}
+                      className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-[11px] font-semibold tracking-wider uppercase transition ${
+                        isActive
+                          ? tab.activeTabClass
+                          : 'border-[#2C3340] bg-[#17191E] text-[#B8C0CC] hover:border-[#C86428]/60 hover:text-white'
+                      } ${
+                        isTourHighlighted
+                          ? 'ring-2 ring-[#DCE67A] ring-offset-2 ring-offset-[#121316] shadow-[0_0_20px_rgba(157,169,56,0.45)]'
+                          : ''
+                      }`}
+                    >
+                      <Icon
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          isActive ? tab.activeIconClass : 'text-[#7C8594]'
+                        }`}
+                      />
+                      <span>{tab.label}</span>
+                      {user && memberOrgs.length > 0 && (
+                        <span
+                          className={`rounded-[2px] px-1.5 py-0.5 text-[9px] font-bold ${
+                            isActive
+                              ? 'bg-[#121316]/20 text-current'
+                              : 'bg-[#262C36] text-[#9DA938]'
+                          }`}
+                        >
+                          {tab.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
             )}
           </div>
 
@@ -496,13 +644,13 @@ export function TopNav({
           </div>
         </div>
 
-        {/* Hardware Function Keys Nav Bar (inspired by FUNC-01..05 at bottom of Refinery Panel) */}
+        {/* Compact fallback nav row on narrower screens (<xl) */}
         {!user?.banned && (
           <nav
             aria-label="OrgForge Sections"
-            className="grid grid-cols-2 gap-1.5 border-t border-[#3B4352]/50 py-2 sm:grid-cols-5"
+            className="flex flex-wrap items-center gap-1.5 border-t border-[#3B4352]/50 py-1.5 xl:hidden"
           >
-            {tabs.map((tab, idx) => {
+            {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = mode === tab.id;
               const isTourHighlighted = highlightedTab === tab.id;
@@ -511,41 +659,26 @@ export function TopNav({
                   key={tab.id}
                   type="button"
                   onClick={() => onChangeMode(tab.id)}
-                  className={`flex items-center justify-between gap-2 rounded-[2px] border px-3 py-1.5 text-left transition ${
+                  className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase transition ${
                     isActive
                       ? tab.activeTabClass
-                      : 'border-[#2E3542] bg-[#1D2129] text-[#B8C0CC] hover:border-[#525D70] hover:bg-[#252B36] hover:text-white'
+                      : 'border-[#2C3340] bg-[#17191E] text-[#B8C0CC] hover:border-[#C86428]/60 hover:text-white'
                   } ${
                     isTourHighlighted
                       ? 'ring-2 ring-[#DCE67A] ring-offset-2 ring-offset-[#121316] shadow-[0_0_20px_rgba(157,169,56,0.45)]'
                       : ''
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Icon
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        isActive ? tab.activeIconClass : 'text-[#7C8594]'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <div
-                        className={`font-mono-tech text-[8px] tracking-[0.14em] uppercase ${
-                          isActive ? 'opacity-75' : 'text-[#6E7685]'
-                        }`}
-                      >
-                        // FUNC-0{idx + 1}
-                      </div>
-                      <div className="font-display truncate text-xs font-semibold tracking-[0.1em] uppercase">
-                        {tab.label}
-                      </div>
-                    </div>
-                  </div>
+                  <Icon
+                    className={`h-3 w-3 shrink-0 ${
+                      isActive ? tab.activeIconClass : 'text-[#7C8594]'
+                    }`}
+                  />
+                  <span>{tab.label}</span>
                   {user && memberOrgs.length > 0 && (
                     <span
-                      className={`font-mono-tech rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold ${
-                        isActive
-                          ? 'bg-black/25 text-current'
-                          : 'bg-[#121316] text-[#8B929E]'
+                      className={`rounded-[2px] px-1 py-0.5 text-[9px] font-bold ${
+                        isActive ? 'bg-[#121316]/20 text-current' : 'bg-[#262C36] text-[#9DA938]'
                       }`}
                     >
                       {tab.badge}

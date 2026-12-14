@@ -112,11 +112,12 @@ function collectScunpackedSlots(
   if (kind === 'resource' || (Number.isFinite(scu) && scu > 0) || (Number.isFinite(qty) && qty > 0)) {
     const matName = String(obj.Name ?? '').trim();
     if (matName) {
+      // Note: scunpacked-data sets MinQuality: 0 or 1 on most slots (minimum accepted by machine).
+      // Only treat MinQuality as a hard threshold if it is >= 500; otherwise classify by slot role
+      // (Case/Shell/Frame/Housing = Low-Q integrity slot; performance slots = High-Q).
       const qualityBucket: 'low' | 'high' =
-        Number.isFinite(minQuality) && minQuality > 0
-          ? minQuality < 800
-            ? 'low'
-            : 'high'
+        Number.isFinite(minQuality) && minQuality >= 800
+          ? 'high'
           : LOW_Q_SLOT_REGEX.test(nextSlotName)
             ? 'low'
             : 'high';

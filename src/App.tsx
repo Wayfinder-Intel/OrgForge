@@ -65,7 +65,7 @@ import type {
   WishlistEntry,
 } from './types/ops';
 
-export function App() {
+export function App({ onSwitchToPlanner }: { onSwitchToPlanner?: () => void } = {}) {
   const [mode, setMode] = useState<DashboardMode>('orders');
   const [session, setSession] = useState<AuthSession>({
     user: null,
@@ -459,6 +459,7 @@ export function App() {
         onOpenSignInModal={() => setSignInModalOpen(true)}
         onOpenAboutModal={() => setAboutModalOpen(true)}
         onStartTour={() => handleTourStepChange(0)}
+        onSwitchToPlanner={onSwitchToPlanner}
         tourSeen={tourSeen}
         highlightedTab={
           tourStepIndex !== null ? TUTORIAL_STEPS[tourStepIndex]?.mode ?? null : null
@@ -476,7 +477,7 @@ export function App() {
         minerCount={miners.length}
       />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+      <main className="w-full flex-1 px-4 py-5 sm:px-6">
         {inviteNotice && (
           <div
             className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${

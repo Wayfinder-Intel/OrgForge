@@ -406,9 +406,9 @@ export function OrdersTab({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* Left: Craftable Master Blueprint Catalog Browser */}
-      <section className="space-y-4 lg:col-span-7">
+      <section className="space-y-4 lg:col-span-8">
         <div className="relative border border-[#525D70]/70 bg-[#17191E]">
           {/* Subtle steel corner anchors matching SETUP & NEW */}
           <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B8C0CC]/80" />
@@ -579,7 +579,7 @@ export function OrdersTab({
             NO SCHEMATICS MATCH QUERY.
           </div>
         ) : layout === 'tile' ? (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {filteredCatalog.map((item) => {
               const holders = holdersByBlueprint.get(item.id) ?? [];
               const hasHolders = holders.length > 0;
@@ -634,21 +634,26 @@ export function OrdersTab({
                         ))}
                     </div>
 
-                    <h3
-                      className={`font-display mt-2 text-base font-semibold tracking-[0.08em] uppercase ${
-                        hasHolders || isGuestBrowse ? 'text-[#F0F2F5]' : 'text-[#7C828D]'
-                      }`}
-                    >
-                      {item.name}
-                    </h3>
+                    <div className="mt-2.5 flex items-start gap-3">
+                      <ComponentWireframe item={item} size="list" />
+                      <div className="min-w-0 flex-1">
+                        <h3
+                          className={`font-display text-base font-semibold tracking-[0.08em] uppercase ${
+                            hasHolders || isGuestBrowse ? 'text-[#F0F2F5]' : 'text-[#7C828D]'
+                          }`}
+                        >
+                          {item.name}
+                        </h3>
 
-                    <p
-                      className={`mt-1 text-xs leading-relaxed ${
-                        hasHolders || isGuestBrowse ? 'text-[#A0A7B4]' : 'text-[#5F6673]'
-                      }`}
-                    >
-                      {item.description}
-                    </p>
+                        <p
+                          className={`mt-1 line-clamp-2 text-xs leading-relaxed ${
+                            hasHolders || isGuestBrowse ? 'text-[#A0A7B4]' : 'text-[#5F6673]'
+                          }`}
+                        >
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
 
                     {!isGuestBrowse && hasHolders && (
                       <p className="font-mono-tech mt-2 truncate text-[10px] text-[#9DA938]">
@@ -846,7 +851,7 @@ export function OrdersTab({
       </section>
 
       {/* Right: Cohesive SC Production Work-Order Setup Console (modeled on ARC-L2 SETUP) */}
-      <aside className="space-y-4 lg:col-span-5">
+      <aside className="space-y-4 lg:col-span-4">
         <div className="relative border border-[#9AA2AF]/75 bg-[#15171C] shadow-[0_0_0_1px_rgba(230,232,236,0.08),0_12px_28px_rgba(0,0,0,0.45)]">
           {/* Signature crisp white corner ticks framing the whole module as ONE cohesive unit */}
           <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-white" />

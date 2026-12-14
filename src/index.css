@@ -258,6 +258,25 @@
   border-radius: 2px;
 }
 
+/* Blueprint & Tactical Fleet Field grids (Ops Planner) */
+.blueprint-grid {
+  background-color: #0e1014;
+  background-image:
+    linear-gradient(to right, rgba(139, 146, 158, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 146, 158, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.tableau-grid {
+  background-color: #0c0e12;
+  background-image:
+    linear-gradient(to right, rgba(157, 169, 56, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(157, 169, 56, 0.05) 1px, transparent 1px),
+    linear-gradient(to right, rgba(139, 146, 158, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 146, 158, 0.04) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+}
+
 /* Clean industrial scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
