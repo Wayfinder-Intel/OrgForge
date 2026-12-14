@@ -317,6 +317,7 @@ export default async function handler(req: Request): Promise<Response> {
         hostUsername: user.username,
         orgId: activeOrgId,
         discordNotify: Boolean(evt.discordNotify),
+        reminder15Sent: false,
         targets: JSON.stringify(evt.targets ?? []),
         attendees: JSON.stringify(evt.attendees ?? []),
         ships: JSON.stringify(evt.ships ?? []),
@@ -370,6 +371,7 @@ export default async function handler(req: Request): Promise<Response> {
       )) as (Record<string, unknown> & { _id: string }) | null;
       if (!existing) return jsonResponse({ error: 'Event not found.' }, 404);
 
+      const startTimeChanged = String(existing.startTimeUtc ?? '') !== String(evt.startTimeUtc ?? '');
       await wixClient.items.update(PLANNER_COLLECTIONS.events, {
         ...existing,
         title: evt.title,
@@ -379,6 +381,7 @@ export default async function handler(req: Request): Promise<Response> {
         startTimeUtc: evt.startTimeUtc,
         durationMinutes: evt.durationMinutes,
         discordNotify: Boolean(evt.discordNotify),
+        reminder15Sent: startTimeChanged ? false : Boolean(existing.reminder15Sent),
         targets: JSON.stringify(evt.targets ?? []),
         attendees: JSON.stringify(evt.attendees ?? []),
         ships: JSON.stringify(evt.ships ?? []),
