@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, LogIn, Shield } from 'lucide-react';
+import type { AuthSession } from '../types/ops';
+import {
+  createOrg,
+  getAuthSession,
+  getStoreMode,
+  joinOrg,
+  logoutSession,
+  registerUser,
+  switchOrg,
+} from '../data/wixStore';
+import { AboutModal } from '../components/AboutModal';
+import { AuthOrgGate } from '../components/AuthOrgGate';
+import { OrgAdminModal } from '../components/OrgAdminModal';
+import { OrgsDirectoryModal } from '../components/OrgsDirectoryModal';
 import type { PlannerEvent, PlannerState, PlannerTab, PlannerUser, ShipTemplate } from './types/planner';
 import { DEMO_USERS } from './data/seedData';
 import {
@@ -47,6 +61,17 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
   const [loadingLive, setLoadingLive] = useState<boolean>(USE_LIVE_API);
   const [authRequired, setAuthRequired] = useState<boolean>(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [authSession, setAuthSession] = useState<AuthSession>({
+    user: null,
+    isAdmin: false,
+    memberOrgs: [],
+    allOrgs: [],
+  });
+  const [orgModalOpen, setOrgModalOpen] = useState(false);
+  const [orgAdminModalOpen, setOrgAdminModalOpen] = useState(false);
+  const [orgsDirectoryOpen, setOrgsDirectoryOpen] = useState(false);
+  const [aboutModalOpen, setAboutModalOpen] = useState(false);
+  const backendMode = getStoreMode();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<PlannerEvent | null>(null);
@@ -131,6 +156,62 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
       savePlannerState(state);
     }
   }, [state]);
+
+  const refreshAuth = useCallback(async () => {
+    try {
+      const s = await getAuthSession();
+      setAuthSession(s);
+    } catch {
+      // Ignore auth refresh errors in local sim
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAuth();
+  }, [refreshAuth]);
+
+  const activeOrgId =
+    authSession.user?.activeOrgId || authSession.memberOrgs[0]?.id || '';
+  const activeOrg = authSession.memberOrgs.find((o) => o.id === activeOrgId) ?? null;
+  const canManageActiveOrg = Boolean(
+    authSession.user &&
+      activeOrg &&
+      (authSession.isAdmin ||
+        activeOrg.ownerDiscordId === authSession.user.discordId ||
+        Boolean(activeOrg.adminDiscordIds?.includes(authSession.user.discordId))),
+  );
+
+  const handleSwitchOrg = async (orgId: string) => {
+    await switchOrg(orgId);
+    await refreshAuth();
+    if (USE_LIVE_API) void refreshLive(true);
+  };
+
+  const handleJoinOrg = async (orgId: string, password: string) => {
+    await joinOrg(orgId, password);
+    await refreshAuth();
+    if (USE_LIVE_API) void refreshLive(true);
+  };
+
+  const handleCreateOrg = async (name: string, password: string) => {
+    await createOrg(name, password);
+    await refreshAuth();
+    if (USE_LIVE_API) void refreshLive(true);
+  };
+
+  const handleLogout = async () => {
+    await logoutSession();
+    setOrgModalOpen(false);
+    setOrgAdminModalOpen(false);
+    setLiveUser(null);
+    setAuthRequired(true);
+    await refreshAuth();
+  };
+
+  const handleLocalSignIn = async (username: string) => {
+    await registerUser(username);
+    await refreshAuth();
+  };
 
   const postPlannerAction = async (payload: Record<string, unknown>) => {
     if (!USE_LIVE_API) return null;
@@ -271,11 +352,21 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
         activeTab={activeTab}
         onChangeTab={setActiveTab}
         currentUser={currentUser}
+        authUser={authSession.user}
+        memberOrgs={authSession.memberOrgs}
+        activeOrgId={activeOrgId}
+        canManageActiveOrg={canManageActiveOrg}
         demoUsers={allUsers}
         architectUserIds={state.architectUserIds}
         isLiveMode={USE_LIVE_API}
         onSwitchToProduction={onSwitchToProduction}
         onSwitchUser={handleSwitchUser}
+        onSwitchOrg={(id) => void handleSwitchOrg(id)}
+        onOpenOrgModal={() => setOrgModalOpen(true)}
+        onOpenOrgAdminModal={() => setOrgAdminModalOpen(true)}
+        onOpenOrgsDirectoryModal={() => setOrgsDirectoryOpen(true)}
+        onOpenAboutModal={() => setAboutModalOpen(true)}
+        onLogout={() => void handleLogout()}
         notifications={state.notifications}
         onMarkAllRead={handleMarkAllRead}
         onResetDemo={handleResetDemo}
@@ -515,6 +606,46 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
           }}
         />
       )}
+
+      {/* Shared OrgForge Modals (full parity with Production Center) */}
+      {orgModalOpen && authSession.user && !authSession.user.banned && (
+        <AuthOrgGate
+          backendMode={backendMode}
+          signedInUsername={authSession.user.username}
+          allOrgs={authSession.allOrgs}
+          memberOrgIds={authSession.user.orgIds}
+          isModal
+          onClose={() => setOrgModalOpen(false)}
+          onLocalSignIn={handleLocalSignIn}
+          onJoinOrg={handleJoinOrg}
+          onCreateOrg={handleCreateOrg}
+        />
+      )}
+
+      {orgAdminModalOpen && authSession.user && activeOrg && canManageActiveOrg && (
+        <OrgAdminModal
+          orgId={activeOrg.id}
+          orgName={activeOrg.name}
+          currentDiscordId={authSession.user.discordId}
+          onClose={() => setOrgAdminModalOpen(false)}
+          onOrgUpdated={() => {
+            void refreshAuth();
+            if (USE_LIVE_API) void refreshLive(true);
+          }}
+        />
+      )}
+
+      {orgsDirectoryOpen && (
+        <OrgsDirectoryModal
+          orgs={authSession.allOrgs}
+          memberOrgIds={authSession.user?.orgIds ?? []}
+          isSignedIn={Boolean(authSession.user)}
+          onClose={() => setOrgsDirectoryOpen(false)}
+          onSelectJoinOrg={() => setOrgModalOpen(true)}
+        />
+      )}
+
+      {aboutModalOpen && <AboutModal onClose={() => setAboutModalOpen(false)} />}
     </div>
   );
 }

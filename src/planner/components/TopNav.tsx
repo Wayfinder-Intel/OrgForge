@@ -1,27 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
+  Building2,
   CalendarRange,
   CheckCheck,
   ChevronDown,
   ExternalLink,
   Hammer,
   LayoutGrid,
+  LogIn,
+  LogOut,
+  Plus,
   RotateCcw,
+  Settings,
   Shield,
+  User,
   Wrench,
 } from 'lucide-react';
+import type { OrgSummary, OrgUser } from '../../types/ops';
 import type { PlannerNotification, PlannerTab, PlannerUser } from '../types/planner';
 
 interface TopNavProps {
   activeTab: PlannerTab;
   onChangeTab: (tab: PlannerTab) => void;
   currentUser: PlannerUser;
+  authUser: OrgUser | null;
+  memberOrgs: OrgSummary[];
+  activeOrgId: string;
+  canManageActiveOrg: boolean;
   demoUsers: PlannerUser[];
   architectUserIds: string[];
   isLiveMode?: boolean;
   onSwitchToProduction?: () => void;
   onSwitchUser: (userId: string) => void;
+  onSwitchOrg: (orgId: string) => void;
+  onOpenOrgModal: () => void;
+  onOpenOrgAdminModal: () => void;
+  onOpenOrgsDirectoryModal: () => void;
+  onOpenAboutModal: () => void;
+  onLogout: () => void;
   notifications: PlannerNotification[];
   onMarkAllRead: () => void;
   onResetDemo: () => void;
@@ -36,11 +53,21 @@ export function TopNav({
   activeTab,
   onChangeTab,
   currentUser,
+  authUser,
+  memberOrgs,
+  activeOrgId,
+  canManageActiveOrg,
   demoUsers,
   architectUserIds,
   isLiveMode = false,
   onSwitchToProduction,
   onSwitchUser,
+  onSwitchOrg,
+  onOpenOrgModal,
+  onOpenOrgAdminModal,
+  onOpenOrgsDirectoryModal,
+  onOpenAboutModal,
+  onLogout,
   notifications,
   onMarkAllRead,
   onResetDemo,
@@ -80,16 +107,32 @@ export function TopNav({
   return (
     <header className="ref-header-bg sticky top-0 z-40 border-b border-[#3B4352]/70 backdrop-blur-md">
       <div className="flex w-full flex-col px-4 sm:px-5">
-        {/* Top Station Bar */}
+        {/* Top Station Bar — Exact parity with Production Center */}
         <div className="flex flex-wrap items-center justify-between gap-3 py-2">
-          {/* Left: Unified OrgForge Brand + Integrated Module Switcher */}
-          <div className="flex items-center gap-4">
+          {/* Left: Unified OrgForge Brand + Org Selector + Inline Mode Tabs */}
+          <div className="flex flex-wrap items-center gap-3.5">
             <div className="relative" ref={suiteRef}>
               <div className="font-mono-tech flex items-center gap-2 text-[9px] font-semibold tracking-[0.14em] text-[#D86E58] uppercase">
-                <span>// ORGFORGE SUITE</span>
-                <span className="rounded-[2px] border border-[#D86E58]/40 bg-[#D86E58]/10 px-1 py-px text-[#F2A679]">
-                  OF-V2.0
+                <span>
+                  // ORGFORGE SUITE{' '}
+                  <button
+                    type="button"
+                    onClick={onOpenAboutModal}
+                    title="About OrgForge & Changelog"
+                    className="rounded-[2px] border border-[#D86E58]/40 bg-[#D86E58]/10 px-1 py-px text-[#F2A679] transition hover:border-[#9DA938] hover:bg-[#9DA938]/20 hover:text-[#DCE67A]"
+                  >
+                    OF-V2.0
+                  </button>
                 </span>
+                <span className="text-[#525D70]">·</span>
+                <button
+                  type="button"
+                  onClick={onOpenOrgsDirectoryModal}
+                  title="Browse Orgs on OrgForge"
+                  className="text-[#B8C0CC] underline-offset-2 hover:text-[#9DA938] hover:underline"
+                >
+                  ORGS
+                </button>
                 <span className="text-[#525D70]">·</span>
                 <button
                   type="button"
@@ -120,7 +163,6 @@ export function TopNav({
                 </button>
               </div>
 
-              {/* Coherent Suite Switcher Dropdown (mirrorable on OrgForge Production) */}
               {suiteOpen && (
                 <div className="ref-panel absolute top-full left-0 z-50 mt-2 w-64 overflow-hidden shadow-2xl">
                   <div className="ref-strip">
@@ -201,8 +243,66 @@ export function TopNav({
               )}
             </div>
 
-            {/* Inline Primary Mode Tabs (cleaner, single cohesive bar) */}
-            <nav className="ml-2 hidden items-center gap-1.5 border-l border-[#3B4352]/60 pl-4 md:flex">
+            {/* Outlined Burnt-Orange Org Selector (identical to Production Center) */}
+            {authUser && !authUser.banned && memberOrgs.length > 0 && (
+              <div className="ref-selector flex h-9 items-center gap-1.5 px-2.5 text-xs">
+                <div className="relative flex h-6 items-center">
+                  <select
+                    aria-label="Active Org"
+                    value={activeOrgId}
+                    onChange={(e) => onSwitchOrg(e.target.value)}
+                    className="font-display h-6 cursor-pointer appearance-none bg-transparent pr-5 text-xs font-semibold tracking-[0.08em] text-[#E6E8EC] uppercase focus:outline-none"
+                  >
+                    {memberOrgs.map((org) => (
+                      <option key={org.id} value={org.id} className="bg-[#121316] text-[#E6E8EC]">
+                        {org.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-0.5 h-3.5 w-3.5 text-[#C86428]" />
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenOrgModal}
+                  title="Join or create another org"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#3B4352] bg-[#1C2028] text-[#B8C0CC] hover:border-[#9DA938] hover:text-[#9DA938]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!canManageActiveOrg}
+                  onClick={onOpenOrgAdminModal}
+                  aria-label="Org Settings"
+                  title={
+                    canManageActiveOrg
+                      ? 'Org Settings (members, invite link, Discord webhook)'
+                      : 'Only the Org Founder or Org Admins can manage this org'
+                  }
+                  className={`flex h-6 w-6 items-center justify-center rounded-[2px] border transition ${
+                    canManageActiveOrg
+                      ? 'border-[#C86428]/50 bg-[#C86428]/15 text-[#F2A679] hover:border-[#C86428]'
+                      : 'cursor-not-allowed border-[#2C3340] text-[#525D70] opacity-50'
+                  }`}
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {authUser && !authUser.banned && memberOrgs.length === 0 && (
+              <button
+                type="button"
+                onClick={onOpenOrgModal}
+                className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
+              >
+                <Building2 className="h-3 w-3" />
+                <span>Select Org</span>
+              </button>
+            )}
+
+            {/* Inline Primary Mode Tabs */}
+            <nav className="hidden items-center gap-1.5 border-l border-[#3B4352]/60 pl-3.5 md:flex">
               <button
                 type="button"
                 onClick={() => onChangeTab('events')}
@@ -262,18 +362,9 @@ export function TopNav({
             </nav>
           </div>
 
-          {/* Right: User Identity (Live Discord or Local Sim Persona Switcher) + Notifications */}
-          <div className="flex flex-wrap items-center gap-2">
-            {isLiveMode ? (
-              <div className="text-right">
-                <div className="font-mono-tech text-[9px] tracking-[0.12em] text-[#8B929E] uppercase">
-                  // PILOT
-                </div>
-                <div className="font-mono-tech text-xs font-semibold text-[#E6E8EC] uppercase">
-                  {currentUser.username}
-                </div>
-              </div>
-            ) : (
+          {/* Right: Notifications + Discord Avatar/User + Sign Out (or Local Sim Persona Switcher) */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!isLiveMode && (
               <>
                 <div className="hidden text-right lg:block">
                   <div className="font-mono-tech text-[9px] tracking-[0.12em] text-[#8B929E] uppercase">
@@ -310,6 +401,7 @@ export function TopNav({
               </>
             )}
 
+            {/* Notifications Bell */}
             <div className="relative" ref={notifRef}>
               <button
                 type="button"
@@ -362,6 +454,46 @@ export function TopNav({
                 </div>
               )}
             </div>
+
+            {/* Live Discord User Avatar + Sign Out (identical to Production Center) */}
+            {isLiveMode &&
+              (authUser ? (
+                <div className="flex items-center gap-2.5">
+                  <div className="text-right">
+                    <div className="font-mono-tech text-[9px] tracking-[0.12em] text-[#8B929E] uppercase">
+                      // USER
+                    </div>
+                    <div className="font-mono-tech flex items-center gap-1.5 text-xs font-semibold text-[#E6E8EC] uppercase">
+                      {authUser.avatarUrl ? (
+                        <img
+                          src={authUser.avatarUrl}
+                          alt={authUser.username}
+                          className="h-4 w-4 rounded-[2px]"
+                        />
+                      ) : (
+                        <User className="h-3.5 w-3.5 text-[#9DA938]" />
+                      )}
+                      <span>{authUser.username}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    title="Sign out"
+                    className="ref-btn-olive flex h-8 w-8 items-center justify-center"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <a
+                  href="/api/auth/discord"
+                  className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Sign In</span>
+                </a>
+              ))}
 
             {!isLiveMode && (
               <button
