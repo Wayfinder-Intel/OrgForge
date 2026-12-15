@@ -569,41 +569,43 @@ export function AdminTab({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Header & Security Notice */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-slate-100">Admin Control Panel</h2>
-            <span className="inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+      <div className="ref-panel overflow-hidden rounded-[2px]">
+        <div className="ref-strip flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-display text-sm font-bold tracking-[0.14em] text-[#E6E8EC] uppercase">
+              // SYSTEM ADMIN CONTROL CONSOLE
+            </h2>
+            <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#9DA938]/50 bg-[#9DA938]/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#C8D45A] uppercase">
               <ShieldAlert className="h-3 w-3" />
-              Owner-only · Locked via Discord Admin ID
+              OWNER-ONLY · DISCORD ADMIN ID
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-400">
-            Manage users, enforce bans, moderate orgs &amp; passwords, and sync the master
-            Star Citizen blueprint catalog.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadOverview()}
-            disabled={loadingOverview}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingOverview ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCatalog}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Export Master JSON</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadOverview()}
+              disabled={loadingOverview}
+              className="ref-btn-steel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-[11px] font-bold tracking-wider uppercase disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingOverview ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCatalog}
+              className="ref-btn-steel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-[11px] font-bold tracking-wider uppercase"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export Master JSON</span>
+            </button>
+          </div>
+        </div>
+        <div className="px-4 py-2.5 text-xs text-[#8B929E]">
+          Manage users, enforce bans, moderate orgs &amp; passwords, edit blueprint recipes, and
+          sync the master Star Citizen blueprint catalog.
         </div>
       </div>
 
@@ -611,21 +613,23 @@ export function AdminTab({
       {overview && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {[
-            { label: 'Discord Users', value: overview.stats.discordUsers, accent: 'text-sky-300' },
+            { label: 'Discord Users', value: overview.stats.discordUsers, accent: 'text-[#67D5FF]' },
             {
               label: 'Banned Users',
               value: overview.stats.bannedUsers,
-              accent: overview.stats.bannedUsers > 0 ? 'text-rose-300' : 'text-slate-300',
+              accent: overview.stats.bannedUsers > 0 ? 'text-[#F2B8B5]' : 'text-[#8B929E]',
             },
-            { label: 'Active Orgs', value: overview.stats.totalOrgs, accent: 'text-emerald-300' },
-            { label: 'Active Orders', value: overview.stats.activeOrders, accent: 'text-amber-300' },
-            { label: 'Catalog BPs', value: catalog.length, accent: 'text-slate-200' },
+            { label: 'Active Orgs', value: overview.stats.totalOrgs, accent: 'text-[#C8D45A]' },
+            { label: 'Active Orders', value: overview.stats.activeOrders, accent: 'text-[#F09A64]' },
+            { label: 'Catalog BPs', value: catalog.length, accent: 'text-[#E6E8EC]' },
           ].map((stat) => (
             <div
               key={stat.label}
-              className="rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2.5"
+              className="ref-panel rounded-[2px] px-3.5 py-2.5"
             >
-              <div className="text-[11px] font-medium text-slate-400">{stat.label}</div>
+              <div className="font-mono-tech text-[10px] font-bold tracking-wider text-[#8B929E] uppercase">
+                {stat.label}
+              </div>
               <div className={`font-mono-tech mt-0.5 text-lg font-bold ${stat.accent}`}>
                 {stat.value}
               </div>
@@ -635,7 +639,7 @@ export function AdminTab({
       )}
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap gap-1.5 rounded-lg border border-slate-800 bg-slate-900 p-1">
+      <div className="flex flex-wrap gap-1 rounded-[2px] border border-[#2A2F3A] bg-[#121316] p-1">
         {(
           [
             {
@@ -677,14 +681,22 @@ export function AdminTab({
               key={tab.id}
               type="button"
               onClick={() => setSection(tab.id)}
-              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition sm:text-sm ${
-                active ? 'bg-slate-800 text-slate-100' : 'text-slate-400 hover:text-slate-200'
+              className={`font-display inline-flex flex-1 items-center justify-center gap-1.5 rounded-[2px] px-3 py-2 text-xs font-bold tracking-[0.08em] uppercase transition ${
+                active
+                  ? 'bg-[#9DA938] text-[#11130C]'
+                  : 'text-[#8B929E] hover:bg-[#1D2027] hover:text-[#E6E8EC]'
               }`}
             >
-              <Icon className={`h-4 w-4 ${active ? 'text-sky-400' : ''}`} />
+              <Icon className="h-3.5 w-3.5 shrink-0" />
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && (
-                <span className="font-mono-tech rounded bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-400">
+                <span
+                  className={`font-mono-tech rounded-[2px] px-1.5 py-0.5 text-[10px] ${
+                    active
+                      ? 'bg-[#11130C]/20 text-[#11130C]'
+                      : 'border border-[#2A2F3A] bg-[#17191E] text-[#8B929E]'
+                  }`}
+                >
                   {tab.count}
                 </span>
               )}
@@ -694,32 +706,32 @@ export function AdminTab({
       </div>
 
       {adminError && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+        <div className="rounded-[2px] border border-[#963830] bg-[#963830]/15 px-4 py-2.5 text-xs text-[#F2B8B5]">
           {adminError}
         </div>
       )}
       {adminMessage && (
-        <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+        <div className="rounded-[2px] border border-[#9DA938]/50 bg-[#9DA938]/12 px-4 py-2.5 text-xs text-[#D6E07B]">
           {adminMessage}
         </div>
       )}
 
       {/* SECTION 0: SYSTEM ACTIVITY LOG */}
       {section === 'events' && (
-        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+        <div className="ref-panel space-y-4 rounded-[2px] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative min-w-[220px] flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8B929E]" />
               <input
                 type="text"
                 value={eventSearch}
                 onChange={(e) => setEventSearch(e.target.value)}
                 placeholder="Search user, org, item, or note..."
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                className="ref-input w-full rounded-[2px] py-1.5 pr-3 pl-8 text-xs"
               />
             </div>
 
-            <div className="flex flex-wrap gap-1 rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+            <div className="flex flex-wrap gap-1 rounded-[2px] border border-[#2A2F3A] bg-[#121316] p-0.5 text-xs">
               {(
                 [
                   { id: 'all', label: 'All' },
@@ -734,10 +746,10 @@ export function AdminTab({
                   key={f.id}
                   type="button"
                   onClick={() => setEventFilter(f.id)}
-                  className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  className={`font-mono-tech rounded-[2px] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider transition ${
                     eventFilter === f.id
-                      ? 'bg-slate-800 text-slate-100'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#2B323E] text-[#E6E8EC]'
+                      : 'text-[#8B929E] hover:text-[#E6E8EC]'
                   }`}
                 >
                   {f.label}
@@ -747,16 +759,16 @@ export function AdminTab({
           </div>
 
           {loadingOverview && !overview ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Loading system activity log...</span>
+            <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#8B929E]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#9DA938]" />
+              <span className="font-mono-tech uppercase tracking-wider">Loading system activity log...</span>
             </div>
           ) : filteredEvents.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-800 py-10 text-center text-xs text-slate-500">
+            <div className="rounded-[2px] border border-dashed border-[#2A2F3A] py-10 text-center text-xs text-[#8B929E]">
               No matching events yet.
             </div>
           ) : (
-            <div className="divide-y divide-slate-800/80 overflow-hidden rounded-lg border border-slate-800 bg-slate-950/60">
+            <div className="divide-y divide-[#232731] overflow-hidden rounded-[2px] border border-[#2A2F3A] bg-[#121316]">
               {filteredEvents.map((ev) => {
                 const meta = EVENT_META[ev.kind];
                 const Icon = meta.icon;
@@ -766,32 +778,32 @@ export function AdminTab({
                 return (
                   <div
                     key={ev.id}
-                    className="flex flex-wrap items-start justify-between gap-2.5 px-3.5 py-2.5 text-xs transition hover:bg-slate-900/70"
+                    className="flex flex-wrap items-start justify-between gap-2.5 px-3.5 py-2.5 text-xs transition hover:bg-[#17191E]"
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2.5">
                       <span
-                        className={`font-mono-tech mt-0.5 inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${meta.badgeClass}`}
+                        className={`font-mono-tech mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${meta.badgeClass}`}
                       >
                         <Icon className="h-3 w-3" />
                         <span>{meta.label}</span>
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-slate-100">{ev.summary}</span>
+                          <span className="font-medium text-[#E6E8EC]">{ev.summary}</span>
                           {ev.orgName && (
-                            <span className="font-mono-tech rounded border border-slate-700/80 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300">
+                            <span className="font-mono-tech rounded-[2px] border border-[#2A2F3A] bg-[#17191E] px-1.5 py-0.5 text-[10px] text-[#B6BCC8]">
                               {ev.orgName}
                             </span>
                           )}
                         </div>
                         {ev.detail && (
-                          <p className="mt-0.5 text-[11px] text-slate-400">{ev.detail}</p>
+                          <p className="mt-0.5 text-[11px] text-[#8B929E]">{ev.detail}</p>
                         )}
                       </div>
                     </div>
                     <span
                       title={exactTime}
-                      className="font-mono-tech shrink-0 text-[11px] text-slate-500"
+                      className="font-mono-tech shrink-0 text-[11px] text-[#8B929E]"
                     >
                       {formatRelativeTime(ev.timestamp)}
                     </span>
@@ -805,20 +817,20 @@ export function AdminTab({
 
       {/* SECTION 1: USERS & BANS */}
       {section === 'users' && (
-        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+        <div className="ref-panel space-y-4 rounded-[2px] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative min-w-[220px] flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8B929E]" />
               <input
                 type="text"
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder="Search username, Discord ID, or org..."
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                className="ref-input w-full rounded-[2px] py-1.5 pr-3 pl-8 text-xs"
               />
             </div>
 
-            <div className="flex flex-wrap gap-1 rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+            <div className="flex flex-wrap gap-1 rounded-[2px] border border-[#2A2F3A] bg-[#121316] p-0.5 text-xs">
               {(
                 [
                   { id: 'all', label: 'All' },
@@ -831,10 +843,10 @@ export function AdminTab({
                   key={f.id}
                   type="button"
                   onClick={() => setUserFilter(f.id)}
-                  className={`rounded-md px-2.5 py-1 font-medium ${
+                  className={`font-mono-tech rounded-[2px] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${
                     userFilter === f.id
-                      ? 'bg-slate-800 text-slate-100'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#2B323E] text-[#E6E8EC]'
+                      : 'text-[#8B929E] hover:text-[#E6E8EC]'
                   }`}
                 >
                   {f.label}
@@ -845,15 +857,17 @@ export function AdminTab({
 
           {/* Bulk Action Bar */}
           {selectedUserIds.size > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-amber-100">
-                <span className="font-semibold">{selectedUserIds.size} user(s) selected</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-[#C86428]/50 bg-[#C86428]/12 p-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#F09A64]">
+                <span className="font-mono-tech font-bold uppercase tracking-wider">
+                  {selectedUserIds.size} user(s) selected
+                </span>
                 <input
                   type="text"
                   value={banReason}
                   onChange={(e) => setBanReason(e.target.value)}
                   placeholder="Optional ban reason..."
-                  className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                  className="ref-input rounded-[2px] px-2.5 py-1 text-xs"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -861,7 +875,7 @@ export function AdminTab({
                   type="button"
                   disabled={adminBusy}
                   onClick={() => void handleBulkBan(true)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-rose-400 disabled:opacity-50"
+                  className="ref-btn-crimson inline-flex items-center gap-1 rounded-[2px] px-3 py-1.5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
                 >
                   <Ban className="h-3.5 w-3.5" />
                   <span>Ban Selected</span>
@@ -870,7 +884,7 @@ export function AdminTab({
                   type="button"
                   disabled={adminBusy}
                   onClick={() => void handleBulkBan(false)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                  className="ref-btn-olive inline-flex items-center gap-1 rounded-[2px] px-3 py-1.5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
                 >
                   <UserCheck className="h-3.5 w-3.5" />
                   <span>Unban Selected</span>
@@ -879,7 +893,7 @@ export function AdminTab({
                   type="button"
                   disabled={adminBusy}
                   onClick={() => void handleBulkDeleteUsers()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-slate-950 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/15 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-[2px] border border-[#963830] bg-[#121316] px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-[#F2B8B5] hover:bg-[#963830]/20 disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Delete Records</span>
@@ -889,18 +903,18 @@ export function AdminTab({
           )}
 
           {loadingOverview && !overview ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-              <span>Loading users...</span>
+            <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#8B929E]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#9DA938]" />
+              <span className="font-mono-tech uppercase tracking-wider">Loading users...</span>
             </div>
           ) : filteredUsers.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">
+            <p className="py-8 text-center text-xs text-[#8B929E]">
               No users match the current filter.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-800">
+            <div className="overflow-x-auto rounded-[2px] border border-[#2A2F3A] bg-[#121316]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 bg-slate-950/70 text-[11px] uppercase tracking-wide text-slate-400">
+                <thead className="border-b border-[#2A2F3A] bg-[#1D2027] font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#B6BCC8]">
                   <tr>
                     <th className="w-9 px-3 py-2.5">
                       <input
@@ -908,7 +922,7 @@ export function AdminTab({
                         aria-label="Select all visible users"
                         checked={allVisibleSelected}
                         onChange={toggleSelectAllVisible}
-                        className="rounded border-slate-700 bg-slate-950 text-sky-500"
+                        className="rounded-[2px] border-[#3B4352] bg-[#121316] accent-[#9DA938]"
                       />
                     </th>
                     <th className="px-3 py-2.5">User</th>
@@ -918,13 +932,13 @@ export function AdminTab({
                     <th className="px-3 py-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/80">
+                <tbody className="divide-y divide-[#232731]">
                   {filteredUsers.map((u) => {
                     const checked = selectedUserIds.has(u.id);
                     return (
                       <tr
                         key={u.id}
-                        className={u.banned ? 'bg-rose-950/20' : 'hover:bg-slate-950/40'}
+                        className={u.banned ? 'bg-[#963830]/12' : 'hover:bg-[#17191E]'}
                       >
                         <td className="px-3 py-2.5">
                           <input
@@ -933,7 +947,7 @@ export function AdminTab({
                             disabled={u.isAdmin}
                             checked={checked}
                             onChange={() => toggleSelectUser(u.id)}
-                            className="rounded border-slate-700 bg-slate-950 text-sky-500 disabled:opacity-30"
+                            className="rounded-[2px] border-[#3B4352] bg-[#121316] accent-[#9DA938] disabled:opacity-30"
                           />
                         </td>
                         <td className="px-3 py-2.5">
@@ -942,29 +956,29 @@ export function AdminTab({
                               <img
                                 src={u.avatarUrl}
                                 alt={u.username}
-                                className="h-6 w-6 rounded-full"
+                                className="h-6 w-6 rounded-[2px] border border-[#2A2F3A] object-cover"
                               />
                             ) : (
-                              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-slate-300">
+                              <div className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#2A2F3A] bg-[#1D2027] font-mono-tech text-[10px] font-bold text-[#B6BCC8]">
                                 {u.username.slice(0, 1).toUpperCase()}
                               </div>
                             )}
                             <div>
-                              <div className="flex items-center gap-1.5 font-semibold text-slate-100">
+                              <div className="flex items-center gap-1.5 font-semibold text-[#E6E8EC]">
                                 <span>{u.username}</span>
                                 {u.isAdmin && (
-                                  <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                                  <span className="font-mono-tech inline-flex items-center gap-0.5 rounded-[2px] border border-[#9DA938]/50 bg-[#9DA938]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#C8D45A] uppercase">
                                     <ShieldCheck className="h-2.5 w-2.5" />
                                     Admin
                                   </span>
                                 )}
                                 {u.isLegacy && (
-                                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                                  <span className="font-mono-tech rounded-[2px] border border-[#2A2F3A] bg-[#1D2027] px-1.5 py-0.5 text-[10px] text-[#8B929E] uppercase">
                                     Legacy
                                   </span>
                                 )}
                               </div>
-                              <div className="font-mono-tech text-[10px] text-slate-500">
+                              <div className="font-mono-tech text-[10px] text-[#8B929E]">
                                 {u.discordId || 'No Discord ID (pre-OAuth)'}
                               </div>
                             </div>
@@ -975,7 +989,7 @@ export function AdminTab({
                             {u.orgIds.map((oid) => (
                               <span
                                 key={oid}
-                                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-300"
+                                className="inline-flex items-center gap-1 rounded-[2px] border border-[#2A2F3A] bg-[#17191E] px-1.5 py-0.5 text-[11px] text-[#E6E8EC]"
                               >
                                 <span>{orgNameById.get(oid) ?? oid.slice(0, 8)}</span>
                                 <button
@@ -988,7 +1002,7 @@ export function AdminTab({
                                       `Removed ${u.username} from ${orgNameById.get(oid) ?? 'org'}.`,
                                     )
                                   }
-                                  className="text-slate-500 hover:text-rose-300"
+                                  className="text-[#8B929E] hover:text-[#F2B8B5]"
                                 >
                                   <X className="h-3 w-3" />
                                 </button>
@@ -1009,7 +1023,7 @@ export function AdminTab({
                                       `Added ${u.username} to ${orgName}.`,
                                     );
                                   }}
-                                  className="rounded border border-dashed border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[11px] text-sky-300 hover:border-sky-500/50 focus:border-sky-500 focus:outline-none disabled:opacity-50"
+                                  className="rounded-[2px] border border-dashed border-[#3B4352] bg-[#17191E] px-1.5 py-0.5 text-[11px] text-[#C8D45A] hover:border-[#9DA938] focus:border-[#9DA938] focus:outline-none disabled:opacity-50"
                                 >
                                   <option value="">+ Add org</option>
                                   {(overview?.orgs ?? [])
@@ -1018,7 +1032,7 @@ export function AdminTab({
                                       <option
                                         key={o.id}
                                         value={o.id}
-                                        className="bg-slate-950 text-slate-100"
+                                        className="bg-[#121316] text-[#E6E8EC]"
                                       >
                                         {o.name}
                                       </option>
@@ -1026,28 +1040,28 @@ export function AdminTab({
                                 </select>
                               )}
                             {u.orgIds.length === 0 && u.isLegacy && (
-                              <span className="text-slate-500">No org</span>
+                              <span className="text-[#8B929E]">No org</span>
                             )}
                           </div>
                         </td>
-                        <td className="font-mono-tech px-3 py-2.5 text-slate-300">
+                        <td className="font-mono-tech px-3 py-2.5 text-[#E6E8EC]">
                           {u.blueprintCount}
                         </td>
                         <td className="px-3 py-2.5">
                           {u.banned ? (
                             <div>
-                              <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-2 py-0.5 text-[11px] font-medium text-rose-300">
+                              <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#963830] bg-[#963830]/20 px-2 py-0.5 text-[10px] font-bold text-[#F2B8B5] uppercase">
                                 <Ban className="h-3 w-3" />
                                 Banned
                               </span>
                               {u.bannedReason && (
-                                <div className="mt-0.5 text-[10px] text-rose-300/80">
+                                <div className="mt-0.5 text-[10px] text-[#F2B8B5]/80">
                                   {u.bannedReason}
                                 </div>
                               )}
                             </div>
                           ) : (
-                            <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
+                            <span className="font-mono-tech rounded-[2px] border border-[#9DA938]/40 bg-[#9DA938]/12 px-2 py-0.5 text-[10px] font-bold text-[#C8D45A] uppercase">
                               Active
                             </span>
                           )}
@@ -1066,10 +1080,10 @@ export function AdminTab({
                                       : `Banned ${u.username}.`,
                                   )
                                 }
-                                className={`rounded-md px-2 py-1 text-[11px] font-medium ${
+                                className={`rounded-[2px] border px-2 py-1 text-[11px] font-bold uppercase tracking-wider ${
                                   u.banned
-                                    ? 'bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
-                                    : 'bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
+                                    ? 'border-[#9DA938]/50 bg-[#9DA938]/15 text-[#C8D45A] hover:bg-[#9DA938]/25'
+                                    : 'border-[#963830] bg-[#963830]/20 text-[#F2B8B5] hover:bg-[#963830]/35'
                                 }`}
                               >
                                 {u.banned ? 'Unban' : 'Ban'}
@@ -1085,7 +1099,7 @@ export function AdminTab({
                                       `Deleted legacy record "${u.username}".`,
                                     )
                                   }
-                                  className="rounded-md border border-slate-700 bg-slate-950 p-1 text-slate-400 hover:border-rose-500/50 hover:text-rose-300"
+                                  className="rounded-[2px] border border-[#2A2F3A] bg-[#17191E] p-1 text-[#8B929E] hover:border-[#963830] hover:text-[#F2B8B5]"
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </button>
@@ -1105,48 +1119,50 @@ export function AdminTab({
 
       {/* SECTION 2: ORGS & PASSWORDS */}
       {section === 'orgs' && (
-        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+        <div className="ref-panel space-y-4 rounded-[2px] p-4 sm:p-5">
           <div className="relative max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8B929E]" />
             <input
               type="text"
               value={orgSearch}
               onChange={(e) => setOrgSearch(e.target.value)}
               placeholder="Search orgs, owners, or members..."
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              className="ref-input w-full rounded-[2px] py-1.5 pr-3 pl-8 text-xs"
             />
           </div>
 
           {loadingOverview && !overview ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-              <span>Loading orgs...</span>
+            <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#8B929E]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#9DA938]" />
+              <span className="font-mono-tech uppercase tracking-wider">Loading orgs...</span>
             </div>
           ) : filteredOrgs.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">No orgs found.</p>
+            <p className="py-8 text-center text-xs text-[#8B929E]">No orgs found.</p>
           ) : (
             <div className="space-y-3">
               {filteredOrgs.map((org) => (
                 <div
                   key={org.id}
-                  className="rounded-xl border border-slate-800 bg-slate-950/70 p-4"
+                  className="rounded-[2px] border border-[#2A2F3A] bg-[#121316] p-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <Building2 className="h-4 w-4 text-sky-400" />
-                        <h3 className="text-sm font-semibold text-slate-100">{org.name}</h3>
-                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                        <Building2 className="h-4 w-4 text-[#9DA938]" />
+                        <h3 className="font-display text-sm font-bold tracking-wider text-[#E6E8EC] uppercase">
+                          {org.name}
+                        </h3>
+                        <span className="font-mono-tech rounded-[2px] border border-[#2A2F3A] bg-[#17191E] px-2 py-0.5 text-[10px] text-[#B6BCC8]">
                           {org.memberCount} member{org.memberCount === 1 ? '' : 's'}
                         </span>
-                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                        <span className="font-mono-tech rounded-[2px] border border-[#2A2F3A] bg-[#17191E] px-2 py-0.5 text-[10px] text-[#B6BCC8]">
                           {org.activeOrderCount} active / {org.orderCount} orders
                         </span>
-                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                        <span className="font-mono-tech rounded-[2px] border border-[#2A2F3A] bg-[#17191E] px-2 py-0.5 text-[10px] text-[#B6BCC8]">
                           {org.wishlistCount} wishlist
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="font-mono-tech mt-1 text-[10px] text-[#8B929E]">
                         Created by {org.ownerName ?? org.ownerDiscordId ?? 'Unknown'} ·{' '}
                         {new Date(org.createdAt).toLocaleDateString()}
                       </p>
@@ -1161,9 +1177,9 @@ export function AdminTab({
                           setRenameOrgId(null);
                           setConfirmDeleteOrgId(null);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-500/50"
+                        className="ref-btn-steel inline-flex items-center gap-1 rounded-[2px] px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider"
                       >
-                        <KeyRound className="h-3.5 w-3.5 text-sky-400" />
+                        <KeyRound className="h-3.5 w-3.5 text-[#C8D45A]" />
                         <span>Reset Password</span>
                       </button>
                       <button
@@ -1174,7 +1190,7 @@ export function AdminTab({
                           setResetPwOrgId(null);
                           setConfirmDeleteOrgId(null);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+                        className="ref-btn-steel inline-flex items-center gap-1 rounded-[2px] px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         <span>Rename</span>
@@ -1186,14 +1202,14 @@ export function AdminTab({
                             type="button"
                             disabled={adminBusy}
                             onClick={() => void handleDeleteOrg(org.id, org.name)}
-                            className="rounded-lg bg-rose-500 px-2.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-rose-400 disabled:opacity-50"
+                            className="ref-btn-crimson rounded-[2px] px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider disabled:opacity-50"
                           >
                             Confirm Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteOrgId(null)}
-                            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-300"
+                            className="ref-btn-steel rounded-[2px] px-2.5 py-1.5 text-[11px]"
                           >
                             Cancel
                           </button>
@@ -1206,7 +1222,7 @@ export function AdminTab({
                             setResetPwOrgId(null);
                             setRenameOrgId(null);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+                          className="inline-flex items-center gap-1 rounded-[2px] border border-[#963830]/60 bg-[#963830]/15 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F2B8B5] hover:bg-[#963830]/30"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>Delete Org</span>
@@ -1219,7 +1235,7 @@ export function AdminTab({
                   {resetPwOrgId === org.id && (
                     <form
                       onSubmit={(e) => void handleResetOrgPassword(e, org.id, org.name)}
-                      className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/5 p-3"
+                      className="mt-3 flex flex-wrap items-center gap-2 rounded-[2px] border border-[#C86428]/40 bg-[#17191E] p-3"
                     >
                       <input
                         type="text"
@@ -1228,19 +1244,19 @@ export function AdminTab({
                         value={resetPwValue}
                         onChange={(e) => setResetPwValue(e.target.value)}
                         placeholder="Enter new join password (min 4 chars)"
-                        className="min-w-[220px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                        className="ref-input min-w-[220px] flex-1 rounded-[2px] px-3 py-1.5 text-xs"
                       />
                       <button
                         type="submit"
                         disabled={adminBusy}
-                        className="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+                        className="ref-btn-orange rounded-[2px] px-3 py-1.5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
                       >
                         Save New Password
                       </button>
                       <button
                         type="button"
                         onClick={() => setResetPwOrgId(null)}
-                        className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300"
+                        className="ref-btn-steel rounded-[2px] px-2.5 py-1.5 text-xs"
                       >
                         Cancel
                       </button>
@@ -1251,7 +1267,7 @@ export function AdminTab({
                   {renameOrgId === org.id && (
                     <form
                       onSubmit={(e) => void handleRenameOrg(e, org.id)}
-                      className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/80 p-3"
+                      className="mt-3 flex flex-wrap items-center gap-2 rounded-[2px] border border-[#9DA938]/40 bg-[#17191E] p-3"
                     >
                       <input
                         type="text"
@@ -1260,19 +1276,19 @@ export function AdminTab({
                         value={renameOrgValue}
                         onChange={(e) => setRenameOrgValue(e.target.value)}
                         placeholder="New org name"
-                        className="min-w-[220px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                        className="ref-input min-w-[220px] flex-1 rounded-[2px] px-3 py-1.5 text-xs"
                       />
                       <button
                         type="submit"
                         disabled={adminBusy}
-                        className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                        className="ref-btn-olive rounded-[2px] px-3 py-1.5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
                       >
                         Save Name
                       </button>
                       <button
                         type="button"
                         onClick={() => setRenameOrgId(null)}
-                        className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300"
+                        className="ref-btn-steel rounded-[2px] px-2.5 py-1.5 text-xs"
                       >
                         Cancel
                       </button>
@@ -1281,15 +1297,17 @@ export function AdminTab({
 
                   {/* Member chips */}
                   {org.members.length > 0 && (
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2.5">
-                      <span className="text-[11px] text-slate-500">Members:</span>
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#232731] pt-2.5">
+                      <span className="font-mono-tech text-[10px] tracking-wider text-[#8B929E] uppercase">
+                        Members:
+                      </span>
                       {org.members.map((m) => (
                         <span
                           key={m.id}
-                          className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] ${
+                          className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[11px] ${
                             m.banned
-                              ? 'bg-rose-500/15 text-rose-300 line-through'
-                              : 'bg-slate-900 text-slate-300'
+                              ? 'border-[#963830]/50 bg-[#963830]/15 text-[#F2B8B5] line-through'
+                              : 'border-[#2A2F3A] bg-[#17191E] text-[#E6E8EC]'
                           }`}
                         >
                           <span>{m.username}</span>
@@ -1303,7 +1321,7 @@ export function AdminTab({
                                 `Removed ${m.username} from ${org.name}.`,
                               )
                             }
-                            className="text-slate-500 hover:text-rose-300"
+                            className="text-[#8B929E] hover:text-[#F2B8B5]"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -1320,16 +1338,16 @@ export function AdminTab({
 
       {/* SECTION 3: INLINE RECIPE EDITOR */}
       {section === 'recipes' && (
-        <div className="grid grid-cols-1 gap-5 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5 lg:grid-cols-12">
+        <div className="ref-panel grid grid-cols-1 gap-5 rounded-[2px] p-4 sm:p-5 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-5">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8B929E]" />
               <input
                 type="text"
                 value={recipeSearch}
                 onChange={(e) => setRecipeSearch(e.target.value)}
                 placeholder="Search any blueprint (e.g. FS-9, FR-66)..."
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                className="ref-input w-full rounded-[2px] py-2 pr-3 pl-8 text-xs"
               />
             </div>
             <div className="max-h-[460px] space-y-1.5 overflow-y-auto pr-1">
@@ -1340,23 +1358,23 @@ export function AdminTab({
                     key={bp.id}
                     type="button"
                     onClick={() => selectBlueprintForRecipeEdit(bp)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition ${
+                    className={`flex w-full items-center justify-between gap-2 rounded-[2px] border px-3 py-2 text-left text-xs transition ${
                       selected
-                        ? 'border-sky-500 bg-sky-500/15 text-slate-100'
-                        : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                        ? 'border-[#9DA938] bg-[#9DA938]/12 text-[#E6E8EC]'
+                        : 'border-[#2A2F3A] bg-[#121316] text-[#B6BCC8] hover:border-[#3B4352] hover:text-[#E6E8EC]'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="truncate font-semibold">{bp.name}</div>
-                      <div className="truncate text-[11px] text-slate-500">
+                      <div className="font-mono-tech truncate text-[10px] text-[#8B929E]">
                         {formatBlueprintMeta(bp)}
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                      className={`font-mono-tech shrink-0 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                         bp.recipe.length === 0
-                          ? 'bg-amber-500/15 text-amber-300'
-                          : 'bg-slate-800 text-slate-400'
+                          ? 'border-[#C86428]/50 bg-[#C86428]/15 text-[#F09A64]'
+                          : 'border-[#2A2F3A] bg-[#17191E] text-[#8B929E]'
                       }`}
                     >
                       {bp.recipe.length === 0 ? 'Unknown' : `${bp.recipe.length} slots`}
@@ -1369,17 +1387,17 @@ export function AdminTab({
 
           <div className="lg:col-span-7">
             {!editingBlueprint ? (
-              <div className="flex h-full min-h-[260px] items-center justify-center rounded-xl border border-dashed border-slate-800 p-6 text-center text-xs text-slate-400">
+              <div className="flex h-full min-h-[260px] items-center justify-center rounded-[2px] border border-dashed border-[#2A2F3A] bg-[#121316] p-6 text-center text-xs text-[#8B929E]">
                 Select a blueprint on the left to inspect or fix its recipe slots.
               </div>
             ) : (
-              <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div className="space-y-4 rounded-[2px] border border-[#2A2F3A] bg-[#121316] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#232731] pb-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-100">
+                    <h3 className="font-display text-sm font-bold tracking-wider text-[#E6E8EC] uppercase">
                       {editingBlueprint.name}
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="font-mono-tech text-[10px] text-[#8B929E]">
                       {formatBlueprintMeta(editingBlueprint)} · Enter SCU (e.g. 0.06 = 6 cSCU) or Gem
                       units
                     </p>
@@ -1399,24 +1417,24 @@ export function AdminTab({
                         },
                       ])
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/25"
+                    className="ref-btn-steel inline-flex items-center gap-1 rounded-[2px] px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5 text-[#9DA938]" />
                     <span>Add Slot</span>
                   </button>
                 </div>
 
                 {editingSlots.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-slate-800 p-5 text-center text-xs text-slate-400">
+                  <p className="rounded-[2px] border border-dashed border-[#2A2F3A] p-5 text-center text-xs text-[#8B929E]">
                     No recipe slots — saving will mark this blueprint&rsquo;s recipe as{' '}
-                    <strong>Unknown</strong>.
+                    <strong className="text-[#E6E8EC]">Unknown</strong>.
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {editingSlots.map((slot, idx) => (
                       <div
                         key={idx}
-                        className="grid grid-cols-12 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 p-2 text-xs"
+                        className="grid grid-cols-12 items-center gap-1.5 rounded-[2px] border border-[#2A2F3A] bg-[#17191E] p-2 text-xs"
                       >
                         <input
                           type="text"
@@ -1429,7 +1447,7 @@ export function AdminTab({
                             )
                           }
                           placeholder="Slot (Frame)"
-                          className="col-span-3 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                          className="ref-input col-span-3 rounded-[2px] px-2 py-1 text-xs"
                         />
                         <input
                           type="text"
@@ -1442,7 +1460,7 @@ export function AdminTab({
                             )
                           }
                           placeholder="Material (Lindinium)"
-                          className="col-span-3 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                          className="ref-input col-span-3 rounded-[2px] px-2 py-1 text-xs"
                         />
                         <input
                           type="number"
@@ -1456,7 +1474,7 @@ export function AdminTab({
                               ),
                             )
                           }
-                          className="font-mono-tech col-span-2 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                          className="ref-input font-mono-tech col-span-2 rounded-[2px] px-2 py-1 text-xs"
                         />
                         <select
                           value={slot.unit}
@@ -1470,7 +1488,7 @@ export function AdminTab({
                               ),
                             );
                           }}
-                          className="col-span-2 rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-xs text-slate-100"
+                          className="ref-input col-span-2 rounded-[2px] px-1.5 py-1 text-xs"
                         >
                           <option value="SCU">SCU</option>
                           <option value="units">units</option>
@@ -1489,7 +1507,7 @@ export function AdminTab({
                               ),
                             )
                           }
-                          className="col-span-1 rounded border border-slate-700 bg-slate-950 px-1 py-1 text-[11px] text-slate-100"
+                          className="ref-input col-span-1 rounded-[2px] px-1 py-1 text-[11px]"
                         >
                           <option value="low">Low</option>
                           <option value="high">High</option>
@@ -1500,7 +1518,7 @@ export function AdminTab({
                             setEditingSlots((prev) => prev.filter((_, i) => i !== idx))
                           }
                           aria-label="Remove slot"
-                          className="col-span-1 flex justify-center text-slate-500 hover:text-rose-300"
+                          className="col-span-1 flex justify-center text-[#8B929E] hover:text-[#F2B8B5]"
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -1509,11 +1527,11 @@ export function AdminTab({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#232731] pt-3">
                   <button
                     type="button"
                     onClick={() => setEditingSlots([])}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
+                    className="ref-btn-steel rounded-[2px] px-3 py-1.5 text-xs font-semibold uppercase tracking-wider"
                   >
                     Mark Unknown (Clear)
                   </button>
@@ -1521,7 +1539,7 @@ export function AdminTab({
                     type="button"
                     disabled={savingRecipe}
                     onClick={() => void handleSaveRecipe()}
-                    className="rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                    className="ref-btn-olive rounded-[2px] px-4 py-1.5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
                   >
                     {savingRecipe ? 'Saving...' : 'Save Recipe'}
                   </button>
@@ -1534,274 +1552,280 @@ export function AdminTab({
 
       {/* SECTION 4: PATCH-DAY BLUEPRINT SYNC */}
       {section === 'catalog' && (
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Left: Patch-Day Import (JSON / CSV / Remote URL / Sample Pack) */}
-        <section className="space-y-4 xl:col-span-7">
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-            <h3 className="text-sm font-semibold text-slate-100">
-              1. Ingest Patch Catalog (scunpacked-data / SCMDB JSON or CSV)
-            </h3>
-            <p className="mt-1 text-xs text-slate-400">
-              Upload a JSON or CSV blueprint dump or fetch a remote raw JSON URL. Existing org notes
-              (&ldquo;Recommended for&rdquo; and drop hints) are preserved during updates.
-            </p>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-sky-500/20 px-3 py-2 text-xs font-medium text-sky-200 ring-1 ring-sky-500/40 hover:bg-sky-500/30">
-                <Upload className="h-3.5 w-3.5" />
-                <span>Upload JSON / CSV</span>
-                <input
-                  type="file"
-                  accept=".json,.csv,application/json,text/csv"
-                  onChange={handleFileImport}
-                  className="sr-only"
-                />
-              </label>
-            </div>
-
-            <form onSubmit={(e) => void handleFetchRemoteUrl(e)} className="mt-3 flex gap-2">
-              <div className="relative flex-1">
-                <Globe className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-                <input
-                  type="url"
-                  value={remoteUrl}
-                  onChange={(e) => setRemoteUrl(e.target.value)}
-                  placeholder="https://raw.githubusercontent.com/StarCitizenWiki/scunpacked-data/master/blueprints.json"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-                />
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          {/* Left: Patch-Day Import (JSON / CSV / Remote URL) */}
+          <section className="space-y-4 xl:col-span-7">
+            <div className="ref-panel overflow-hidden rounded-[2px]">
+              <div className="ref-strip-dark px-4 py-2 font-mono-tech text-[11px] font-bold tracking-[0.12em] text-[#E6E8EC] uppercase">
+                // 1. INGEST PATCH CATALOG (SCUNPACKED / SCMDB JSON OR CSV)
               </div>
-              <button
-                type="submit"
-                disabled={fetchingUrl}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/20 px-3 py-2 text-xs font-semibold text-sky-200 ring-1 ring-sky-500/40 hover:bg-sky-500/30 disabled:opacity-50"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${fetchingUrl ? 'animate-spin' : ''}`} />
-                <span>{fetchingUrl ? 'Fetching...' : 'Fetch JSON'}</span>
-              </button>
-            </form>
+              <div className="p-4 sm:p-5">
+                <p className="text-xs text-[#8B929E]">
+                  Upload a JSON or CSV blueprint dump or fetch a remote raw JSON URL. Existing org
+                  notes (&ldquo;Recommended for&rdquo; and drop hints) are preserved during updates.
+                </p>
 
-            <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
-              <input
-                type="checkbox"
-                checked={onlyObtainable}
-                onChange={(e) => setOnlyObtainable(e.target.checked)}
-                className="rounded border-slate-700 bg-slate-950 text-sky-500"
-              />
-              <span>
-                Only import in-game obtainable blueprints (filters out ~872 datamined blueprints
-                with no RewardPool)
-              </span>
-            </label>
-
-            {fetchStatus && (
-              <p className="mt-2 text-xs text-sky-300">{fetchStatus}</p>
-            )}
-
-            {error && (
-              <p className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-                {error}
-              </p>
-            )}
-
-            {syncResult && (
-              <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>
-                  Synced master catalog: +{syncResult.addedCount} added, {syncResult.updatedCount}{' '}
-                  updated ({syncResult.totalCatalog} total craftable blueprints).
-                </span>
-              </div>
-            )}
-
-            {stagedItems.length > 0 && (
-              <div className="mt-4 rounded-lg border border-sky-500/30 bg-slate-950 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold text-slate-100">
-                      Staged from {stageLabel}
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      +{diffPreview.added} new blueprint(s) · {diffPreview.updated} existing to
-                      update
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStagedItems([]);
-                        setStageLabel(null);
-                      }}
-                      className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-400 hover:text-slate-200"
-                    >
-                      Discard
-                    </button>
-                    <button
-                      type="button"
-                      disabled={committing}
-                      onClick={() => void handleCommitSync()}
-                      className="rounded-md bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-60"
-                    >
-                      {committing ? 'Syncing...' : `Commit ${stagedItems.length} Blueprint(s)`}
-                    </button>
-                  </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <label className="ref-btn-olive inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] px-3.5 py-2 text-xs font-bold uppercase tracking-wider">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Upload JSON / CSV</span>
+                    <input
+                      type="file"
+                      accept=".json,.csv,application/json,text/csv"
+                      onChange={handleFileImport}
+                      className="sr-only"
+                    />
+                  </label>
                 </div>
 
-                <div className="mt-2.5 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-slate-800 pt-2.5">
-                  {stagedItems.map((item) => (
-                    <span
-                      key={item.id}
-                      className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-[11px] text-slate-200"
-                    >
-                      {item.name} <span className="text-slate-500">({item.category})</span>
+                <form onSubmit={(e) => void handleFetchRemoteUrl(e)} className="mt-3 flex gap-2">
+                  <div className="relative flex-1">
+                    <Globe className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8B929E]" />
+                    <input
+                      type="url"
+                      value={remoteUrl}
+                      onChange={(e) => setRemoteUrl(e.target.value)}
+                      placeholder="https://raw.githubusercontent.com/StarCitizenWiki/scunpacked-data/master/blueprints.json"
+                      className="ref-input font-mono-tech w-full rounded-[2px] py-2 pr-3 pl-8 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={fetchingUrl}
+                    className="ref-btn-steel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-2 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${fetchingUrl ? 'animate-spin' : ''}`} />
+                    <span>{fetchingUrl ? 'Fetching...' : 'Fetch JSON'}</span>
+                  </button>
+                </form>
+
+                <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-xs text-[#B6BCC8]">
+                  <input
+                    type="checkbox"
+                    checked={onlyObtainable}
+                    onChange={(e) => setOnlyObtainable(e.target.checked)}
+                    className="rounded-[2px] border-[#3B4352] bg-[#121316] accent-[#9DA938]"
+                  />
+                  <span>
+                    Only import in-game obtainable blueprints (filters out ~872 datamined blueprints
+                    with no RewardPool)
+                  </span>
+                </label>
+
+                {fetchStatus && (
+                  <p className="font-mono-tech mt-2 text-xs text-[#C8D45A]">{fetchStatus}</p>
+                )}
+
+                {error && (
+                  <p className="mt-3 rounded-[2px] border border-[#963830] bg-[#963830]/15 px-3 py-2 text-xs text-[#F2B8B5]">
+                    {error}
+                  </p>
+                )}
+
+                {syncResult && (
+                  <div className="mt-3 flex items-center gap-2 rounded-[2px] border border-[#9DA938]/50 bg-[#9DA938]/12 px-3 py-2 text-xs text-[#D6E07B]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>
+                      Synced master catalog: +{syncResult.addedCount} added,{' '}
+                      {syncResult.updatedCount} updated ({syncResult.totalCatalog} total craftable
+                      blueprints).
                     </span>
-                  ))}
-                </div>
+                  </div>
+                )}
+
+                {stagedItems.length > 0 && (
+                  <div className="mt-4 rounded-[2px] border border-[#9DA938]/40 bg-[#121316] p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-[#E6E8EC]">
+                          Staged from {stageLabel}
+                        </div>
+                        <div className="font-mono-tech text-[11px] text-[#8B929E]">
+                          +{diffPreview.added} new blueprint(s) · {diffPreview.updated} existing to
+                          update
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStagedItems([]);
+                            setStageLabel(null);
+                          }}
+                          className="ref-btn-steel rounded-[2px] px-2.5 py-1 text-xs"
+                        >
+                          Discard
+                        </button>
+                        <button
+                          type="button"
+                          disabled={committing}
+                          onClick={() => void handleCommitSync()}
+                          className="ref-btn-olive rounded-[2px] px-3 py-1.5 text-xs font-bold uppercase tracking-wider disabled:opacity-60"
+                        >
+                          {committing ? 'Syncing...' : `Commit ${stagedItems.length} Blueprint(s)`}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-[#232731] pt-2.5">
+                      {stagedItems.map((item) => (
+                        <span
+                          key={item.id}
+                          className="rounded-[2px] border border-[#2A2F3A] bg-[#17191E] px-2 py-0.5 text-[11px] text-[#E6E8EC]"
+                        >
+                          {item.name}{' '}
+                          <span className="font-mono-tech text-[#8B929E]">({item.category})</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </section>
+            </div>
+          </section>
 
-        {/* Right: Manual Add / Edit Single Blueprint */}
-        <aside className="xl:col-span-5">
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-            <h3 className="text-sm font-semibold text-slate-100">
-              2. Add / Update Single Blueprint
-            </h3>
-            <p className="mt-1 text-xs text-slate-400">
-              Add a newly discovered blueprint or update notes for an existing one by name.
-            </p>
-
-            <form onSubmit={(e) => void handleManualAdd(e)} className="mt-3 space-y-3">
-              <div>
-                <label
-                  htmlFor="admin-bp-name"
-                  className="mb-1 block text-xs font-medium text-slate-300"
-                >
-                  Blueprint Name
-                </label>
-                <input
-                  id="admin-bp-name"
-                  type="text"
-                  required
-                  value={bpName}
-                  onChange={(e) => setBpName(e.target.value)}
-                  placeholder="e.g. TS-2 or Rampart"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-                />
+          {/* Right: Manual Add / Edit Single Blueprint */}
+          <aside className="xl:col-span-5">
+            <div className="ref-panel overflow-hidden rounded-[2px]">
+              <div className="ref-strip-dark px-4 py-2 font-mono-tech text-[11px] font-bold tracking-[0.12em] text-[#E6E8EC] uppercase">
+                // 2. ADD / UPDATE SINGLE BLUEPRINT
               </div>
+              <div className="p-4 sm:p-5">
+                <p className="text-xs text-[#8B929E]">
+                  Add a newly discovered blueprint or update notes for an existing one by name.
+                </p>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label
-                    htmlFor="admin-bp-cat"
-                    className="mb-1 block text-xs font-medium text-slate-300"
+                <form onSubmit={(e) => void handleManualAdd(e)} className="mt-3 space-y-3">
+                  <div>
+                    <label
+                      htmlFor="admin-bp-name"
+                      className="font-mono-tech mb-1 block text-[11px] font-bold tracking-wider text-[#B6BCC8] uppercase"
+                    >
+                      Blueprint Name
+                    </label>
+                    <input
+                      id="admin-bp-name"
+                      type="text"
+                      required
+                      value={bpName}
+                      onChange={(e) => setBpName(e.target.value)}
+                      placeholder="e.g. TS-2 or Rampart"
+                      className="ref-input w-full rounded-[2px] px-3 py-2 text-xs"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label
+                        htmlFor="admin-bp-cat"
+                        className="font-mono-tech mb-1 block text-[11px] font-bold tracking-wider text-[#B6BCC8] uppercase"
+                      >
+                        Category
+                      </label>
+                      <input
+                        id="admin-bp-cat"
+                        type="text"
+                        value={bpCategory}
+                        onChange={(e) => setBpCategory(e.target.value)}
+                        className="ref-input w-full rounded-[2px] px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-bp-size"
+                        className="font-mono-tech mb-1 block text-[11px] font-bold tracking-wider text-[#B6BCC8] uppercase"
+                      >
+                        Size
+                      </label>
+                      <input
+                        id="admin-bp-size"
+                        type="text"
+                        value={bpSize}
+                        onChange={(e) => setBpSize(e.target.value)}
+                        className="ref-input w-full rounded-[2px] px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-bp-grade"
+                        className="font-mono-tech mb-1 block text-[11px] font-bold tracking-wider text-[#B6BCC8] uppercase"
+                      >
+                        Grade
+                      </label>
+                      <input
+                        id="admin-bp-grade"
+                        type="text"
+                        value={bpGrade}
+                        onChange={(e) => setBpGrade(e.target.value)}
+                        className="ref-input w-full rounded-[2px] px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="admin-bp-desc"
+                      className="font-mono-tech mb-1 block text-[11px] font-bold tracking-wider text-[#B6BCC8] uppercase"
+                    >
+                      Short Description
+                    </label>
+                    <input
+                      id="admin-bp-desc"
+                      type="text"
+                      value={bpDesc}
+                      onChange={(e) => setBpDesc(e.target.value)}
+                      placeholder="Brief summary of component role"
+                      className="ref-input w-full rounded-[2px] px-3 py-1.5 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="admin-bp-rec"
+                      className="font-mono-tech mb-1 block text-[11px] font-bold tracking-wider text-[#B6BCC8] uppercase"
+                    >
+                      Recommended for (comma-separated)
+                    </label>
+                    <input
+                      id="admin-bp-rec"
+                      type="text"
+                      value={bpRecommended}
+                      onChange={(e) => setBpRecommended(e.target.value)}
+                      placeholder="e.g. Gladius, Arrow, PvP"
+                      className="ref-input w-full rounded-[2px] px-3 py-1.5 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="admin-bp-source"
+                      className="font-mono-tech mb-1 block text-[11px] font-bold tracking-wider text-[#B6BCC8] uppercase"
+                    >
+                      Acquire via (Contract / Faction)
+                    </label>
+                    <input
+                      id="admin-bp-source"
+                      type="text"
+                      value={bpSource}
+                      onChange={(e) => setBpSource(e.target.value)}
+                      placeholder="e.g. Foxwell security contracts"
+                      className="ref-input w-full rounded-[2px] px-3 py-1.5 text-xs"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={committing}
+                    className="ref-btn-olive inline-flex w-full items-center justify-center gap-1.5 rounded-[2px] px-4 py-2 text-xs font-bold uppercase tracking-wider disabled:opacity-60"
                   >
-                    Category
-                  </label>
-                  <input
-                    id="admin-bp-cat"
-                    type="text"
-                    value={bpCategory}
-                    onChange={(e) => setBpCategory(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="admin-bp-size"
-                    className="mb-1 block text-xs font-medium text-slate-300"
-                  >
-                    Size
-                  </label>
-                  <input
-                    id="admin-bp-size"
-                    type="text"
-                    value={bpSize}
-                    onChange={(e) => setBpSize(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="admin-bp-grade"
-                    className="mb-1 block text-xs font-medium text-slate-300"
-                  >
-                    Grade
-                  </label>
-                  <input
-                    id="admin-bp-grade"
-                    type="text"
-                    value={bpGrade}
-                    onChange={(e) => setBpGrade(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
-                  />
-                </div>
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add / Update Blueprint</span>
+                  </button>
+                </form>
               </div>
-
-              <div>
-                <label
-                  htmlFor="admin-bp-desc"
-                  className="mb-1 block text-xs font-medium text-slate-300"
-                >
-                  Short Description
-                </label>
-                <input
-                  id="admin-bp-desc"
-                  type="text"
-                  value={bpDesc}
-                  onChange={(e) => setBpDesc(e.target.value)}
-                  placeholder="Brief summary of component role"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="admin-bp-rec"
-                  className="mb-1 block text-xs font-medium text-slate-300"
-                >
-                  Recommended for (comma-separated)
-                </label>
-                <input
-                  id="admin-bp-rec"
-                  type="text"
-                  value={bpRecommended}
-                  onChange={(e) => setBpRecommended(e.target.value)}
-                  placeholder="e.g. Gladius, Arrow, PvP"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="admin-bp-source"
-                  className="mb-1 block text-xs font-medium text-slate-300"
-                >
-                  Acquire via (Contract / Faction)
-                </label>
-                <input
-                  id="admin-bp-source"
-                  type="text"
-                  value={bpSource}
-                  onChange={(e) => setBpSource(e.target.value)}
-                  placeholder="e.g. Foxwell security contracts"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={committing}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-60"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Add / Update Blueprint</span>
-              </button>
-            </form>
-          </div>
-        </aside>
-      </div>
+            </div>
+          </aside>
+        </div>
       )}
     </div>
   );

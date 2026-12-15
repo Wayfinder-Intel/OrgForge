@@ -36,6 +36,7 @@ interface ShipBlueprintCardProps {
   onCollapseShip?: () => void;
   onClaimOrLeaveSlot?: (slotId: string) => void;
   onToggleSlotClosed?: (slotId: string) => void;
+  onSetAllSlotsClosed?: (closeAll: boolean) => void;
   onAddCustomTeam?: (
     label: string,
     min: number,
@@ -190,6 +191,7 @@ export function ShipBlueprintCard({
   onCollapseShip,
   onClaimOrLeaveSlot,
   onToggleSlotClosed,
+  onSetAllSlotsClosed,
   onAddCustomTeam,
   onRemoveCustomTeam,
   onRemoveShip,
@@ -215,7 +217,8 @@ export function ShipBlueprintCard({
   const filledCount = slots
     ? slots.filter((s) => !s.isClosed).reduce((acc, s) => acc + s.assignees.length, 0)
     : 0;
-  const hasOpenSeats = filledCount < openCapacity;
+  const allLocked = Boolean(slots && slots.length > 0 && slots.every((s) => s.isClosed));
+  const hasOpenSeats = !allLocked && filledCount < openCapacity;
 
   const isEmbarked = Boolean(eventShip?.attachedToShipId);
   const { hullW, hullH } = getShipHullDimensions(template.roleTags, isEmbarked);
@@ -332,6 +335,12 @@ export function ShipBlueprintCard({
                   HANGAR: {embarkedShipLabels.length}/{eventShip.carrierCapacity} EMBARKED
                 </div>
               ) : null}
+              {allLocked && (
+                <div className="font-mono-tech mt-0.5 inline-flex items-center gap-1 rounded-[2px] border border-[#525D70] bg-[#181B22]/90 px-1.5 py-px text-[8px] font-semibold tracking-wider text-[#8B929E] uppercase">
+                  <Lock className="h-2 w-2" />
+                  SEATS LOCKED
+                </div>
+              )}
             </div>
           </>
         )}
@@ -396,6 +405,34 @@ export function ShipBlueprintCard({
                   >
                     {filledCount}/{openCapacity}
                   </span>
+                  {canManageShip && onSetAllSlotsClosed && (
+                    <button
+                      type="button"
+                      onClick={() => onSetAllSlotsClosed(!allLocked)}
+                      title={
+                        allLocked
+                          ? 'Unlock all seats on this ship'
+                          : 'Lock down all seats (including Pilot) so others cannot claim them'
+                      }
+                      className={`font-mono-tech inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[9px] uppercase transition ${
+                        allLocked
+                          ? 'border-[#C86428] bg-[#C86428]/20 text-[#FFD4B8] hover:bg-[#C86428]/35'
+                          : 'border-[#3B4352]/80 bg-[#14171D]/90 text-[#B8C0CC] hover:border-[#C86428] hover:text-[#F2A679]'
+                      }`}
+                    >
+                      {allLocked ? (
+                        <>
+                          <Unlock className="h-2.5 w-2.5" />
+                          Unlock All
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="h-2.5 w-2.5" />
+                          Lock All
+                        </>
+                      )}
+                    </button>
+                  )}
                   {canManageShip && !addingTeam && (
                     <button
                       type="button"
@@ -592,11 +629,15 @@ export function ShipBlueprintCard({
                       {item.pin.label}
                     </span>
 
-                    {!isPreview && canManageShip && slot && !slot.isPilot && (
+                    {!isPreview && canManageShip && slot && (
                       <button
                         type="button"
                         onClick={() => onToggleSlotClosed?.(slot.id)}
-                        title={isClosed ? 'Reopen station' : 'Close station (not needed)'}
+                        title={
+                          isClosed
+                            ? 'Reopen station'
+                            : 'Lock / close station (prevents signups)'
+                        }
                         className="shrink-0 rounded-[2px] p-0.5 text-[#6E7685] transition hover:bg-[#262C36] hover:text-[#E6E8EC]"
                       >
                         {isClosed ? (

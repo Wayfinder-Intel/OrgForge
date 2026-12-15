@@ -57,6 +57,7 @@ interface EventsTabProps {
     removeOldPilotedShip?: boolean,
   ) => void;
   onToggleSlotClosed: (eventId: string, eventShipId: string, slotId: string) => void;
+  onSetAllSlotsClosed: (eventId: string, eventShipId: string, closeAll: boolean) => void;
   onAddCustomTeam: (
     eventId: string,
     eventShipId: string,
@@ -175,6 +176,7 @@ export function EventsTab({
   onAddShip,
   onClaimOrLeaveSlot,
   onToggleSlotClosed,
+  onSetAllSlotsClosed,
   onAddCustomTeam,
   onRemoveCustomTeam,
   onRemoveShip,
@@ -829,6 +831,9 @@ export function EventsTab({
           onClaimOrLeaveSlot={requestClaimOrLeaveSlot}
           onToggleSlotClosed={(shipId, slotId) =>
             onToggleSlotClosed(activeEvent.id, shipId, slotId)
+          }
+          onSetAllSlotsClosed={(shipId, closeAll) =>
+            onSetAllSlotsClosed(activeEvent.id, shipId, closeAll)
           }
           onAddCustomTeam={(shipId, label, min, max, teamType, description) =>
             onAddCustomTeam(activeEvent.id, shipId, label, min, max, teamType, description)

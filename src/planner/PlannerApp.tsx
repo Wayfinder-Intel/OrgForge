@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, LogIn, Shield } from 'lucide-react';
 import type { AuthSession } from '../types/ops';
 import {
+  clearNotifications,
   createOrg,
   getAuthSession,
   getStoreMode,
   joinOrg,
   logoutSession,
+  markNotificationsRead,
   registerUser,
   switchOrg,
 } from '../data/wixStore';
@@ -33,6 +35,7 @@ import {
   resetPlannerState,
   revokeArchitectRole,
   savePlannerState,
+  setAllShipSlotsClosed,
   setAttendance,
   setShipCarrierAttachment,
   toggleSlotClosed,
@@ -168,6 +171,9 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
 
   useEffect(() => {
     void refreshAuth();
+    if (!USE_LIVE_API) return;
+    const interval = window.setInterval(() => void refreshAuth(), 30_000);
+    return () => window.clearInterval(interval);
   }, [refreshAuth]);
 
   const activeOrgId =
@@ -261,7 +267,16 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
     }
   };
 
-  const handleMarkAllRead = () => {
+  const handleMarkAllRead = async () => {
+    if (USE_LIVE_API) {
+      try {
+        await markNotificationsRead();
+        await refreshAuth();
+      } catch {
+        // Ignore
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       notifications: prev.notifications.map((n) =>
@@ -269,6 +284,36 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
       ),
     }));
   };
+
+  const handleClearNotifications = async () => {
+    if (USE_LIVE_API) {
+      try {
+        await clearNotifications();
+        await refreshAuth();
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.filter((n) => n.userId !== currentUser.id),
+    }));
+  };
+
+  // Universal notifications: in live mode, merge OrgUsers.notifications so Production + Planner share one Bell
+  const universalNotifications = USE_LIVE_API
+    ? (authSession.user?.notifications ?? []).map((n) => ({
+        id: n.id,
+        userId: currentUser.id,
+        eventId: 'universal',
+        eventTitle: 'OrgForge // Notification',
+        kind: 'slot_updated' as const,
+        message: n.message,
+        createdAt: n.createdAt,
+        read: n.read,
+      }))
+    : state.notifications;
 
   const handleResetDemo = () => {
     const fresh = resetPlannerState();
@@ -287,11 +332,15 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
     });
   };
 
-  const syncUpdatedEvent = (nextState: PlannerState, eventId: string, discordAlert?: string) => {
+  const syncUpdatedEvent = (
+    nextState: PlannerState,
+    eventId: string,
+    displacedCrew?: { discordId: string; message: string }[],
+  ) => {
     if (!USE_LIVE_API) return;
     const updated = nextState.events.find((e) => e.id === eventId);
     if (updated) {
-      void postPlannerAction({ action: 'saveEvent', event: updated, discordAlert });
+      void postPlannerAction({ action: 'saveEvent', event: updated, displacedCrew });
     }
   };
 
@@ -367,8 +416,9 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
         onOpenOrgsDirectoryModal={() => setOrgsDirectoryOpen(true)}
         onOpenAboutModal={() => setAboutModalOpen(true)}
         onLogout={() => void handleLogout()}
-        notifications={state.notifications}
-        onMarkAllRead={handleMarkAllRead}
+        notifications={universalNotifications}
+        onMarkAllRead={() => void handleMarkAllRead()}
+        onClearNotifications={() => void handleClearNotifications()}
         onResetDemo={handleResetDemo}
         onStartTour={() => {
           setActiveTab('events');
@@ -471,6 +521,13 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
                 return next;
               })
             }
+            onSetAllSlotsClosed={(eventId, shipId, closeAll) =>
+              setState((prev) => {
+                const next = setAllShipSlotsClosed(prev, eventId, shipId, closeAll);
+                syncUpdatedEvent(next, eventId);
+                return next;
+              })
+            }
             onAddCustomTeam={(eventId, shipId, label, min, max, teamType, description) =>
               setState((prev) => {
                 const next = addCustomTeamSlot(
@@ -497,8 +554,23 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
             onRemoveShip={(eventId, shipId) =>
               setState((prev) => {
                 const next = removeShipFromEvent(prev, eventId, shipId, currentUser.username);
-                const logMsg = next.webhookLogs[0]?.summary;
-                syncUpdatedEvent(next, eventId, logMsg);
+                const oldEvt = prev.events.find((e) => e.id === eventId);
+                const oldShip = oldEvt?.ships.find((s) => s.id === shipId);
+                const tpl = prev.shipTemplates.find((t) => t.id === oldShip?.shipTemplateId);
+                const shipLabel = oldShip?.callsign
+                  ? `${tpl?.name ?? 'Ship'} "${oldShip.callsign}"`
+                  : tpl?.name ?? 'Ship';
+                const displacedMap = new Map<string, string>();
+                for (const sl of oldShip?.slots ?? []) {
+                  for (const a of sl.assignees) {
+                    if (a.discordId) displacedMap.set(a.discordId, a.username);
+                  }
+                }
+                const displacedCrew = Array.from(displacedMap.keys()).map((discordId) => ({
+                  discordId,
+                  message: `${shipLabel} was removed from "${oldEvt?.title ?? 'Op'}" by ${currentUser.username}. You were moved back to Attending (Unassigned).`,
+                }));
+                syncUpdatedEvent(next, eventId, displacedCrew);
                 return next;
               })
             }

@@ -7,7 +7,13 @@ import {
   parseCookies,
   signSessionToken,
 } from './_lib/session';
-import { findOrCreateDiscordUser, getWixServerClient } from './_lib/wixServer';
+import {
+  COLLECTIONS,
+  findOrCreateDiscordUser,
+  getWixServerClient,
+  parseJsonArray,
+  queryAll,
+} from './_lib/wixServer';
 
 interface DiscordTokenResponse {
   access_token: string;
@@ -78,7 +84,41 @@ export default async function handler(req: Request): Promise<Response> {
       : undefined;
 
     const wixClient = getWixServerClient();
-    await findOrCreateDiscordUser(wixClient, discordUser.id, displayName, avatarUrl);
+    const { doc: userDoc, user } = await findOrCreateDiscordUser(
+      wixClient,
+      discordUser.id,
+      displayName,
+      avatarUrl,
+    );
+
+    const isHttps = origin.startsWith('https://');
+    const pendingInvite = (cookies['orgforge_pending_invite'] || '').trim();
+    let joinedOrgName = '';
+
+    // Auto-join org directly on the server when arriving from a passwordless ?invite=<code> link
+    if (pendingInvite && !user.banned) {
+      try {
+        const orgDocs = await queryAll(wixClient, COLLECTIONS.orgs);
+        const matchedOrg = orgDocs.find(
+          (o) => String(o.inviteCode ?? '').trim() === pendingInvite,
+        );
+        if (matchedOrg) {
+          const matchedOrgId = String(matchedOrg._id);
+          const currentOrgIds = parseJsonArray<string>(userDoc.orgIds, []);
+          const nextOrgIds = currentOrgIds.includes(matchedOrgId)
+            ? currentOrgIds
+            : [...currentOrgIds, matchedOrgId];
+          await wixClient.items.update(COLLECTIONS.users, {
+            ...userDoc,
+            orgIds: JSON.stringify(nextOrgIds),
+            activeOrgId: matchedOrgId,
+          });
+          joinedOrgName = String(matchedOrg.name ?? matchedOrg.title ?? 'your org');
+        }
+      } catch (inviteErr) {
+        console.error('[auth-callback] Auto-join invite failed:', inviteErr);
+      }
+    }
 
     const sessionToken = signSessionToken({
       discordId: discordUser.id,
@@ -86,12 +126,14 @@ export default async function handler(req: Request): Promise<Response> {
       avatarUrl,
     });
 
-    const isHttps = origin.startsWith('https://');
-    const pendingInvite = (cookies['orgforge_pending_invite'] || '').trim();
     const headers = new Headers();
     headers.set(
       'Location',
-      pendingInvite ? `/?invite=${encodeURIComponent(pendingInvite)}` : '/',
+      joinedOrgName
+        ? `/?joinedOrg=${encodeURIComponent(joinedOrgName)}`
+        : pendingInvite
+          ? `/?invite=${encodeURIComponent(pendingInvite)}`
+          : '/',
     );
     headers.append(
       'Set-Cookie',

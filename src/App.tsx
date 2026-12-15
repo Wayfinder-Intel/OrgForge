@@ -118,9 +118,26 @@ export function App({ onSwitchToPlanner }: { onSwitchToPlanner?: () => void } = 
       return null;
     }
   });
-  const [inviteNotice, setInviteNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(
-    null,
-  );
+  const [joiningInvite, setJoiningInvite] = useState(false);
+  const [inviteNotice, setInviteNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const joinedOrg = params.get('joinedOrg')?.trim();
+      if (joinedOrg) {
+        params.delete('joinedOrg');
+        const nextSearch = params.toString();
+        window.history.replaceState(
+          {},
+          '',
+          window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + window.location.hash,
+        );
+        return { type: 'success', text: `Joined ${joinedOrg} via invite link!` };
+      }
+    } catch {
+      // Ignore
+    }
+    return null;
+  });
 
   const [catalog, setCatalog] = useState<BlueprintItem[]>([]);
   const [miners, setMiners] = useState<MinerProfile[]>([]);
@@ -224,6 +241,7 @@ export function App({ onSwitchToPlanner }: { onSwitchToPlanner?: () => void } = 
     let cancelled = false;
     const code = pendingInviteCode;
     setPendingInviteCode(null);
+    setJoiningInvite(true);
     try {
       window.sessionStorage.removeItem('orgforge_pending_invite');
       const url = new URL(window.location.href);
@@ -250,6 +268,9 @@ export function App({ onSwitchToPlanner }: { onSwitchToPlanner?: () => void } = 
           type: 'error',
           text: err instanceof Error ? err.message : 'Could not join org from invite link.',
         });
+      })
+      .finally(() => {
+        if (!cancelled) setJoiningInvite(false);
       });
 
     return () => {
@@ -641,6 +662,13 @@ export function App({ onSwitchToPlanner }: { onSwitchToPlanner?: () => void } = 
                   </div>
                 </div>
               </section>
+            ) : joiningInvite ? (
+              <div className="ref-panel flex items-center justify-center gap-3 p-8 text-xs text-[#9DA938]">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="font-mono-tech uppercase">
+                  Accepting org invite link (no password required)...
+                </span>
+              </div>
             ) : !hasActiveOrg ? (
               <div className="ref-panel overflow-hidden">
                 <div className="ref-strip">

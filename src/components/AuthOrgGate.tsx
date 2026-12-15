@@ -141,13 +141,25 @@ export function AuthOrgGate({
       {backendMode === 'netlify-wix' ? (
         <div className="mt-6 space-y-3">
           <a
-            href="/api/auth/discord"
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#5865F2] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#4752C4]"
+            href={(() => {
+              try {
+                const params = new URLSearchParams(window.location.search);
+                const code =
+                  params.get('invite')?.trim() ||
+                  window.sessionStorage.getItem('orgforge_pending_invite')?.trim();
+                return code
+                  ? `/api/auth/discord?invite=${encodeURIComponent(code)}`
+                  : '/api/auth/discord';
+              } catch {
+                return '/api/auth/discord';
+              }
+            })()}
+            className="ref-btn-olive font-mono-tech flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs tracking-wider uppercase"
           >
             <LogIn className="h-4 w-4" />
             <span>Sign in with Discord</span>
           </a>
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-center text-xs text-[#8B929E]">
             Uses Discord basic identity only (username &amp; ID). No email or server permissions
             requested.
           </p>

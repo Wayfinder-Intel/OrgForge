@@ -716,7 +716,7 @@ export function toggleSlotClosed(
             : {
                 ...ship,
                 slots: ship.slots.map((slot) => {
-                  if (slot.id !== slotId || slot.isPilot) return slot;
+                  if (slot.id !== slotId) return slot;
                   const nextClosed = !slot.isClosed;
                   return {
                     ...slot,
@@ -724,6 +724,37 @@ export function toggleSlotClosed(
                     assignees: nextClosed ? [] : slot.assignees,
                   };
                 }),
+              },
+        ),
+        updatedAt: now,
+      };
+    }),
+  };
+}
+
+export function setAllShipSlotsClosed(
+  state: PlannerState,
+  eventId: string,
+  eventShipId: string,
+  closeAll: boolean,
+): PlannerState {
+  const now = new Date().toISOString();
+  return {
+    ...state,
+    events: state.events.map((evt) => {
+      if (evt.id !== eventId) return evt;
+      return {
+        ...evt,
+        ships: evt.ships.map((ship) =>
+          ship.id !== eventShipId
+            ? ship
+            : {
+                ...ship,
+                slots: ship.slots.map((slot) => ({
+                  ...slot,
+                  isClosed: closeAll,
+                  assignees: closeAll ? [] : slot.assignees,
+                })),
               },
         ),
         updatedAt: now,

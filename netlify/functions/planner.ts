@@ -19,6 +19,7 @@ import {
   getWixServerClient,
   mapOrgUser,
   parseJsonArray,
+  pushUserNotifications,
   queryAll,
   sendOrgDiscordWebhook,
 } from './_lib/wixServer';
@@ -244,6 +245,19 @@ export default async function handler(req: Request): Promise<Response> {
           await wixClient.items.insert(PLANNER_COLLECTIONS.ships, payload);
         }
 
+        await pushUserNotifications(
+          wixClient,
+          { discordIds: [targetId] },
+          {
+            kind: 'member_joined',
+            message:
+              action === 'grantArchitect'
+                ? `You have been promoted to Fleet Architect by ${user.username}. You can now edit and verify ship blueprints in Ops Planner.`
+                : `Your Fleet Architect access was removed by ${user.username}.`,
+            orgId: activeOrgId || undefined,
+          },
+        );
+
         return jsonResponse({ ok: true, architectUserIds: nextArchitects });
       }
 
@@ -389,16 +403,23 @@ export default async function handler(req: Request): Promise<Response> {
         updatedAt: now,
       });
 
-      const alertMessage = body.discordAlert ? String(body.discordAlert) : '';
-      const eventOrgId = String(existing.orgId ?? activeOrgId);
-      if (alertMessage && evt.discordNotify && eventOrgId) {
-        await sendOrgDiscordWebhook(wixClient, eventOrgId, {
-          title: `OP UPDATE // ${evt.title}`,
-          description: alertMessage,
-          color: 0xc86428,
-        });
+      const displacedCrew = Array.isArray(body.displacedCrew)
+        ? (body.displacedCrew as { discordId: string; message: string }[])
+        : [];
+      for (const d of displacedCrew) {
+        if (!d.discordId) continue;
+        await pushUserNotifications(
+          wixClient,
+          { discordIds: [d.discordId] },
+          {
+            kind: 'order_claimed',
+            message: d.message,
+            orgId: String(existing.orgId ?? activeOrgId) || undefined,
+          },
+        );
       }
 
+      // Note: Ship plan / roster edits intentionally do NOT spam Discord webhooks.
       return jsonResponse({ ok: true });
     }
 
@@ -421,10 +442,22 @@ export default async function handler(req: Request): Promise<Response> {
       await wixClient.items.remove(PLANNER_COLLECTIONS.events, eventId);
 
       const eventOrgId = String(existing.orgId ?? activeOrgId);
+      const activeAttendees = evt.attendees.filter(
+        (a) => a.status === 'attending' || a.status === 'tentative',
+      );
+      if (notifyAll && activeAttendees.length > 0) {
+        await pushUserNotifications(
+          wixClient,
+          { discordIds: activeAttendees.map((a) => a.discordId).filter(Boolean) },
+          {
+            kind: 'order_claimed',
+            message: `Operation "${evt.title}" was cancelled by ${user.username}.`,
+            orgId: eventOrgId || undefined,
+          },
+        );
+      }
       if (notifyAll && evt.discordNotify && eventOrgId) {
-        const mentionIds = evt.attendees
-          .filter((a) => a.status === 'attending' || a.status === 'tentative')
-          .map((a) => a.discordId);
+        const mentionIds = activeAttendees.map((a) => a.discordId);
         await sendOrgDiscordWebhook(
           wixClient,
           eventOrgId,

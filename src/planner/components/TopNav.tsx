@@ -41,6 +41,7 @@ interface TopNavProps {
   onLogout: () => void;
   notifications: PlannerNotification[];
   onMarkAllRead: () => void;
+  onClearNotifications?: () => void;
   onResetDemo: () => void;
   onStartTour: () => void;
   tourSeen?: boolean;
@@ -70,6 +71,7 @@ export function TopNav({
   onLogout,
   notifications,
   onMarkAllRead,
+  onClearNotifications,
   onResetDemo,
   onStartTour,
   tourSeen = false,
@@ -421,16 +423,27 @@ export function TopNav({
                 <div className="ref-panel absolute right-0 mt-2 w-80 overflow-hidden shadow-2xl">
                   <div className="ref-strip">
                     <span>// ALERTS ({userNotifications.length})</span>
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={onMarkAllRead}
-                        className="inline-flex items-center gap-1 text-[#9DA938] hover:underline"
-                      >
-                        <CheckCheck className="h-3 w-3" />
-                        MARK READ
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={onMarkAllRead}
+                          className="inline-flex items-center gap-1 text-[#9DA938] hover:underline"
+                        >
+                          <CheckCheck className="h-3 w-3" />
+                          READ
+                        </button>
+                      )}
+                      {userNotifications.length > 0 && onClearNotifications && (
+                        <button
+                          type="button"
+                          onClick={onClearNotifications}
+                          className="text-[#8B929E] hover:text-white"
+                        >
+                          CLEAR
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="max-h-72 divide-y divide-[#262C36] overflow-y-auto bg-[#14161B]">
                     {userNotifications.length === 0 ? (

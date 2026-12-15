@@ -11,6 +11,7 @@ interface FleetTableauProps {
   isHostOrAdmin: boolean;
   onClaimOrLeaveSlot: (eventShipId: string, slotId: string) => void;
   onToggleSlotClosed: (eventShipId: string, slotId: string) => void;
+  onSetAllSlotsClosed: (eventShipId: string, closeAll: boolean) => void;
   onAddCustomTeam: (
     eventShipId: string,
     label: string,
@@ -107,17 +108,37 @@ function computeFormationLayout(
   const anchors: ShipAnchor[] = [];
   const squadAnchors: SquadAnchor[] = [];
 
-  const gapX = expandedSpacing ? 440 : 96;
-  const gapY = expandedSpacing ? 190 : 104;
-  const startX = expandedSpacing ? 240 : 64;
-  const startY = expandedSpacing ? 84 : 56;
-  const maxRowWidth = expandedSpacing ? 2200 : 1220;
+  const gapX = expandedSpacing ? 420 : 48;
+  const gapY = expandedSpacing ? 175 : 64;
+  const startX = expandedSpacing ? 220 : 48;
+  const startY = expandedSpacing ? 76 : 44;
+  const maxRowWidth = expandedSpacing ? 2100 : 1080;
+
+  // Order ships so embarked craft always pack tightly right next to their parent carrier
+  const shipById = new Map(ships.map((s) => [s.id, s]));
+  const orderedShips: EventShip[] = [];
+  const placed = new Set<string>();
+  for (const s of ships) {
+    if (s.attachedToShipId && shipById.has(s.attachedToShipId)) continue;
+    if (placed.has(s.id)) continue;
+    placed.add(s.id);
+    orderedShips.push(s);
+    for (const child of ships) {
+      if (child.attachedToShipId === s.id && !placed.has(child.id)) {
+        placed.add(child.id);
+        orderedShips.push(child);
+      }
+    }
+  }
+  for (const s of ships) {
+    if (!placed.has(s.id)) orderedShips.push(s);
+  }
 
   let cursorX = startX;
   let cursorY = startY;
   let rowMaxH = 0;
 
-  for (const ship of ships) {
+  for (const ship of orderedShips) {
     const template = shipTemplates.find((t) => t.id === ship.shipTemplateId);
     if (!template) continue;
     const isEmbarked = Boolean(ship.attachedToShipId);
@@ -210,6 +231,7 @@ export function FleetTableau({
   isHostOrAdmin,
   onClaimOrLeaveSlot,
   onToggleSlotClosed,
+  onSetAllSlotsClosed,
   onAddCustomTeam,
   onRemoveCustomTeam,
   onRemoveShip,
@@ -849,6 +871,7 @@ export function FleetTableau({
                     onCollapseShip={restorePreFocusCamera}
                     onClaimOrLeaveSlot={(slotId) => onClaimOrLeaveSlot(ship.id, slotId)}
                     onToggleSlotClosed={(slotId) => onToggleSlotClosed(ship.id, slotId)}
+                    onSetAllSlotsClosed={(closeAll) => onSetAllSlotsClosed(ship.id, closeAll)}
                     onAddCustomTeam={(label, min, max, teamType, description) =>
                       onAddCustomTeam(ship.id, label, min, max, teamType, description)
                     }
