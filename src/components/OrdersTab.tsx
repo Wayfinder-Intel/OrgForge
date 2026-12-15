@@ -1397,7 +1397,7 @@ export function OrdersTab({
                     : 'WORK ORDER QUEUE EMPTY.'}
                 </p>
               ) : (
-                <div className="space-y-2.5">
+                <div className="grid grid-cols-1 gap-2.5 2xl:grid-cols-2">
                   {displayedOrders.map((order) => {
                     const isOwnOrder =
                       Boolean(currentUsername) &&

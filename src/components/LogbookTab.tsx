@@ -418,7 +418,7 @@ export function LogbookTab({
             NO MATCHING WORK ORDERS IN LOGBOOK.
           </div>
         ) : (
-          <div className="ref-panel divide-y divide-[#2B323E] overflow-hidden">
+          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
             {sequentialOrders.map((order, idx) => {
               const stats = fairShareMap.get(order.requesterName.trim().toLowerCase());
               const isPriority =
@@ -429,7 +429,7 @@ export function LogbookTab({
               return (
                 <div
                   key={order.id}
-                  className={`border-l-[3px] px-4 py-3.5 ${
+                  className={`ref-panel flex flex-col justify-between border-l-[3px] px-4 py-3.5 ${
                     order.status === 'Delivered'
                       ? 'border-l-[#9DA938]/60 opacity-60'
                       : isPriority

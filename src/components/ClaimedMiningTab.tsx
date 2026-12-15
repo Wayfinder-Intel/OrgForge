@@ -608,7 +608,7 @@ export function ClaimedMiningTab({
                     <span>01</span>
                   </div>
 
-                  <div className="space-y-2.5 p-3.5">
+                  <div className="grid grid-cols-1 gap-2.5 p-3.5 2xl:grid-cols-2">
                     {crafterOrders.map((order) => {
                       const isBusy = busyOrderId === order.id;
                       return (
