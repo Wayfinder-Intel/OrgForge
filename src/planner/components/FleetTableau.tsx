@@ -94,6 +94,123 @@ function saveLocalPositions(eventId: string, map: LocalPositionsMap): void {
   }
 }
 
+interface LayoutRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function rectsOverlap(a: LayoutRect, b: LayoutRect, margin: number): boolean {
+  return !(
+    a.x + a.w + margin <= b.x ||
+    b.x + b.w + margin <= a.x ||
+    a.y + a.h + margin <= b.y ||
+    b.y + b.h + margin <= a.y
+  );
+}
+
+/**
+ * Finds the snuggest non-overlapping position adjacent to existing placed items.
+ * Works seamlessly whether existing ships were auto-placed OR manually dragged.
+ */
+function findSnugPlacement(
+  itemW: number,
+  itemH: number,
+  placedRects: LayoutRect[],
+  gapX: number,
+  gapY: number,
+  maxRowWidth: number,
+  startX: number,
+  startY: number,
+  preferredAnchor?: LayoutRect,
+): { x: number; y: number } {
+  if (placedRects.length === 0) {
+    return { x: startX, y: startY };
+  }
+
+  let curMinX = Infinity;
+  let curMinY = Infinity;
+  let curMaxX = -Infinity;
+  let curMaxY = -Infinity;
+  for (const r of placedRects) {
+    curMinX = Math.min(curMinX, r.x);
+    curMinY = Math.min(curMinY, r.y);
+    curMaxX = Math.max(curMaxX, r.x + r.w);
+    curMaxY = Math.max(curMaxY, r.y + r.h);
+  }
+  const clusterCx = (curMinX + curMaxX) / 2;
+  const clusterCy = (curMinY + curMaxY) / 2;
+
+  const candidates: { x: number; y: number; priority: number }[] = [];
+
+  // Embarked ships strongly prefer sitting immediately to the right of their carrier
+  if (preferredAnchor) {
+    const p = preferredAnchor;
+    candidates.push(
+      { x: Math.round(p.x + p.w + gapX), y: Math.round(p.y + (p.h - itemH) / 2), priority: 0 },
+      { x: Math.round(p.x + p.w + gapX), y: Math.round(p.y), priority: 1 },
+      { x: Math.round(p.x + p.w + gapX), y: Math.round(p.y + p.h - itemH), priority: 2 },
+      { x: Math.round(p.x), y: Math.round(p.y + p.h + gapY), priority: 3 },
+      { x: Math.round(p.x + p.w / 2 - itemW / 2), y: Math.round(p.y + p.h + gapY), priority: 3 },
+    );
+  }
+
+  for (const r of placedRects) {
+    const midY = Math.round(r.y + (r.h - itemH) / 2);
+    // Right of existing item (aligned top & vertically centered)
+    candidates.push(
+      { x: Math.round(r.x + r.w + gapX), y: midY, priority: 10 },
+      { x: Math.round(r.x + r.w + gapX), y: Math.round(r.y), priority: 11 },
+      // Below existing item (aligned left & centered)
+      { x: Math.round(r.x), y: Math.round(r.y + r.h + gapY), priority: 14 },
+      { x: Math.round(r.x + (r.w - itemW) / 2), y: Math.round(r.y + r.h + gapY), priority: 15 },
+      // Left of existing item (only if cluster has room)
+      { x: Math.round(r.x - itemW - gapX), y: midY, priority: 20 },
+    );
+  }
+
+  // Fallback below the entire cluster aligned with cluster left edge
+  candidates.push({ x: Math.round(curMinX), y: Math.round(curMaxY + gapY), priority: 30 });
+
+  const clearance = Math.min(gapX, gapY) - 6;
+  let best: { x: number; y: number } | null = null;
+  let bestScore = Infinity;
+
+  for (const cand of candidates) {
+    const testRect: LayoutRect = { x: cand.x, y: cand.y, w: itemW, h: itemH };
+    if (placedRects.some((r) => rectsOverlap(testRect, r, clearance))) continue;
+
+    const nextMinX = Math.min(curMinX, cand.x);
+    const nextMinY = Math.min(curMinY, cand.y);
+    const nextMaxX = Math.max(curMaxX, cand.x + itemW);
+    const nextMaxY = Math.max(curMaxY, cand.y + itemH);
+    const nextW = nextMaxX - nextMinX;
+    const nextH = nextMaxY - nextMinY;
+
+    // Penalize overly wide single rows beyond maxRowWidth so fleet wraps cleanly
+    const widthOverflowPenalty = nextW > maxRowWidth ? (nextW - maxRowWidth) * 1400 : 0;
+
+    // Prefer tight bounding area + closeness to preferredAnchor (or cluster center)
+    const refX = preferredAnchor ? preferredAnchor.x + preferredAnchor.w + itemW / 2 : clusterCx;
+    const refY = preferredAnchor ? preferredAnchor.y + preferredAnchor.h / 2 : clusterCy;
+    const dist = Math.hypot(cand.x + itemW / 2 - refX, cand.y + itemH / 2 - refY);
+
+    const score =
+      nextW * nextH +
+      dist * 180 +
+      cand.priority * 4000 +
+      widthOverflowPenalty;
+
+    if (score < bestScore) {
+      bestScore = score;
+      best = { x: cand.x, y: cand.y };
+    }
+  }
+
+  return best ?? { x: Math.round(curMinX), y: Math.round(curMaxY + gapY) };
+}
+
 function computeFormationLayout(
   ships: EventShip[],
   squads: EventSquad[],
@@ -108,11 +225,11 @@ function computeFormationLayout(
   const anchors: ShipAnchor[] = [];
   const squadAnchors: SquadAnchor[] = [];
 
-  const gapX = expandedSpacing ? 420 : 48;
-  const gapY = expandedSpacing ? 175 : 64;
-  const startX = expandedSpacing ? 220 : 48;
-  const startY = expandedSpacing ? 76 : 44;
-  const maxRowWidth = expandedSpacing ? 2100 : 1080;
+  const gapX = expandedSpacing ? 420 : 24;
+  const gapY = expandedSpacing ? 175 : 34;
+  const startX = expandedSpacing ? 220 : 44;
+  const startY = expandedSpacing ? 76 : 40;
+  const maxRowWidth = expandedSpacing ? 2100 : 960;
 
   // Order ships so embarked craft always pack tightly right next to their parent carrier
   const shipById = new Map(ships.map((s) => [s.id, s]));
@@ -134,66 +251,186 @@ function computeFormationLayout(
     if (!placed.has(s.id)) orderedShips.push(s);
   }
 
-  let cursorX = startX;
-  let cursorY = startY;
-  let rowMaxH = 0;
+  if (expandedSpacing) {
+    // Wide callout grid mode
+    let cursorX = startX;
+    let cursorY = startY;
+    let rowMaxH = 0;
 
-  for (const ship of orderedShips) {
-    const template = shipTemplates.find((t) => t.id === ship.shipTemplateId);
-    if (!template) continue;
-    const isEmbarked = Boolean(ship.attachedToShipId);
-    const { hullW, hullH } = getShipHullDimensions(template.roleTags, isEmbarked);
-    const itemTotalH = hullH + 46;
+    for (const ship of orderedShips) {
+      const template = shipTemplates.find((t) => t.id === ship.shipTemplateId);
+      if (!template) continue;
+      const isEmbarked = Boolean(ship.attachedToShipId);
+      const { hullW, hullH } = getShipHullDimensions(template.roleTags, isEmbarked);
+      const itemTotalH = hullH + 46;
 
-    if (cursorX > startX && cursorX + hullW > maxRowWidth) {
-      cursorX = startX;
-      cursorY += rowMaxH + gapY;
-      rowMaxH = 0;
+      if (cursorX > startX && cursorX + hullW > maxRowWidth) {
+        cursorX = startX;
+        cursorY += rowMaxH + gapY;
+        rowMaxH = 0;
+      }
+
+      anchors.push({
+        ship,
+        template,
+        x: cursorX,
+        y: cursorY,
+        cx: cursorX + hullW / 2,
+        cy: cursorY + hullH / 2,
+        hullW,
+        hullH,
+      });
+
+      cursorX += hullW + gapX;
+      rowMaxH = Math.max(rowMaxH, itemTotalH);
     }
 
-    const custom = !expandedSpacing ? localPositions[ship.id] : undefined;
-    const x = custom ? custom.x : cursorX;
-    const y = custom ? custom.y : cursorY;
+    for (const squad of squads) {
+      if (cursorX > startX && cursorX + SQUAD_W > maxRowWidth) {
+        cursorX = startX;
+        cursorY += rowMaxH + gapY;
+        rowMaxH = 0;
+      }
+      const yOffset = rowMaxH > SQUAD_H ? Math.round((rowMaxH - SQUAD_H) / 2) : 0;
+      squadAnchors.push({
+        squad,
+        x: cursorX,
+        y: cursorY + yOffset,
+        cx: cursorX + SQUAD_W / 2,
+        cy: cursorY + yOffset + SQUAD_H / 2,
+        width: SQUAD_W,
+        height: SQUAD_H,
+      });
+      cursorX += SQUAD_W + gapX;
+      rowMaxH = Math.max(rowMaxH, SQUAD_H);
+    }
+  } else {
+    // Snug cluster-aware packing: honor custom dragged positions first, then tuck
+    // any newly added ships/squads right beside the existing cluster!
+    const placedRects: LayoutRect[] = [];
+    const anchorByShipId = new Map<string, ShipAnchor>();
+    const squadById = new Map<string, SquadAnchor>();
 
-    anchors.push({
-      ship,
-      template,
-      x,
-      y,
-      cx: x + hullW / 2,
-      cy: y + hullH / 2,
-      hullW,
-      hullH,
-    });
-
-    cursorX += hullW + gapX;
-    rowMaxH = Math.max(rowMaxH, itemTotalH);
-  }
-
-  for (const squad of squads) {
-    if (cursorX > startX && cursorX + SQUAD_W > maxRowWidth) {
-      cursorX = startX;
-      cursorY += rowMaxH + gapY;
-      rowMaxH = 0;
+    // Pass 1: Place items that already have user-dragged localPositions
+    for (const ship of orderedShips) {
+      const custom = localPositions[ship.id];
+      if (!custom) continue;
+      const template = shipTemplates.find((t) => t.id === ship.shipTemplateId);
+      if (!template) continue;
+      const isEmbarked = Boolean(ship.attachedToShipId);
+      const { hullW, hullH } = getShipHullDimensions(template.roleTags, isEmbarked);
+      const anchor: ShipAnchor = {
+        ship,
+        template,
+        x: custom.x,
+        y: custom.y,
+        cx: custom.x + hullW / 2,
+        cy: custom.y + hullH / 2,
+        hullW,
+        hullH,
+      };
+      anchorByShipId.set(ship.id, anchor);
+      placedRects.push({ x: custom.x, y: custom.y, w: hullW, h: hullH + 46 });
     }
 
-    const yOffset = rowMaxH > SQUAD_H ? Math.round((rowMaxH - SQUAD_H) / 2) : 0;
-    const custom = !expandedSpacing ? localPositions[squad.id] : undefined;
-    const sqX = custom ? custom.x : cursorX;
-    const sqY = custom ? custom.y : cursorY + yOffset;
+    for (const squad of squads) {
+      const custom = localPositions[squad.id];
+      if (!custom) continue;
+      const sa: SquadAnchor = {
+        squad,
+        x: custom.x,
+        y: custom.y,
+        cx: custom.x + SQUAD_W / 2,
+        cy: custom.y + SQUAD_H / 2,
+        width: SQUAD_W,
+        height: SQUAD_H,
+      };
+      squadById.set(squad.id, sa);
+      placedRects.push({ x: custom.x, y: custom.y, w: SQUAD_W, h: SQUAD_H });
+    }
 
-    squadAnchors.push({
-      squad,
-      x: sqX,
-      y: sqY,
-      cx: sqX + SQUAD_W / 2,
-      cy: sqY + SQUAD_H / 2,
-      width: SQUAD_W,
-      height: SQUAD_H,
-    });
+    // Pass 2: Snugly pack all remaining (unpositioned / newly added) ships
+    for (const ship of orderedShips) {
+      if (anchorByShipId.has(ship.id)) continue;
+      const template = shipTemplates.find((t) => t.id === ship.shipTemplateId);
+      if (!template) continue;
+      const isEmbarked = Boolean(ship.attachedToShipId);
+      const { hullW, hullH } = getShipHullDimensions(template.roleTags, isEmbarked);
+      const itemTotalH = hullH + 46;
 
-    cursorX += SQUAD_W + gapX;
-    rowMaxH = Math.max(rowMaxH, SQUAD_H);
+      const parentAnchor = ship.attachedToShipId
+        ? anchorByShipId.get(ship.attachedToShipId)
+        : undefined;
+      const preferredRect = parentAnchor
+        ? {
+            x: parentAnchor.x,
+            y: parentAnchor.y,
+            w: parentAnchor.hullW,
+            h: parentAnchor.hullH + 46,
+          }
+        : undefined;
+
+      const pos = findSnugPlacement(
+        hullW,
+        itemTotalH,
+        placedRects,
+        gapX,
+        gapY,
+        maxRowWidth,
+        startX,
+        startY,
+        preferredRect,
+      );
+
+      const anchor: ShipAnchor = {
+        ship,
+        template,
+        x: pos.x,
+        y: pos.y,
+        cx: pos.x + hullW / 2,
+        cy: pos.y + hullH / 2,
+        hullW,
+        hullH,
+      };
+      anchorByShipId.set(ship.id, anchor);
+      placedRects.push({ x: pos.x, y: pos.y, w: hullW, h: itemTotalH });
+    }
+
+    // Pass 3: Snugly pack all remaining squads
+    for (const squad of squads) {
+      if (squadById.has(squad.id)) continue;
+      const pos = findSnugPlacement(
+        SQUAD_W,
+        SQUAD_H,
+        placedRects,
+        gapX,
+        gapY,
+        maxRowWidth,
+        startX,
+        startY,
+      );
+      const sa: SquadAnchor = {
+        squad,
+        x: pos.x,
+        y: pos.y,
+        cx: pos.x + SQUAD_W / 2,
+        cy: pos.y + SQUAD_H / 2,
+        width: SQUAD_W,
+        height: SQUAD_H,
+      };
+      squadById.set(squad.id, sa);
+      placedRects.push({ x: pos.x, y: pos.y, w: SQUAD_W, h: SQUAD_H });
+    }
+
+    // Preserve deterministic render order
+    for (const ship of orderedShips) {
+      const a = anchorByShipId.get(ship.id);
+      if (a) anchors.push(a);
+    }
+    for (const squad of squads) {
+      const s = squadById.get(squad.id);
+      if (s) squadAnchors.push(s);
+    }
   }
 
   let minX = Infinity;
