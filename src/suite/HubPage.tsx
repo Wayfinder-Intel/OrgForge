@@ -461,8 +461,10 @@ export function HubPage({ onNavigate }: HubPageProps) {
                 />
               )}
             </div>
+          </div>
 
-            {/* Active Org Selector */}
+          {/* Right: Org Selector + User Identity / Sign In */}
+          <div className="flex flex-wrap items-center gap-2.5">
             {session.user && !session.user.banned && session.memberOrgs.length > 0 && (
               <div className="ref-selector flex h-9 items-center gap-1.5 px-2.5 text-xs">
                 <div className="relative flex h-6 items-center">
@@ -473,30 +475,38 @@ export function HubPage({ onNavigate }: HubPageProps) {
                     className="font-display h-6 cursor-pointer appearance-none bg-transparent pr-5 text-xs font-semibold tracking-[0.08em] text-[#E6E8EC] uppercase focus:outline-none"
                   >
                     {session.memberOrgs.map((org) => (
-                      <option key={org.id} value={org.id} className="bg-[#17191E] text-[#E6E8EC]">
+                      <option key={org.id} value={org.id} className="bg-[#121316] text-[#E6E8EC]">
                         {org.name}
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-0 h-3.5 w-3.5 text-[#C86428]" />
+                  <ChevronDown className="pointer-events-none absolute right-0.5 h-3.5 w-3.5 text-[#C86428]" />
                 </div>
-                {canManageActiveOrg && (
-                  <button
-                    type="button"
-                    onClick={() => setOrgAdminModalOpen(true)}
-                    title="Org Admin Settings & Invite Links"
-                    className="rounded-[2px] p-1 text-[#B8C0CC] transition hover:bg-[#262C36] hover:text-[#F2A679]"
-                  >
-                    <Settings className="h-3.5 w-3.5" />
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => setOrgModalOpen(true)}
-                  title="Join or Create another Org"
-                  className="rounded-[2px] p-1 text-[#B8C0CC] transition hover:bg-[#262C36] hover:text-[#DCE67A]"
+                  title="Join or create another org"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#3B4352] bg-[#1C2028] text-[#B8C0CC] hover:border-[#9DA938] hover:text-[#9DA938]"
                 >
                   <Plus className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!canManageActiveOrg}
+                  onClick={() => setOrgAdminModalOpen(true)}
+                  aria-label="Org Settings"
+                  title={
+                    canManageActiveOrg
+                      ? 'Org Settings (members, invite link, admins)'
+                      : 'Only the Org Founder or Org Admins can manage this org'
+                  }
+                  className={`flex h-6 w-6 items-center justify-center rounded-[2px] border transition ${
+                    canManageActiveOrg
+                      ? 'border-[#C86428]/50 bg-[#C86428]/15 text-[#F2A679] hover:border-[#C86428]'
+                      : 'cursor-not-allowed border-[#2C3340] text-[#525D70] opacity-50'
+                  }`}
+                >
+                  <Settings className="h-3.5 w-3.5" />
                 </button>
               </div>
             )}
@@ -505,16 +515,12 @@ export function HubPage({ onNavigate }: HubPageProps) {
               <button
                 type="button"
                 onClick={() => setOrgModalOpen(true)}
-                className="ref-btn-orange font-mono-tech inline-flex h-9 items-center gap-1.5 px-3 text-[10px] tracking-[0.12em] uppercase"
+                className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
               >
-                <Building2 className="h-3.5 w-3.5" />
-                Join / Create Org
+                <Building2 className="h-3 w-3" />
+                <span>Select Org</span>
               </button>
             )}
-          </div>
-
-          {/* Right: User Identity / Sign In */}
-          <div className="flex items-center gap-2.5">
             {loadingSession ? (
               <span className="font-mono-tech inline-flex items-center gap-1.5 text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C86428]" />

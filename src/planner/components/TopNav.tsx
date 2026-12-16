@@ -179,64 +179,6 @@ export function TopNav({
               )}
             </div>
 
-            {/* Outlined Burnt-Orange Org Selector (identical to Production Center) */}
-            {authUser && !authUser.banned && memberOrgs.length > 0 && (
-              <div className="ref-selector flex h-9 items-center gap-1.5 px-2.5 text-xs">
-                <div className="relative flex h-6 items-center">
-                  <select
-                    aria-label="Active Org"
-                    value={activeOrgId}
-                    onChange={(e) => onSwitchOrg(e.target.value)}
-                    className="font-display h-6 cursor-pointer appearance-none bg-transparent pr-5 text-xs font-semibold tracking-[0.08em] text-[#E6E8EC] uppercase focus:outline-none"
-                  >
-                    {memberOrgs.map((org) => (
-                      <option key={org.id} value={org.id} className="bg-[#121316] text-[#E6E8EC]">
-                        {org.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-0.5 h-3.5 w-3.5 text-[#C86428]" />
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenOrgModal}
-                  title="Join or create another org"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#3B4352] bg-[#1C2028] text-[#B8C0CC] hover:border-[#9DA938] hover:text-[#9DA938]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!canManageActiveOrg}
-                  onClick={onOpenOrgAdminModal}
-                  aria-label="Org Settings"
-                  title={
-                    canManageActiveOrg
-                      ? 'Org Settings (members, invite link, Discord webhook)'
-                      : 'Only the Org Founder or Org Admins can manage this org'
-                  }
-                  className={`flex h-6 w-6 items-center justify-center rounded-[2px] border transition ${
-                    canManageActiveOrg
-                      ? 'border-[#C86428]/50 bg-[#C86428]/15 text-[#F2A679] hover:border-[#C86428]'
-                      : 'cursor-not-allowed border-[#2C3340] text-[#525D70] opacity-50'
-                  }`}
-                >
-                  <Settings className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
-            {authUser && !authUser.banned && memberOrgs.length === 0 && (
-              <button
-                type="button"
-                onClick={onOpenOrgModal}
-                className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
-              >
-                <Building2 className="h-3 w-3" />
-                <span>Select Org</span>
-              </button>
-            )}
-
             {/* Inline Primary Mode Tabs */}
             <nav className="hidden items-center gap-1.5 border-l border-[#3B4352]/60 pl-3.5 md:flex">
               <button
@@ -335,6 +277,64 @@ export function TopNav({
                   </select>
                 </div>
               </>
+            )}
+
+            {/* Outlined Burnt-Orange Org Selector (to the left of notifications) */}
+            {authUser && !authUser.banned && memberOrgs.length > 0 && (
+              <div className="ref-selector flex h-9 items-center gap-1.5 px-2.5 text-xs">
+                <div className="relative flex h-6 items-center">
+                  <select
+                    aria-label="Active Org"
+                    value={activeOrgId}
+                    onChange={(e) => onSwitchOrg(e.target.value)}
+                    className="font-display h-6 cursor-pointer appearance-none bg-transparent pr-5 text-xs font-semibold tracking-[0.08em] text-[#E6E8EC] uppercase focus:outline-none"
+                  >
+                    {memberOrgs.map((org) => (
+                      <option key={org.id} value={org.id} className="bg-[#121316] text-[#E6E8EC]">
+                        {org.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-0.5 h-3.5 w-3.5 text-[#C86428]" />
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenOrgModal}
+                  title="Join or create another org"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#3B4352] bg-[#1C2028] text-[#B8C0CC] hover:border-[#9DA938] hover:text-[#9DA938]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!canManageActiveOrg}
+                  onClick={onOpenOrgAdminModal}
+                  aria-label="Org Settings"
+                  title={
+                    canManageActiveOrg
+                      ? 'Org Settings (members, invite link, Discord webhook)'
+                      : 'Only the Org Founder or Org Admins can manage this org'
+                  }
+                  className={`flex h-6 w-6 items-center justify-center rounded-[2px] border transition ${
+                    canManageActiveOrg
+                      ? 'border-[#C86428]/50 bg-[#C86428]/15 text-[#F2A679] hover:border-[#C86428]'
+                      : 'cursor-not-allowed border-[#2C3340] text-[#525D70] opacity-50'
+                  }`}
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {authUser && !authUser.banned && memberOrgs.length === 0 && (
+              <button
+                type="button"
+                onClick={onOpenOrgModal}
+                className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
+              >
+                <Building2 className="h-3 w-3" />
+                <span>Select Org</span>
+              </button>
             )}
 
             {/* Notifications Bell */}
