@@ -1,6 +1,6 @@
 import { ExternalLink, Sparkles, X } from 'lucide-react';
 
-export const APP_VERSION = 'v2.0';
+export const APP_VERSION = 'v2.1';
 export const GITHUB_REPO_URL = 'https://github.com/Wayfinder-Intel/OrgForge';
 
 interface ChangelogEntry {
@@ -10,6 +10,16 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v2.1',
+    date: 'Dec 2026',
+    items: [
+      'Launched OrgForge Suite Hub (/) — modular home and launcher page with wireframe schematic cards and live per-org activity telemetry (active orders, ready pickups, org blueprints, upcoming ops & crew counts).',
+      'Moved Production Center to /production and unified the shared ORGFORGE // MODULE ▾ switcher across Hub, Production Center, and Ops Planner (clicking OrgForge returns to the Hub).',
+      'Preserved returnTo routes across Discord OAuth sign-in so logging in from /production or /planner?event=... returns directly to that tool.',
+      'Standardized header layout across all pages: org selector & settings now sit consistently on the right beside notifications, and narrower windows drop section tabs cleanly below the banner.',
+    ],
+  },
   {
     version: 'v2.0',
     date: 'Dec 2026',

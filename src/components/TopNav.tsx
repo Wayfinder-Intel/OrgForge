@@ -23,6 +23,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
+import { APP_VERSION } from './AboutModal';
 import { SuiteSwitcherDropdown } from '../suite/SuiteSwitcherDropdown';
 import type { DashboardMode, OrgSummary, OrgUser, UserNotification } from '../types/ops';
 import type { StoreBackendMode } from '../data/wixStore';
@@ -192,7 +193,7 @@ export function TopNav({
                     title="About OrgForge & Changelog"
                     className="rounded-[2px] border border-[#D86E58]/40 bg-[#D86E58]/10 px-1 py-px text-[#F2A679] transition hover:border-[#9DA938] hover:bg-[#9DA938]/20 hover:text-[#DCE67A]"
                   >
-                    OF-V2.0
+                    OF-{APP_VERSION.toUpperCase()}
                   </button>
                 </span>
                 <span className="text-[#525D70]">·</span>
@@ -253,11 +254,11 @@ export function TopNav({
               )}
             </div>
 
-            {/* Inline Section Tabs (mirrors Ops Planner's single cohesive header bar) */}
+            {/* Inline Section Tabs (mirrors Ops Planner's single cohesive header bar on wide screens) */}
             {!user?.banned && (
               <nav
                 aria-label="OrgForge Sections"
-                className="hidden items-center gap-1.5 border-l border-[#3B4352]/60 pl-3.5 xl:flex"
+                className="hidden items-center gap-1.5 border-l border-[#3B4352]/60 pl-3.5 min-[1640px]:flex"
               >
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
@@ -579,11 +580,11 @@ export function TopNav({
           </div>
         </div>
 
-        {/* Compact fallback nav row on narrower screens (<xl) */}
+        {/* Compact fallback nav row below the header bar whenever the window isn't wide enough for inline tabs */}
         {!user?.banned && (
           <nav
             aria-label="OrgForge Sections"
-            className="flex flex-wrap items-center gap-1.5 border-t border-[#3B4352]/50 py-1.5 xl:hidden"
+            className="flex flex-wrap items-center gap-1.5 border-t border-[#3B4352]/50 py-1.5 min-[1640px]:hidden"
           >
             {tabs.map((tab) => {
               const Icon = tab.icon;

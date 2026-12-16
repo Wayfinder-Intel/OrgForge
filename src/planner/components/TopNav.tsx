@@ -14,6 +14,7 @@ import {
   User,
   Wrench,
 } from 'lucide-react';
+import { APP_VERSION } from '../../components/AboutModal';
 import { SuiteSwitcherDropdown } from '../../suite/SuiteSwitcherDropdown';
 import type { OrgSummary, OrgUser } from '../../types/ops';
 import type { PlannerNotification, PlannerTab, PlannerUser } from '../types/planner';
@@ -117,7 +118,7 @@ export function TopNav({
                     title="About OrgForge & Changelog"
                     className="rounded-[2px] border border-[#D86E58]/40 bg-[#D86E58]/10 px-1 py-px text-[#F2A679] transition hover:border-[#9DA938] hover:bg-[#9DA938]/20 hover:text-[#DCE67A]"
                   >
-                    OF-V2.0
+                    OF-{APP_VERSION.toUpperCase()}
                   </button>
                 </span>
                 <span className="text-[#525D70]">·</span>
@@ -179,8 +180,8 @@ export function TopNav({
               )}
             </div>
 
-            {/* Inline Primary Mode Tabs */}
-            <nav className="hidden items-center gap-1.5 border-l border-[#3B4352]/60 pl-3.5 md:flex">
+            {/* Inline Primary Mode Tabs (on wide screens; drops below banner on narrower windows) */}
+            <nav className="hidden items-center gap-1.5 border-l border-[#3B4352]/60 pl-3.5 xl:flex">
               <button
                 type="button"
                 onClick={() => onChangeTab('events')}
@@ -455,8 +456,8 @@ export function TopNav({
           </div>
         </div>
 
-        {/* Mobile-only compact nav bar */}
-        <nav className="flex items-center gap-1.5 border-t border-[#2A303B]/80 py-1.5 md:hidden">
+        {/* Compact nav row below the header bar on narrower windows */}
+        <nav className="flex items-center gap-1.5 border-t border-[#2A303B]/80 py-1.5 xl:hidden">
           <button
             type="button"
             onClick={() => onChangeTab('events')}
