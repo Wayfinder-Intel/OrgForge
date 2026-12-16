@@ -22,7 +22,8 @@ export type ShipRoleTag =
   | 'Support'
   | 'Fighter'
   | 'Snub'
-  | 'Vehicle';
+  | 'Vehicle'
+  | 'Hoverbike';
 
 export const ALL_OP_TYPES: OpType[] = [
   'Mining',
@@ -48,6 +49,7 @@ export const ALL_SHIP_ROLE_TAGS: ShipRoleTag[] = [
   'Fighter',
   'Snub',
   'Vehicle',
+  'Hoverbike',
 ];
 
 export type TeamType =

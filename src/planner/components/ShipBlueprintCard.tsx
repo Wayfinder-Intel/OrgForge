@@ -63,13 +63,22 @@ interface PositionedPin {
 }
 
 /**
- * 4-tier ship visual scale hierarchy:
- * Capital (largest) > Middle (MOLE/Industrial/Freighter/Gunship/Support) > Fighter > Snub (smallest)
- * When embarked/assigned to a carrier hangar, ships step down one full size tier!
+ * 6-tier ship & vehicle visual scale hierarchy:
+ * Capital > Middle Ship > Fighter > Snub > Ground Vehicle > Hoverbike (smallest)
+ * Note: Hoverbike, Vehicle, and Snub are checked BEFORE general role tags (Miner/Medical/Gunship)
+ * so ground vehicles (Ursa Medivac, ROC, Nova Tank) always render smaller than ships, and
+ * hoverbikes (Pulse, Dragonfly) render smaller again!
+ * When embarked/assigned to a carrier hangar, craft step down one tier smaller.
  */
 export function getShipVisualScale(roleTags: ShipRoleTag[], isEmbarked = false): number {
-  let tier: 'capital' | 'middle' | 'fighter' | 'snub' = 'middle';
-  if (roleTags.includes('Capital')) {
+  let tier: 'capital' | 'middle' | 'fighter' | 'snub' | 'vehicle' | 'hoverbike' = 'middle';
+  if (roleTags.includes('Hoverbike')) {
+    tier = 'hoverbike';
+  } else if (roleTags.includes('Vehicle')) {
+    tier = 'vehicle';
+  } else if (roleTags.includes('Snub')) {
+    tier = 'snub';
+  } else if (roleTags.includes('Capital')) {
     tier = 'capital';
   } else if (
     roleTags.includes('Gunship') ||
@@ -83,22 +92,24 @@ export function getShipVisualScale(roleTags: ShipRoleTag[], isEmbarked = false):
     tier = 'middle';
   } else if (roleTags.includes('Fighter')) {
     tier = 'fighter';
-  } else if (roleTags.includes('Snub') || roleTags.includes('Vehicle')) {
-    tier = 'snub';
   }
 
   if (!isEmbarked) {
     if (tier === 'capital') return 1.45;
     if (tier === 'middle') return 1.0;
-    if (tier === 'fighter') return 0.7;
-    return 0.5;
+    if (tier === 'fighter') return 0.72;
+    if (tier === 'snub') return 0.56;
+    if (tier === 'vehicle') return 0.48;
+    return 0.38; // hoverbike
   }
 
-  // Embarked in a carrier hangar: step one tier smaller (Fighters go smaller again!)
+  // Embarked in a carrier hangar: step smaller again
   if (tier === 'capital') return 1.0;
   if (tier === 'middle') return 0.7;
-  if (tier === 'fighter') return 0.5;
-  return 0.38;
+  if (tier === 'fighter') return 0.52;
+  if (tier === 'snub') return 0.42;
+  if (tier === 'vehicle') return 0.36;
+  return 0.3; // hoverbike
 }
 
 export function getShipHullDimensions(
