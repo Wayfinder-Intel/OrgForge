@@ -52,10 +52,10 @@ const TOUR_SEEN_KEY = 'orgforge_planner_tour_seen_v1';
 const USE_LIVE_API = import.meta.env.VITE_USE_NETLIFY_API === 'true';
 
 interface PlannerAppProps {
-  onSwitchToProduction: () => void;
+  onNavigate: (path: string) => void;
 }
 
-export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
+export function PlannerApp({ onNavigate }: PlannerAppProps) {
   const [state, setState] = useState<PlannerState>(() => loadPlannerState());
   const [activeTab, setActiveTab] = useState<PlannerTab>('events');
   const [currentUserId, setCurrentUserId] = useState<string>(DEMO_USERS[0].id);
@@ -375,7 +375,7 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
             </p>
             <div className="flex flex-col gap-2 pt-2">
               <a
-                href="/api/auth/discord"
+                href={`/api/auth/discord?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`}
                 className="ref-btn-olive font-mono-tech inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs uppercase"
               >
                 <LogIn className="h-4 w-4" />
@@ -383,10 +383,10 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
               </a>
               <button
                 type="button"
-                onClick={onSwitchToProduction}
+                onClick={() => onNavigate('/')}
                 className="ref-btn-steel font-mono-tech px-4 py-2 text-[10px] uppercase"
               >
-                Back to Production Center
+                Back to OrgForge Hub
               </button>
             </div>
           </div>
@@ -408,7 +408,7 @@ export function PlannerApp({ onSwitchToProduction }: PlannerAppProps) {
         demoUsers={allUsers}
         architectUserIds={state.architectUserIds}
         isLiveMode={USE_LIVE_API}
-        onSwitchToProduction={onSwitchToProduction}
+        onNavigate={onNavigate}
         onSwitchUser={handleSwitchUser}
         onSwitchOrg={(id) => void handleSwitchOrg(id)}
         onOpenOrgModal={() => setOrgModalOpen(true)}

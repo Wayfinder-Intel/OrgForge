@@ -5,9 +5,6 @@ import {
   CalendarRange,
   CheckCheck,
   ChevronDown,
-  ExternalLink,
-  Hammer,
-  LayoutGrid,
   LogIn,
   LogOut,
   Plus,
@@ -17,6 +14,7 @@ import {
   User,
   Wrench,
 } from 'lucide-react';
+import { SuiteSwitcherDropdown } from '../../suite/SuiteSwitcherDropdown';
 import type { OrgSummary, OrgUser } from '../../types/ops';
 import type { PlannerNotification, PlannerTab, PlannerUser } from '../types/planner';
 
@@ -31,7 +29,7 @@ interface TopNavProps {
   demoUsers: PlannerUser[];
   architectUserIds: string[];
   isLiveMode?: boolean;
-  onSwitchToProduction?: () => void;
+  onNavigate?: (path: string) => void;
   onSwitchUser: (userId: string) => void;
   onSwitchOrg: (orgId: string) => void;
   onOpenOrgModal: () => void;
@@ -61,7 +59,7 @@ export function TopNav({
   demoUsers,
   architectUserIds,
   isLiveMode = false,
-  onSwitchToProduction,
+  onNavigate,
   onSwitchUser,
   onSwitchOrg,
   onOpenOrgModal,
@@ -101,10 +99,6 @@ export function TopNav({
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
   }, [notifOpen, suiteOpen]);
-
-  const prodUrl =
-    import.meta.env.VITE_ORGFORGE_PRODUCTION_URL ||
-    (import.meta.env.DEV ? 'http://localhost:5176/' : 'https://zingy-baklava-9d0342.netlify.app/');
 
   return (
     <header className="ref-header-bg sticky top-0 z-40 border-b border-[#3B4352]/70 backdrop-blur-md">
@@ -151,9 +145,14 @@ export function TopNav({
               </div>
 
               <div className="flex items-baseline gap-2">
-                <h1 className="font-display text-xl font-semibold tracking-[0.14em] text-[#ECEEF2] uppercase sm:text-2xl">
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('/')}
+                  title="Return to OrgForge Hub"
+                  className="font-display text-xl font-semibold tracking-[0.14em] text-[#ECEEF2] uppercase transition hover:text-[#DCE67A] sm:text-2xl"
+                >
                   OrgForge
-                </h1>
+                </button>
                 <button
                   type="button"
                   onClick={() => setSuiteOpen((o) => !o)}
@@ -166,82 +165,17 @@ export function TopNav({
               </div>
 
               {suiteOpen && (
-                <div className="ref-panel absolute top-full left-0 z-50 mt-2 w-64 overflow-hidden shadow-2xl">
-                  <div className="ref-strip">
-                    <span>// SWITCH ORGFORGE TOOL</span>
-                  </div>
-                  <div className="divide-y divide-[#262C36] bg-[#14161B]">
-                    <div className="flex items-center justify-between bg-[#1D2027]/80 px-3 py-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <CalendarRange className="h-4 w-4 text-[#9DA938]" />
-                        <div>
-                          <div className="font-display text-xs font-semibold tracking-wider text-[#ECEEF2] uppercase">
-                            Ops Planner
-                          </div>
-                          <div className="font-mono-tech text-[9px] text-[#9DA938]">
-                            ACTIVE MODULE
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {onSwitchToProduction ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSuiteOpen(false);
-                          onSwitchToProduction();
-                        }}
-                        className="flex w-full items-center justify-between px-3 py-2.5 text-left transition hover:bg-[#1D2027]"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <Hammer className="h-4 w-4 text-[#C86428]" />
-                          <div>
-                            <div className="font-display text-xs font-semibold tracking-wider text-[#E6E8EC] uppercase">
-                              Production Center
-                            </div>
-                            <div className="font-mono-tech text-[9px] text-[#8B929E]">
-                              Blueprints, orders &amp; mining bills
-                            </div>
-                          </div>
-                        </div>
-                      </button>
-                    ) : (
-                      <a
-                        href={prodUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() => setSuiteOpen(false)}
-                        className="flex items-center justify-between px-3 py-2.5 transition hover:bg-[#1D2027]"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <Hammer className="h-4 w-4 text-[#C86428]" />
-                          <div>
-                            <div className="font-display text-xs font-semibold tracking-wider text-[#E6E8EC] uppercase">
-                              Production Center
-                            </div>
-                            <div className="font-mono-tech text-[9px] text-[#8B929E]">
-                              Blueprints, orders &amp; mining bills
-                            </div>
-                          </div>
-                        </div>
-                        <ExternalLink className="h-3.5 w-3.5 text-[#6E7685]" />
-                      </a>
-                    )}
-
-                    <div className="flex items-center gap-2.5 px-3 py-2 opacity-50">
-                      <LayoutGrid className="h-4 w-4 text-[#6E7685]" />
-                      <div>
-                        <div className="font-display text-xs font-semibold tracking-wider text-[#8B929E] uppercase">
-                          OrgForge Hub
-                        </div>
-                        <div className="font-mono-tech text-[9px] text-[#6E7685]">
-                          Launcher home (coming soon)
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <SuiteSwitcherDropdown
+                  activeToolId="planner"
+                  onNavigate={(path) => {
+                    if (onNavigate) {
+                      onNavigate(path);
+                    } else {
+                      window.location.href = path;
+                    }
+                  }}
+                  onClose={() => setSuiteOpen(false)}
+                />
               )}
             </div>
 

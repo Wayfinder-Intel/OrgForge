@@ -65,7 +65,7 @@ import type {
   WishlistEntry,
 } from './types/ops';
 
-export function App({ onSwitchToPlanner }: { onSwitchToPlanner?: () => void } = {}) {
+export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}) {
   const [mode, setMode] = useState<DashboardMode>('orders');
   const [session, setSession] = useState<AuthSession>({
     user: null,
@@ -480,7 +480,7 @@ export function App({ onSwitchToPlanner }: { onSwitchToPlanner?: () => void } = 
         onOpenSignInModal={() => setSignInModalOpen(true)}
         onOpenAboutModal={() => setAboutModalOpen(true)}
         onStartTour={() => handleTourStepChange(0)}
-        onSwitchToPlanner={onSwitchToPlanner}
+        onNavigate={onNavigate}
         tourSeen={tourSeen}
         highlightedTab={
           tourStepIndex !== null ? TUTORIAL_STEPS[tourStepIndex]?.mode ?? null : null

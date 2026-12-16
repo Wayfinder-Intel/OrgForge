@@ -3,6 +3,15 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { PlannerApp } from './planner/PlannerApp';
+import { HubPage } from './suite/HubPage';
+
+type ActiveRoute = 'hub' | 'production' | 'planner';
+
+function resolveRoute(pathname: string): ActiveRoute {
+  if (pathname.startsWith('/planner')) return 'planner';
+  if (pathname.startsWith('/production')) return 'production';
+  return 'hub';
+}
 
 function OrgForgeRouter() {
   const [pathname, setPathname] = useState<string>(() => window.location.pathname);
@@ -17,20 +26,31 @@ function OrgForgeRouter() {
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
       setPathname(nextPath);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
   };
 
-  const isPlanner = pathname.startsWith('/planner');
+  const activeRoute = resolveRoute(pathname);
 
   useEffect(() => {
-    document.title = isPlanner ? 'OrgForge // Ops Planner' : 'OrgForge // Production Center';
-  }, [isPlanner]);
+    if (activeRoute === 'planner') {
+      document.title = 'OrgForge // Ops Planner';
+    } else if (activeRoute === 'production') {
+      document.title = 'OrgForge // Production Center';
+    } else {
+      document.title = 'OrgForge // Suite Hub';
+    }
+  }, [activeRoute]);
 
-  if (isPlanner) {
-    return <PlannerApp onSwitchToProduction={() => navigate('/')} />;
+  if (activeRoute === 'planner') {
+    return <PlannerApp onNavigate={navigate} />;
   }
 
-  return <App onSwitchToPlanner={() => navigate('/planner')} />;
+  if (activeRoute === 'production') {
+    return <App onNavigate={navigate} />;
+  }
+
+  return <HubPage onNavigate={navigate} />;
 }
 
 createRoot(document.getElementById('root')!).render(

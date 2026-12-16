@@ -18,6 +18,9 @@ export default async function handler(req: Request): Promise<Response> {
   const origin = getRequestOrigin(req);
   const reqUrl = new URL(req.url);
   const pendingInvite = (reqUrl.searchParams.get('invite') || '').trim();
+  const rawReturnTo = (reqUrl.searchParams.get('returnTo') || '').trim();
+  const safeReturnTo =
+    rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : '';
   const redirectUri = `${origin}/api/auth/callback`;
   const state = crypto.randomBytes(16).toString('hex');
 
@@ -43,6 +46,15 @@ export default async function handler(req: Request): Promise<Response> {
     headers.append(
       'Set-Cookie',
       buildCookieHeader('orgforge_pending_invite', pendingInvite, {
+        maxAge: 600,
+        isHttps,
+      }),
+    );
+  }
+  if (safeReturnTo) {
+    headers.append(
+      'Set-Cookie',
+      buildCookieHeader('orgforge_return_to', safeReturnTo, {
         maxAge: 600,
         isHttps,
       }),

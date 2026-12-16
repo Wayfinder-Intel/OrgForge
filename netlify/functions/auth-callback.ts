@@ -126,15 +126,18 @@ export default async function handler(req: Request): Promise<Response> {
       avatarUrl,
     });
 
+    const rawReturnTo = (cookies['orgforge_return_to'] || '').trim();
+    const safeReturnTo =
+      rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : '/';
+    const redirectBase = new URL(safeReturnTo, origin);
+    if (joinedOrgName) {
+      redirectBase.searchParams.set('joinedOrg', joinedOrgName);
+    } else if (pendingInvite) {
+      redirectBase.searchParams.set('invite', pendingInvite);
+    }
+
     const headers = new Headers();
-    headers.set(
-      'Location',
-      joinedOrgName
-        ? `/?joinedOrg=${encodeURIComponent(joinedOrgName)}`
-        : pendingInvite
-          ? `/?invite=${encodeURIComponent(pendingInvite)}`
-          : '/',
-    );
+    headers.set('Location', redirectBase.pathname + redirectBase.search + redirectBase.hash);
     headers.append(
       'Set-Cookie',
       buildCookieHeader(SESSION_COOKIE_NAME, sessionToken, {
@@ -150,6 +153,12 @@ export default async function handler(req: Request): Promise<Response> {
       headers.append(
         'Set-Cookie',
         buildCookieHeader('orgforge_pending_invite', '', { maxAge: 0, isHttps }),
+      );
+    }
+    if (rawReturnTo) {
+      headers.append(
+        'Set-Cookie',
+        buildCookieHeader('orgforge_return_to', '', { maxAge: 0, isHttps }),
       );
     }
 

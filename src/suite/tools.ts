@@ -1,0 +1,110 @@
+export type ToolAccent = 'olive' | 'orange' | 'steel';
+
+export type ToolIconName = 'hammer' | 'calendar-range';
+
+export interface OrgForgeTool {
+  id: 'production' | 'planner';
+  code: string;
+  moduleTag: string;
+  name: string;
+  path: string;
+  accent: ToolAccent;
+  icon: ToolIconName;
+  shortDescription: string;
+  tagline: string;
+  highlights: string[];
+  wireframeSrc: string;
+  wireframeAlt: string;
+  ctaLabel: string;
+}
+
+export interface ToolTelemetryStat {
+  label: string;
+  value: string;
+  tone?: 'olive' | 'orange' | 'neutral';
+}
+
+export interface ToolTelemetry {
+  headline?: string;
+  stats: ToolTelemetryStat[];
+}
+
+export const ORGFORGE_TOOLS: OrgForgeTool[] = [
+  {
+    id: 'production',
+    code: 'MOD-01',
+    moduleTag: 'INDUSTRIAL LOGISTICS',
+    name: 'Production Center',
+    path: '/production',
+    accent: 'olive',
+    icon: 'hammer',
+    shortDescription: 'Blueprints, orders & mining bills',
+    tagline:
+      'Coordinate org crafting with pooled item orders, shared blueprint tracking, and order queue resource list.',
+    highlights: [
+      'Item orders move step by step from Queued → Claimed → Crafted → Delivered',
+      'Shared blueprint catalog, wishlist unlock alerts & crafter rank badges',
+      'Discord integration for order alerts and updates',
+    ],
+    wireframeSrc: '/wireframes/fabricator.png',
+    wireframeAlt: 'Star Citizen fabricator schematic wireframe',
+    ctaLabel: 'Open Production Center',
+  },
+  {
+    id: 'planner',
+    code: 'MOD-02',
+    moduleTag: 'TACTICAL OPERATIONS',
+    name: 'Ops Planner',
+    path: '/planner',
+    accent: 'orange',
+    icon: 'calendar-range',
+    shortDescription: 'Events, fleet tableau & crew signups',
+    tagline:
+      'Plan multi-ship org operations on an interactive wireframe fleet field with live crew station signups and Discord briefings.',
+    highlights: [
+      'Zoomable tactical fleet field with class-scaled ship & vehicle wireframes',
+      'Interactive station pins, carrier hangar docking & standalone squad buckets',
+      'RSVP tracking, Discord integration, target readiness checks & shareable PNG Op Manifests',
+    ],
+    wireframeSrc: '/wireframes/carrack.png',
+    wireframeAlt: 'Anvil Carrack fleet schematic wireframe',
+    ctaLabel: 'Open Ops Planner',
+  },
+];
+
+export const TOOL_ACCENT_STYLES: Record<
+  ToolAccent,
+  {
+    hatchClass: string;
+    iconTextClass: string;
+    badgeClass: string;
+    borderHoverClass: string;
+    buttonClass: string;
+    dotClass: string;
+  }
+> = {
+  olive: {
+    hatchClass: 'ref-hatch-olive',
+    iconTextClass: 'text-[#9DA938]',
+    badgeClass: 'border-[#9DA938]/50 bg-[#9DA938]/12 text-[#DCE67A]',
+    borderHoverClass: 'hover:border-[#9DA938]/70',
+    buttonClass: 'ref-btn-olive',
+    dotClass: 'bg-[#9DA938]',
+  },
+  orange: {
+    hatchClass: 'ref-hatch-orange',
+    iconTextClass: 'text-[#C86428]',
+    badgeClass: 'border-[#C86428]/50 bg-[#C86428]/12 text-[#F2A679]',
+    borderHoverClass: 'hover:border-[#C86428]/70',
+    buttonClass: 'ref-btn-orange',
+    dotClass: 'bg-[#C86428]',
+  },
+  steel: {
+    hatchClass: 'ref-hatch-steel',
+    iconTextClass: 'text-[#89A7C7]',
+    badgeClass: 'border-[#525D70]/60 bg-[#3B4352]/25 text-[#D2DCE8]',
+    borderHoverClass: 'hover:border-[#89A7C7]/70',
+    buttonClass: 'ref-btn-steel',
+    dotClass: 'bg-[#89A7C7]',
+  },
+};
