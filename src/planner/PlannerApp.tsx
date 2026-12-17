@@ -46,9 +46,12 @@ import { TopNav } from './components/TopNav';
 import { EventsTab } from './components/EventsTab';
 import { AdminShipEditorTab } from './components/AdminShipEditorTab';
 import { EventCreateModal } from './components/EventCreateModal';
+import { PastOpCleanupModal } from './components/PastOpCleanupModal';
 import { TourOverlay } from './components/TourOverlay';
+import { getHostOverdueOps } from './utils/opTiming';
 
 const TOUR_SEEN_KEY = 'orgforge_planner_tour_seen_v1';
+const CLEANUP_DISMISSED_KEY = 'orgforge_planner_cleanup_dismissed_v1';
 const USE_LIVE_API = import.meta.env.VITE_USE_NETLIFY_API === 'true';
 
 interface PlannerAppProps {
@@ -78,6 +81,16 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<PlannerEvent | null>(null);
+  const [dismissedCleanupIds, setDismissedCleanupIds] = useState<string[]>(() => {
+    try {
+      const raw = window.sessionStorage.getItem(CLEANUP_DISMISSED_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const [tourStepIndex, setTourStepIndex] = useState<number | null>(null);
   const [tourSeen, setTourSeen] = useState<boolean>(() => {
     try {
@@ -667,6 +680,47 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
           }}
         />
       )}
+
+      {!loadingLive &&
+        !authRequired &&
+        !createModalOpen &&
+        !editingEvent &&
+        tourStepIndex === null && (() => {
+          const overdueHostOps = getHostOverdueOps(
+            state.events,
+            currentUser,
+            new Set(dismissedCleanupIds),
+          );
+          if (overdueHostOps.length === 0) return null;
+          const persistDismissed = (idsToAdd: string[]) => {
+            setDismissedCleanupIds((prev) => {
+              const next = Array.from(new Set([...prev, ...idsToAdd]));
+              try {
+                window.sessionStorage.setItem(CLEANUP_DISMISSED_KEY, JSON.stringify(next));
+              } catch {
+                // Ignore sessionStorage unavailability
+              }
+              return next;
+            });
+          };
+          return (
+            <PastOpCleanupModal
+              events={overdueHostOps}
+              onDelete={(deletedId, notifyAll) => {
+                setState((prev) => {
+                  const next = deleteEvent(prev, deletedId, currentUser.username, notifyAll);
+                  if (selectedEventId === deletedId) {
+                    setSelectedEventId(next.events[0]?.id ?? '');
+                  }
+                  return next;
+                });
+                void postPlannerAction({ action: 'deleteEvent', eventId: deletedId, notifyAll });
+              }}
+              onKeep={(eventId) => persistDismissed([eventId])}
+              onDismissAll={() => persistDismissed(overdueHostOps.map((e) => e.id))}
+            />
+          );
+        })()}
 
       {tourStepIndex !== null && (
         <TourOverlay

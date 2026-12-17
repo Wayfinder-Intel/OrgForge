@@ -131,18 +131,18 @@
   );
 }
 
-/* Signature SC Refinery outlined burnt-orange selector box */
+/* Toned-down steel-framed selector box with subtle warm hover accent */
 .ref-selector {
-  background-color: #131519;
-  border: 1px solid #c86428;
+  background-color: #14161b;
+  border: 1px solid rgba(90, 101, 119, 0.55);
   border-radius: 2px;
   color: #e6e8ec;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .ref-selector:hover {
-  border-color: #e57a39;
-  background-color: #191b20;
+  border-color: rgba(200, 100, 40, 0.55);
+  background-color: #191c22;
 }
 
 /* Recessed matte input */

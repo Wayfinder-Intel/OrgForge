@@ -296,7 +296,7 @@ export function TopNav({
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-0.5 h-3.5 w-3.5 text-[#C86428]" />
+                  <ChevronDown className="pointer-events-none absolute right-0.5 h-3.5 w-3.5 text-[#8B929E]" />
                 </div>
                 <button
                   type="button"

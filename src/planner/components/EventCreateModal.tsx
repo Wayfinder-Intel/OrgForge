@@ -9,6 +9,7 @@ import {
   type TargetRequirement,
 } from '../types/planner';
 import { uid, type EventFormInput } from '../data/plannerStore';
+import { isOpPastDue } from '../utils/opTiming';
 
 interface EventCreateModalProps {
   /** If provided, modal operates in Edit Event mode */
@@ -33,8 +34,9 @@ export function EventCreateModal({
   onDelete,
 }: EventCreateModalProps) {
   const isEditing = Boolean(initialEvent);
+  const isPastDue = initialEvent ? isOpPastDue(initialEvent) : false;
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [deleteNotifyAll, setDeleteNotifyAll] = useState(true);
+  const [deleteNotifyAll, setDeleteNotifyAll] = useState(!isPastDue);
 
   const [title, setTitle] = useState(initialEvent?.title ?? '');
   const [opType, setOpType] = useState<OpType>(initialEvent?.opType ?? 'PVP');
@@ -336,9 +338,16 @@ export function EventCreateModal({
                   </div>
 
                   <div className="flex items-center justify-between gap-3 rounded-[2px] border border-[#3B2528] bg-[#140E10] px-3 py-2">
-                    <span className="font-mono-tech text-[10px] text-[#D3D8E0] uppercase">
-                      Ping all signed-up users &amp; Discord
-                    </span>
+                    <div>
+                      <span className="font-mono-tech block text-[10px] text-[#D3D8E0] uppercase">
+                        Ping all signed-up users &amp; Discord
+                      </span>
+                      {isPastDue && (
+                        <span className="font-mono-tech block text-[9px] text-[#8B929E]">
+                          Defaulted OFF — op is past its scheduled time
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       role="switch"
