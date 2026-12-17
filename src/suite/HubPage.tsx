@@ -2,9 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   ArrowRight,
+  Bell,
+  Bookmark,
+  BookmarkCheck,
   Building2,
+  CheckCheck,
   CheckCircle2,
   ChevronDown,
+  Hammer,
+  Hand,
   Link2,
   Loader2,
   LogIn,
@@ -12,7 +18,10 @@ import {
   Plus,
   Settings,
   ShieldBan,
+  ThumbsUp,
+  Trash2,
   User,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { AboutModal, APP_VERSION } from '../components/AboutModal';
@@ -20,12 +29,14 @@ import { AuthOrgGate } from '../components/AuthOrgGate';
 import { OrgAdminModal } from '../components/OrgAdminModal';
 import { OrgsDirectoryModal } from '../components/OrgsDirectoryModal';
 import {
+  clearNotifications,
   createOrg,
   getAuthSession,
   getStoreMode,
   joinOrg,
   joinOrgByInvite,
   logoutSession,
+  markNotificationsRead,
   registerUser,
   setLocalIsAdmin,
   switchOrg,
@@ -34,6 +45,17 @@ import type { AuthSession } from '../types/ops';
 import { fetchHubTelemetry } from './hubTelemetry';
 import { SuiteSwitcherDropdown, ToolIcon } from './SuiteSwitcherDropdown';
 import { ORGFORGE_TOOLS, TOOL_ACCENT_STYLES, type OrgForgeTool, type ToolTelemetry } from './tools';
+
+function formatRelativeTime(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'Just now';
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
 
 interface HubPageProps {
   onNavigate: (path: string) => void;
@@ -223,6 +245,8 @@ export function HubPage({ onNavigate }: HubPageProps) {
 
   const [suiteOpen, setSuiteOpen] = useState(false);
   const suiteRef = useRef<HTMLDivElement | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
 
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [orgAdminModalOpen, setOrgAdminModalOpen] = useState(false);
@@ -297,15 +321,18 @@ export function HubPage({ onNavigate }: HubPageProps) {
   }, [refreshSession]);
 
   useEffect(() => {
-    if (!suiteOpen) return;
+    if (!suiteOpen && !notifOpen) return;
     const onOutside = (e: MouseEvent) => {
-      if (suiteRef.current && !suiteRef.current.contains(e.target as Node)) {
+      if (suiteOpen && suiteRef.current && !suiteRef.current.contains(e.target as Node)) {
         setSuiteOpen(false);
+      }
+      if (notifOpen && notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
       }
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [suiteOpen]);
+  }, [suiteOpen, notifOpen]);
 
   // Fetch live org telemetry for each tool when signed in with an active org
   useEffect(() => {
@@ -395,8 +422,26 @@ export function HubPage({ onNavigate }: HubPageProps) {
   async function handleLogout() {
     await logoutSession();
     setTelemetryByTool({});
+    setNotifOpen(false);
     await refreshSession();
   }
+
+  async function handleMarkNotificationsRead(ids?: string[]) {
+    const updated = await markNotificationsRead(ids);
+    setSession((prev) =>
+      prev.user ? { ...prev, user: { ...prev.user, notifications: updated } } : prev,
+    );
+  }
+
+  async function handleClearNotifications() {
+    await clearNotifications();
+    setSession((prev) =>
+      prev.user ? { ...prev, user: { ...prev.user, notifications: [] } } : prev,
+    );
+  }
+
+  const notifications = session.user?.notifications ?? [];
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   const discordLoginHref = pendingInviteCode
     ? `/api/auth/discord?invite=${encodeURIComponent(pendingInviteCode)}`
@@ -520,6 +565,134 @@ export function HubPage({ onNavigate }: HubPageProps) {
                 <Building2 className="h-3 w-3" />
                 <span>Select Org</span>
               </button>
+            )}
+
+            {/* Notifications Bell */}
+            {session.user && !session.user.banned && (
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((v) => !v)}
+                  aria-label={
+                    unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'
+                  }
+                  title="Notifications"
+                  className={`relative inline-flex h-8 w-8 items-center justify-center rounded-[2px] border transition ${
+                    notifOpen
+                      ? 'border-[#9DA938] bg-[#9DA938] text-[#121316]'
+                      : unreadCount > 0
+                        ? 'border-[#C86428] bg-[#C86428]/20 text-[#F2A679]'
+                        : 'border-[#3B4352] bg-[#1C2028] text-[#B8C0CC] hover:border-[#9DA938]'
+                  }`}
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  {unreadCount > 0 && (
+                    <span className="font-mono-tech absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-[2px] bg-[#9DA938] px-1 text-[9px] font-bold text-[#121316]">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="ref-panel absolute right-0 z-50 mt-2 w-80 overflow-hidden shadow-2xl sm:w-96">
+                    <div className="ref-strip">
+                      <span>// COMMS LOG</span>
+                      <div className="flex items-center gap-2.5 text-[10px]">
+                        {unreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void handleMarkNotificationsRead()}
+                            className="inline-flex items-center gap-1 text-[#DCE67A] hover:text-white"
+                          >
+                            <CheckCheck className="h-3 w-3" />
+                            <span>READ</span>
+                          </button>
+                        )}
+                        {notifications.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void handleClearNotifications()}
+                            title="Clear all notifications"
+                            className="inline-flex items-center gap-0.5 text-[#B8C0CC] hover:text-rose-300"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>CLR</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="max-h-80 divide-y divide-[#2B323E] overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <div className="font-mono-tech px-4 py-8 text-center text-[11px] text-[#6E7685]">
+                          NO ACTIVE TRANSMISSIONS.
+                        </div>
+                      ) : (
+                        notifications.map((n) => {
+                          const Icon =
+                            n.kind === 'order_claimed'
+                              ? Hand
+                              : n.kind === 'order_crafted'
+                                ? Hammer
+                                : n.kind === 'order_delivered'
+                                  ? CheckCircle2
+                                  : n.kind === 'delivery_confirmed'
+                                    ? ThumbsUp
+                                    : n.kind === 'wishlist_unlocked'
+                                      ? BookmarkCheck
+                                      : n.kind === 'order_wishlisted'
+                                        ? Bookmark
+                                        : UserPlus;
+                          const iconTint =
+                            n.kind === 'order_claimed'
+                              ? 'text-[#C86428]'
+                              : n.kind === 'order_crafted' ||
+                                  n.kind === 'order_delivered' ||
+                                  n.kind === 'delivery_confirmed'
+                                ? 'text-[#9DA938]'
+                                : 'text-[#F2A679]';
+                          return (
+                            <button
+                              key={n.id}
+                              type="button"
+                              onClick={() => {
+                                if (!n.read) void handleMarkNotificationsRead([n.id]);
+                                setNotifOpen(false);
+                                if (n.kind === 'member_joined' && canManageActiveOrg) {
+                                  setOrgAdminModalOpen(true);
+                                } else if (
+                                  n.kind === 'order_claimed' ||
+                                  n.kind === 'order_crafted' ||
+                                  n.kind === 'order_delivered' ||
+                                  n.kind === 'delivery_confirmed' ||
+                                  n.kind === 'wishlist_unlocked' ||
+                                  n.kind === 'order_wishlisted'
+                                ) {
+                                  onNavigate('/production');
+                                }
+                              }}
+                              className={`flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition hover:bg-[#222630] ${
+                                n.read ? 'opacity-60' : 'bg-[#9DA938]/[0.05]'
+                              }`}
+                            >
+                              <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${iconTint}`} />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs leading-snug text-[#E6E8EC]">{n.message}</p>
+                                <span className="font-mono-tech mt-0.5 block text-[10px] text-[#6E7685]">
+                                  {formatRelativeTime(n.createdAt)}
+                                </span>
+                              </div>
+                              {!n.read && (
+                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[#9DA938]" />
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
             {loadingSession ? (
               <span className="font-mono-tech inline-flex items-center gap-1.5 text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
