@@ -1,20 +1,23 @@
 # OrgForge — Project Briefing & Brainstorming Context
 
-> **Instructions for Gemini:** This document describes **OrgForge**, a live web application I built for *Star Citizen* organizations. Use this as full context so we can brainstorm new features, UX improvements, architecture upgrades, community/growth ideas, or v1.2+ roadmap priorities together. Ask clarifying questions when helpful and keep ideas grounded in the current stack (or explicitly flag when an idea would require a backend/infra shift).
+> **Instructions for Gemini:** This document describes **OrgForge**, a live web application suite I built for *Star Citizen* organizations. Use this as full context so we can brainstorm **Tool #3 ideas**, new features, UX improvements, architecture upgrades, or v2.2+ roadmap priorities together. Ask clarifying questions when helpful and keep ideas grounded in the current stack (or explicitly flag when an idea would require a backend/infra shift).
 
 ---
 
 ## 1. Executive Summary
 
-- **App Name:** OrgForge Suite (`sc-crafting-ops`) — **Production Center** (`/`) + **Ops Planner** (`/planner`)
-- **Current Version:** `v2.0` (Dec 2026)
-- **Live Site:** https://zingy-baklava-9d0342.netlify.app/ (Ops Planner: https://zingy-baklava-9d0342.netlify.app/planner)
+- **App Name:** OrgForge Suite (`sc-crafting-ops`)
+- **Current Version:** `v2.1` (Dec 2026)
+- **Live Site:**
+  - **Suite Hub (Home):** https://zingy-baklava-9d0342.netlify.app/
+  - **Production Center:** https://zingy-baklava-9d0342.netlify.app/production
+  - **Ops Planner:** https://zingy-baklava-9d0342.netlify.app/planner
 - **GitHub Repo:** https://github.com/Wayfinder-Intel/OrgForge
-- **What It Is:** A unified multi-org web platform for *Star Citizen* organizations combining **Production Center** (blueprint ownership, crafting orders, wishlists, fair-share queues, and ore/gem mining logistics) and **Ops Planner** (visual fleet planning, interactive wireframe crew signups, carrier hangar docking, squad buckets, and shareable Op Manifest Cards).
-- **Core Value Proposition:**
-  - Members browse 460+ Star Citizen blueprints (with real game-file recipes) and place crafting orders or wishlist missing blueprints.
-  - Crafters scan their local Star Citizen `logbackups` folder in the browser (100% locally, never uploaded) to sync their unlocked blueprints across all their orgs.
-  - Crafters claim queued orders using a fair-share priority queue and get an auto-calculated **Mining Bill** split by High-Q (800+q) and Low-Q (500–800q) ores/gems, complete with Stanton/Pyro/Nyx mining location guides.
+- **What It Is:** A modular, multi-org web operations suite for *Star Citizen* organizations built around a shared Discord login, multi-org workspaces, Discord webhooks, and a cohesive Star Citizen matte refinery-console UI.
+- **Current Modules (2 Live, Designed to Grow):**
+  1. **Suite Hub (`/`)** — Unified launcher home with wireframe module cards, shared org switcher/comms log, and **live per-org activity telemetry** pulled from each module.
+  2. **Production Center (`/production`)** — Pooled org crafting orders, shared blueprint tracking (460+ real game-file blueprints), wishlist unlock alerts, fair-share crafter queues, mining bills, and Discord alerts.
+  3. **Ops Planner (`/planner`)** — Interactive wireframe fleet & mission planner with class-scaled ship/vehicle hulls, station crew signups, carrier hangar docking, standalone squads, 15-minute reminders, past-op host cleanup, and copyable PNG/Discord Op Manifests.
 
 ---
 
@@ -22,13 +25,20 @@
 
 ### Frontend
 - **Framework:** React 19 + TypeScript 5.8 + Vite 6
-- **Styling & Icons:** Tailwind CSS v4 (dark slate/industrial sci-fi UI) + `lucide-react`
-- **Testing:** Vitest 3 (`src/__tests__/ops.test.ts`)
+- **Styling & Icons:** Tailwind CSS v4 (Star Citizen matte refinery-console design system: `#121316` graphite screen, `.ref-panel`, `.ref-strip`, olive `#9DA938` / industrial orange `#C86428` diagonal hatch bars, `Barlow` display + `JetBrains Mono` tech font) + `lucide-react`
+- **Client-Side Suite Router (`src/main.tsx`):**
+  - `/` → `HubPage` (`OrgForge // Suite Hub`)
+  - `/production` → `App` (`OrgForge // Production Center`)
+  - `/planner` → `PlannerApp` (`OrgForge // Ops Planner`)
+- **Extensible Tool Registry (`src/suite/tools.ts`):**
+  - Single `ORGFORGE_TOOLS` registry drives both the Hub launcher grid (auto-adapting from 2-column to 3-column at 3+ tools) and the shared `SuiteSwitcherDropdown` across every page.
+  - Optional per-tool live telemetry hook in `src/suite/hubTelemetry.ts` (`Promise.allSettled` so modules fail independently).
+- **Testing:** Vitest 3 — 30 passing unit tests across `src/__tests__/ops.test.ts` (26 tests) and `src/__tests__/opTiming.test.ts` (4 tests).
 - **Local Preview Mode:** Runs offline with seeded multi-org demo data when `VITE_USE_NETLIFY_API` is unset; connects to Netlify Functions in production.
 
 ### Backend & Auth
-- **Hosting & Serverless API:** Netlify (`netlify.toml` maps `/api/*` → `/.netlify/functions/*`, bundled with `esbuild`).
-- **Authentication:** Discord OAuth2 (`identify` scope only — no guild/email permissions required).
+- **Hosting & Serverless API:** Netlify (`netlify.toml` maps `/api/*` → `/.netlify/functions/*`, SPA fallback `/*` → `/index.html`, bundled with `esbuild`).
+- **Authentication:** Discord OAuth2 (`identify` scope only — no guild/email permissions required). Preserves `returnTo` across OAuth login so signing in from `/production` or `/planner?event=<slug>` returns directly to that page, and supports passwordless `?invite=<code>` auto-join.
 - **Sessions:** Stateless HMAC-SHA256 signed `HttpOnly; SameSite=Lax; Secure` cookies (`orgforge_session`, 30-day TTL).
 - **Password Hashing:** `crypto.scryptSync` with 16-byte random salt and `timingSafeEqual` for org join passwords.
 
@@ -41,104 +51,81 @@
   4. `Miners` — crafter/miner blueprint rosters keyed by `discordId` (global across all orgs a user belongs to).
   5. `CraftingOrders` — org-scoped orders (`orgId`, `blueprintId`, `quantity`, `requesterName/DiscordId`, `note`, `qualityPreference`, `status`, `assignedCrafter/DiscordId`, `pickupLocation`, `crafterNote`, `deliveryConfirmed`, `thumbsUpGiven`).
   6. `BlueprintWishlist` — org-scoped wishlist entries for blueprints nobody in the org owns yet.
-  7. `PlannerShips` — curated ship & vehicle wireframe templates (`shipId`, `name`, `manufacturer`, `roleTags`, `wireframeUrl`, `pins`, `verified`, `defaultCarrierCapacity`, `sourceFile`) + Architect role config (`__config_architects__`).
+  7. `PlannerShips` — 58+ curated ship & vehicle wireframe templates (`shipId`, `name`, `manufacturer`, `roleTags`, `wireframeUrl`, `pins`, `verified`, `defaultCarrierCapacity`, `sourceFile`) + Architect role config (`__config_architects__`).
   8. `PlannerEvents` — scheduled fleet operations (`slug`, `title`, `opType`, `location`, `description`, `startTimeUtc`, `durationMinutes`, `hostUserId`, `hostUsername`, `orgId`, `discordNotify`, `targets`, `attendees`, `ships`, `squads`).
 
 ### API Endpoints (`netlify/functions/`)
 - `/api/auth/discord`, `/api/auth/callback`, `/api/auth/logout`, `/api/auth/me`
 - `/api/orgs` — `create`, `join`, `joinByInvite`, `switch`, `leave`, `manage`, `regenerateInvite`, `kickMember`, `setOrgAdmin`, `transferOwnership`, `updateOrgSettings`, `testWebhook`
 - `/api/ops` — `createOrder`, `deleteOrder`, `claimOrder`, `unclaimOrder`, `updateOrderStatus`, `confirmDelivery`, `addWishlist`, `removeWishlist`, `saveMinerBlueprints`, `removeMinerBlueprint`, `markNotificationsRead`, `clearNotifications`, `syncCatalog`
-- `/api/planner` — `GET` bootstrap (auto-merges 58 curated ship/vehicle wireframes + events + architects), `POST` actions (`createEvent`, `saveEvent`, `deleteEvent`, `saveShip`, `deleteShip`, `grantArchitect`, `revokeArchitect`) + live Org Discord webhook embeds
+- `/api/planner` — `GET` bootstrap (auto-merges curated ship/vehicle wireframes + events + architects), `POST` actions (`createEvent`, `saveEvent`, `deleteEvent`, `saveShip`, `deleteShip`, `grantArchitect`, `revokeArchitect`) + live Org Discord webhook embeds
+- `planner-reminders.ts` — Scheduled Netlify function that pings Discord ~15 minutes before upcoming ops with `discordNotify` enabled
 - `/api/admin` — global site-owner actions (`ADMIN_DISCORD_IDS` gated): `banUsers`, `unbanUsers`, `deleteUsers`, `addUserToOrg`, `removeUserFromOrg`, `deleteOrg`, `resetOrgPassword`, `renameOrg`, `updateBlueprintRecipe`
 
 ---
 
-## 3. Complete Feature Set (Current State — v1.1)
+## 3. Complete Feature Set (Current State — v2.1)
 
-### A. Guest Mode, Discord Auth & Multi-Org Workspaces
-- **Public Browsing:** Signed-out visitors can browse the entire 460+ blueprint catalog and see a 4-step onboarding guide before signing in.
-- **Multi-Org Support:** One Discord account can join multiple orgs via **password** or a **Discord-style passwordless invite link** (`?invite=<code>`), or create their own org.
-- **Data Isolation vs Portability:** Orders, wishlists, and org rosters are strictly isolated per org, while a player's **unlocked blueprints follow their Discord account** across every org they join.
-- **Public Orgs Directory:** Modal showing public org profiles (logo, bio, member count) so players can discover orgs using OrgForge.
+### A. OrgForge Suite Hub (`/`) & Shared Shell
+- **Modular Home / Launcher:** Displays registered tool cards with technical wireframe banners (`fabricator.png`, `carrack.png`), concise feature highlights, and one-click launch into any module.
+- **Live Per-Org Activity Telemetry:** When signed in with an active org, each Hub card displays a live summary strip:
+  - **Production Center:** Active Orders, Ready Pickup, Org Blueprints + status headline.
+  - **Ops Planner:** Upcoming Ops, Next Op Crew, Fleet Ships + next op countdown.
+- **Unified Top Bar Across All Pages:**
+  - Left: `OrgForge` brand (clicks back to `/`), `MODULE ▾` suite switcher dropdown, `OF-V2.1` About/Changelog badge, `ORGS` public directory, and module-specific inline tabs (which drop neatly beneath the banner on narrower viewports).
+  - Right: Consistent toned-down steel Org Selector (`+` join/create, `⚙` Org Settings), Notification Bell (`// COMMS LOG` drawer with `READ`/`CLR`), and User Identity / Sign Out.
+- **Multi-Org Workspaces & Invites:** One Discord account can belong to multiple orgs via password or passwordless `?invite=<code>` link. Orders/wishlists/events are org-scoped while a player's unlocked blueprints follow their Discord account across every org.
 
-### B. Blueprint Catalog & Game Data
-- **460+ Star Citizen Blueprints** grouped into `Components`, `Mining`, `Weapons`, and `FPS / Gear` (Shield Generators, Quantum Drives, Power Plants, Coolers, Radars, Mining Lasers, Ship Weapons, Armor, Backpacks, FPS Weapons, Magazines).
-- **Authentic SC Notation:** Displays ship components in player-standard `Class/Size/Grade` format (e.g., `Mil/1/A`, `Ind/3/B`, `Stl/1/A`, `Civ/2/C`).
-- **Real Game-File Recipes:** Pulled from `StarCitizenWiki/scunpacked-data/master/blueprints.json`, classifying slots into **High-Q (800+q)** performance slots and **Low-Q (500–800q)** structural/frame/casing slots, with an **Admin Recipe Editor** for manual overrides/fixes.
+### B. Module 1 — Production Center (`/production`)
+- **460+ Star Citizen Blueprints:** Grouped into `Components`, `Mining`, `Weapons`, and `FPS / Gear` with custom technical wireframes, authentic SC `Class/Size/Grade` notation (`Mil/1/A`, `Ind/3/B`, `Stl/1/A`, `Civ/2/C`), and real game-file recipes from `scunpacked-data` split into **High-Q (800+q)** and **Low-Q (500–800q)** slots.
+- **Orders & Wishlist:**
+  - Pooled item ordering with "Craftable in Org" filter, Quality Target (`Standard` vs `High-Q (800+q)` default), notes, and Delivery Confirmation + 👍 Thumbs-Up crafter rating.
+  - Wishlist for missing blueprints with "Where to Hunt" guide and automatic unlock alerts (Bell + Discord `@ping`) the moment any crafter syncs a wishlisted blueprint.
+- **Fair-Share Crafter Logbook:** Orders queued with per-order ingredient pills and fair-share priority (`first-in-line` → `low-volume` → `balanced` → `high-volume`) so heavy requesters don't hog crafters.
+- **Crafter Ops & Mining Bill:**
+  - 4-stage pipeline: `Queued` → `Claimed` → `Crafted` (with Pickup Location + Crafter Note + Discord `@ping`) → `Delivered`.
+  - Auto-aggregated Mining Bill split by High-Q vs Low-Q and Ores (`SCU`/`cSCU`) vs Gems (`units`), with Stanton/Pyro/Nyx mineral location popups, local Hangar Bag toggles, and shareable PNG **Op Manifest Cards** & **Pickup Receipt Cards**.
+- **100% Local Browser Game Log Scanner:** Streams the player's Star Citizen `logbackups` folder in 2 MB chunks entirely client-side (zero uploads), diffs "What's New", and highlights org wishlist matches before saving.
+- **6-Tier Crafter Rank Badges:** `New Crafter` → `Apprentice Crafter` → `Journeyman Artisan` → `Master Forger` → `Quartermaster Elite` → `Legendary Industrialist`.
 
-### C. Orders & Wishlist Tabs
-- **Orders Tab:**
-  - Search/filter by category, text, or **"Craftable in Org"** (shows only blueprints at least one org member owns).
-  - Order form supports quantity, **Quality Target** (`Standard` vs `High-Q (800+q)`), and custom requester notes.
-  - Requesters can track their order status, cancel queued orders, and **Confirm Delivery + give a 👍 Thumbs-Up** once crafted/delivered.
-- **Wishlist Tab:**
-  - Request blueprints nobody in the org owns yet.
-  - Includes a **"Where to Hunt" Mission Guide** for finding blueprints.
-  - **Automatic Unlock Alerts:** The moment any crafter in the org syncs a wishlisted blueprint, everyone who wishlisted it gets an automatic Bell notification (and Discord webhook alert).
+### C. Module 2 — Ops Planner (`/planner`)
+- **Schedule & Share Ops:** Create Mining, Hauling, PVP, Mission, Contracts, Salvage, Exploration, Assault/Ground, or Mixed Ops displayed in each viewer's local timezone, with composition targets (`2–5 Fighters`, `1–any Miners`), cross-org invite links (`?event=<slug>`), and Org Discord webhook embeds + 15-min reminders.
+- **Interactive Zoomable Tactical Fleet Field:** Frameless, class-scaled ship & vehicle wireframes (`Capital` > `Industrial` > `Fighter` > `Snub / Vehicle`), cursor-centered mousewheel zoom, auto-fit camera, local drag-to-arrange, and click-to-inspect callout blueprints (`dot → elbow → ___`) that smoothly push neighboring ships aside.
+- **Crew Signups, Carriers & Squads:** Claim open turrets/stations on the wireframe, RSVP **Attending** or **Tentative** (distinct violet indicators), lock unneeded stations, add custom onboard teams, dock ships/vehicles inside carriers with schematic bus lines, or join standalone Assault/Hangar/Engineering/Medical/Recon/Logistics squads.
+- **58 Curated Ship & Vehicle Hulls + Architect Editor:** Admin & promoted Fleet Architects can upload wireframes, place/edit station pins, set carrier capacities, and approve `Pending → Live` ships.
+- **Copyable Op Manifest Cards:** One-click high-legibility PNG manifest (indented carrier hangars + crew roles) or Discord markdown brief.
+- **Past-Op Host Cleanup & Smart Ping Defaults (v2.1):**
+  - When an op is **8+ hours past its scheduled start**, its host gets a `// PAST OP CLEANUP` popup on revisit asking whether to **Delete Op** or **Keep Op** (dismissed per browser session if kept).
+  - Any op past its scheduled date/time defaults the **"Ping all signed-up users & Discord"** delete toggle to **OFF** so cleaning up old ops doesn't spam Discord.
 
-### D. Fair-Share Crafter Logbook
-- Displays queued orders with **per-order ingredient pills** and a **Fair-Share Priority** system so high-volume requesters don't monopolize crafters:
-  - Tiers: `first-in-line` → `low-volume` → `balanced` → `high-volume`
-  - Sort score: `(deliveredOrders * 2) + totalOrders`, tie-broken by oldest `createdAt`.
-- Crafters who own the matching blueprint can claim orders directly from the Logbook.
-
-### E. Crafter Dashboard & Mining Bill (`ClaimedMiningTab`)
-- **4-Stage Order Pipeline:** `Queued` → `Claimed` → `Crafted` → `Delivered`.
-  - Moving to `Crafted` clears the item from the active Mining Bill and prompts for a **Pickup Location** (presets: Seraphim, Everus Harbor, Baijini Point, Port Tressler, Checkmate, Orbituary, Ruin Station, or custom) + optional **Crafter Note**.
-- **Aggregated Mining Bill:**
-  - Scope toggle: `All Claimed`, `My Claimed`, or `Entire Queue`.
-  - Groups materials by **High-Q (800+q)** vs **Low-Q (500–800q)** and **Ores (`SCU` / `cSCU` toggle)** vs **Gems (`units`)**.
-  - Shows contributing orders per material row.
-  - **Local Stockpile Input & In-Hangar Bag Toggles:** Crafters can enter owned amounts or mark materials "In Hangar" (stored in browser `localStorage`) to calculate remaining ore/gems needed.
-- **Mineral Location Popups:** Clicking any mineral opens a guide with mining method (`Ship Mining`, `ROC / Hand Mining`, `Cave / FPS Mining`), cracking/module tips, and specific **Stanton, Pyro, and Nyx** spawn locations.
-
-### F. Crafter Reputation & Achievements
-- When a requester confirms delivery with a 👍 Thumbs-Up (non-self-crafted), the crafter earns `+1 crafterScore`.
-- **6-Tier Rank Badges** displayed across the app and org leaderboard:
-  1. `New Crafter` (0)
-  2. `Apprentice Crafter` (1+)
-  3. `Journeyman Artisan` (3+)
-  4. `Master Forger` (6+)
-  5. `Quartermaster Elite` (12+)
-  6. `Legendary Industrialist` (25+)
-
-### G. 100% Local Browser Game Log Scanner (`Miners & BPs` Tab)
-- Players select their Star Citizen `logbackups` folder (or `.log`, `.txt`, `.json`, `.csv` files) directly in the browser.
-- Streams files in 2 MB chunks entirely client-side (zero files uploaded), extracts `Received Blueprint:` lines, and reconciles names via exact + normalized alias matching.
-- Outputs a **"What's New"** diff report, unmatched blueprint names, and **instant highlights for org wishlist matches** before saving.
-- Also supports manual blueprint toggling and removing individual blueprints.
-
-### H. Notifications & Discord Webhook Integration
-- **In-App Bell Drawer** (polled every 60s): Tracks `order_claimed`, `order_crafted`, `order_delivered`, `delivery_confirmed`, `wishlist_unlocked`, `order_wishlisted`, and `member_joined`.
-- **Per-Org Discord `#OrgForge` Webhook:** Configurable in Org Admin with a built-in step-by-step setup guide + "Test Webhook" button. Posts rich alerts for new orders, crafted pickup-ready notices, crafter notes, wishlist unlocks, and new members.
-
-### I. Org Admin & Site Admin Controls
-- **Org Admin Modal** (Founders & promoted Co-Admins):
-  - Copy or regenerate passwordless invite link.
-  - Edit org profile (logo URL, bio), change org join password (Founder only), configure Discord webhook.
-  - Member roster with roles, blueprint counts, crafter scores; promote/demote Co-Admins, kick members, or transfer Founder ownership.
-  - **Org Activity Dashboard:** Order totals, blueprint coverage (`X / 460+`), wishlist count, and Top Crafters leaderboard.
-- **Global Site Admin Tab** (app owner only):
-  - Cross-org stats, user moderation (ban/unban/delete), org management (rename, reset password, delete, move users), one-click `scunpacked-data` **Patch Sync**, and **Admin Recipe Editor**.
+### D. Org Admin & Site Admin Controls
+- **Org Admin Modal** (Founders & Co-Admins): Invite link management, org profile (logo & bio), join password management, per-org Discord `#OrgForge` webhook setup + test button, member roster & roles, and Org Activity Dashboard with Top Crafters leaderboard.
+- **Global Site Admin Tab** (app owner only): Cross-org stats, System Administrator Activity Log, user moderation, org management, one-click `scunpacked-data` Patch Sync, and Admin Recipe Editor.
 
 ---
 
 ## 4. Known Constraints & Architectural Tradeoffs
 
 Keep these in mind when brainstorming:
-1. **Wix Headless CMS Backend:** Simple to manage without running a DB server, but has no SQL joins or WebSockets. Backend endpoints currently paginate collections via `queryAll()` and notifications rely on 60-second client polling.
-2. **Local-Only Stockpile & Hangar Toggles:** Crafter stockpiles and "In-Hangar" checkmarks are stored in `localStorage` on one browser — not synced across devices or shared with an org's mining team.
-3. **Desktop-Dependent Log Scanning:** Scanning Star Citizen's `logbackups` folder only works on the PC where the game is installed; mobile users currently use the site to browse, place orders, check status/notifications, or manage orgs.
-4. **One-Way Discord Integration:** Currently uses Discord OAuth (`identify`) + outgoing Webhooks. There is no interactive Discord Bot (e.g., slash commands or button interactions inside Discord).
-5. **No PWA / Push Notifications Yet:** Mobile users must open the browser tab to see Bell alerts unless they rely on their org's Discord webhook channel.
+1. **Wix Headless CMS Backend:** Easy to maintain with zero DB server ops, but has no SQL joins or WebSockets. Endpoints paginate collections via `queryAll()` and notifications use 60-second client polling.
+2. **Local-Only Stockpile & Hangar Toggles:** Crafter stockpiles and "In-Hangar" checkmarks live in browser `localStorage` — not yet shared across devices or with an org's mining team.
+3. **Desktop-Dependent Log Scanning:** Scanning Star Citizen's `logbackups` folder only works on the PC where the game is installed; mobile users browse, order, RSVP, check ops/notifications, and manage orgs.
+4. **One-Way Discord Integration:** Uses Discord OAuth (`identify`) + outgoing Webhooks. No interactive Discord Bot (slash commands / button interactions) yet.
+5. **No PWA / Push Notifications Yet:** Mobile users rely on their org's Discord channel unless they open the web app.
 
 ---
 
-## 5. Brainstorming Starters (For Our Phone Chat)
+## 5. Brainstorming Starters (Especially Tool #3!)
 
-Feel free to explore any of these directions — or pitch wilder ones:
-- **Mining & Refining Ops:** Shared org-wide ore stockpile / quartermaster warehouse? Refinery work-order timer tracker (with pickup alerts)? Mining run party planner / split calculator?
-- **Order Workflow Upgrades:** Ship loadout presets / multi-item bundled orders (e.g., "Outfit my F7C-M Mk II")? Material contribution ("I'll supply the Quantainium if you craft it")? Optional aUEC tip / material cost estimator?
-- **Discord & Mobile Experience:** PWA installability + Web Push notifications? Interactive Discord Bot (`/order`, `/claim`, `/miningbill`)? Mobile-first quick-actions for checking orders & confirming deliveries while playing?
-- **Blueprint & Game Loop Depth:** Blueprint rarity / drop-location tracker crowd-sourced by orgs? Patch-to-patch diff highlights when Star Citizen updates?
-- **Inter-Org & Community Features:** Public "Open Marketplace" or allied-org blueprint sharing? Org recruitment cards in the Public Directory? Crafter seasonal leaderboards or badges?
+Now that OrgForge has a scalable **Suite Hub** (`/`), adding Tool #3 is just one entry in `src/suite/tools.ts` + a new route. Directions worth exploring:
+
+- **Tool #3 Candidates:**
+  1. **Org Fleet & Hangar Registry (`/fleet`):** Members tick off ships/vehicles they own (reusing our 58 wireframes) + home station → org-wide fleet capability overview + 1-click *"Deploy from my Hangar"* inside Ops Planner.
+  2. **Haul & Payout Splitter (`/payouts` / `/treasury`):** Post-op aUEC split calculator (import crew straight from an Ops Planner event, subtract refining/fuel/org cut, generate Discord payout receipt + optional org bank ledger).
+  3. **Org Stockpile & Armory (`/armory`):** Shared org inventory of rare FPS gear, ship components, and refined ore tracked by station & holder — pairs directly with Production Center.
+  4. **Intel & Scouting Board (`/intel`):** Org notebook for Stanton/Pyro/Nyx mining hotspots, exec hangar timers, contested zone notes, and hostile sightings.
+  5. **Internal Contract Board (`/contracts`):** Non-crafting org job board (escorts, hauling, turret gunners, medical rescues) with claim/complete flow + Discord pings.
+- **Cross-Suite Upgrades:**
+  - Deep links between tools (e.g., *"Order missing loadout gear"* from Fleet/Planner → Production Center; *"Split payout"* from a completed Op → Payouts).
+  - PWA installability + mobile quick-actions.
+  - Interactive Discord Bot (`/order`, `/op`, `/rsvp`) vs keeping lightweight webhooks.
