@@ -1,9 +1,9 @@
 export type ToolAccent = 'olive' | 'orange' | 'steel';
 
-export type ToolIconName = 'hammer' | 'calendar-range';
+export type ToolIconName = 'hammer' | 'calendar-range' | 'warehouse';
 
 export interface OrgForgeTool {
-  id: 'production' | 'planner';
+  id: 'production' | 'planner' | 'hangar';
   code: string;
   moduleTag: string;
   name: string;
@@ -69,6 +69,26 @@ export const ORGFORGE_TOOLS: OrgForgeTool[] = [
     wireframeSrc: '/wireframes/carrack.png',
     wireframeAlt: 'Anvil Carrack fleet schematic wireframe',
     ctaLabel: 'Open Ops Planner',
+  },
+  {
+    id: 'hangar',
+    code: 'MOD-03',
+    moduleTag: 'FLEET REGISTRY',
+    name: 'Hangar',
+    path: '/hangar',
+    accent: 'steel',
+    icon: 'warehouse',
+    shortDescription: 'Org fleet roster & personal hangar',
+    tagline:
+      'Register your personal fleet, view combined org hulls by ship or pilot, export PNG Fleet Cards, and deploy straight into Ops Planner.',
+    highlights: [
+      'Visual org fleet overview by hull, by pilot, or concentric Fleet View armada',
+      'One-click Pledge ($) toggles, wipe-day cleanup & optional ship callsigns',
+      'Shareable PNG Org Fleet Cards & one-click "From My Hangar" Ops Planner deployment',
+    ],
+    wireframeSrc: '/wireframes/polaris.png',
+    wireframeAlt: 'RSI Polaris fleet hangar schematic wireframe',
+    ctaLabel: 'Open Hangar',
   },
 ];
 

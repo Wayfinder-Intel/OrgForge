@@ -16,6 +16,8 @@ import { AboutModal } from '../components/AboutModal';
 import { AuthOrgGate } from '../components/AuthOrgGate';
 import { OrgAdminModal } from '../components/OrgAdminModal';
 import { OrgsDirectoryModal } from '../components/OrgsDirectoryModal';
+import { buildOrgOwnershipCounts, getHangarBootstrap } from '../hangar/data/hangarStore';
+import type { HangarShipEntry } from '../hangar/types/hangar';
 import type { PlannerEvent, PlannerState, PlannerTab, PlannerUser, ShipTemplate } from './types/planner';
 import { DEMO_USERS } from './data/seedData';
 import {
@@ -77,6 +79,8 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
   const [orgAdminModalOpen, setOrgAdminModalOpen] = useState(false);
   const [orgsDirectoryOpen, setOrgsDirectoryOpen] = useState(false);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
+  const [myHangarShips, setMyHangarShips] = useState<HangarShipEntry[]>([]);
+  const [orgShipCounts, setOrgShipCounts] = useState<Record<string, number>>({});
   const backendMode = getStoreMode();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -188,6 +192,29 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
     const interval = window.setInterval(() => void refreshAuth(), 30_000);
     return () => window.clearInterval(interval);
   }, [refreshAuth]);
+
+  useEffect(() => {
+    const activeOrgForHangar =
+      authSession.user?.activeOrgId || authSession.memberOrgs[0]?.id || '';
+    if (!authSession.user || authSession.user.banned) {
+      setMyHangarShips([]);
+      setOrgShipCounts({});
+      return;
+    }
+    let cancelled = false;
+    void getHangarBootstrap(activeOrgForHangar, authSession.user)
+      .then((data) => {
+        if (cancelled) return;
+        setMyHangarShips(data.myHangar?.ships ?? []);
+        setOrgShipCounts(buildOrgOwnershipCounts(data.orgHangars));
+      })
+      .catch(() => {
+        // Non-critical enhancement for Add Ship picker
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession.user, authSession.memberOrgs]);
 
   const activeOrgId =
     authSession.user?.activeOrgId || authSession.memberOrgs[0]?.id || '';
@@ -498,6 +525,8 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
                 return next;
               })
             }
+            myHangarShips={myHangarShips}
+            orgShipCounts={orgShipCounts}
             onAddShip={(eventId, tpl, callsign, removeOld, options) =>
               setState((prev) => {
                 const next = addShipToEvent(

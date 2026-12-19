@@ -2,14 +2,16 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
+import { HangarApp } from './hangar/HangarApp';
 import { PlannerApp } from './planner/PlannerApp';
 import { HubPage } from './suite/HubPage';
 
-type ActiveRoute = 'hub' | 'production' | 'planner';
+type ActiveRoute = 'hub' | 'production' | 'planner' | 'hangar';
 
 function resolveRoute(pathname: string): ActiveRoute {
   if (pathname.startsWith('/planner')) return 'planner';
   if (pathname.startsWith('/production')) return 'production';
+  if (pathname.startsWith('/hangar') || pathname.startsWith('/hanger')) return 'hangar';
   return 'hub';
 }
 
@@ -37,6 +39,8 @@ function OrgForgeRouter() {
       document.title = 'OrgForge // Ops Planner';
     } else if (activeRoute === 'production') {
       document.title = 'OrgForge // Production Center';
+    } else if (activeRoute === 'hangar') {
+      document.title = 'OrgForge // Hangar';
     } else {
       document.title = 'OrgForge // Suite Hub';
     }
@@ -48,6 +52,10 @@ function OrgForgeRouter() {
 
   if (activeRoute === 'production') {
     return <App onNavigate={navigate} />;
+  }
+
+  if (activeRoute === 'hangar') {
+    return <HangarApp onNavigate={navigate} />;
   }
 
   return <HubPage onNavigate={navigate} />;

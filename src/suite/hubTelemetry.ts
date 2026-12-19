@@ -1,4 +1,5 @@
 import { getOrgBoardData, isNetlifyApiMode } from '../data/wixStore';
+import { computeOrgFleetStats, getHangarBootstrap } from '../hangar/data/hangarStore';
 import { loadPlannerState } from '../planner/data/plannerStore';
 import type { PlannerEvent } from '../planner/types/planner';
 import type { ToolTelemetry } from './tools';
@@ -109,16 +110,48 @@ async function fetchPlannerTelemetry(): Promise<ToolTelemetry | null> {
   return { headline, stats };
 }
 
+async function fetchHangarTelemetry(orgId: string): Promise<ToolTelemetry | null> {
+  const data = await getHangarBootstrap(orgId);
+  const stats = computeOrgFleetStats(data.orgHangars, data.shipTemplates);
+
+  const statsRow: ToolTelemetry['stats'] = [
+    {
+      label: 'Org Hulls',
+      value: String(stats.totalHulls),
+      tone: stats.totalHulls > 0 ? 'olive' : 'neutral',
+    },
+    {
+      label: 'Capitals',
+      value: String(stats.capitalCount),
+      tone: stats.capitalCount > 0 ? 'orange' : 'neutral',
+    },
+    {
+      label: 'Pilots',
+      value: String(stats.pilotCount),
+      tone: 'neutral',
+    },
+  ];
+
+  const headline =
+    stats.totalHulls > 0
+      ? `${stats.uniqueModels} hull model${stats.uniqueModels === 1 ? '' : 's'} registered (${stats.pledgeCount} Pledge · ${stats.auecCount} aUEC)`
+      : 'No org ships registered yet';
+
+  return { headline, stats: statsRow };
+}
+
 export async function fetchHubTelemetry(
   orgId: string,
 ): Promise<Record<string, ToolTelemetry | null>> {
-  const [prodResult, plannerResult] = await Promise.allSettled([
+  const [prodResult, plannerResult, hangarResult] = await Promise.allSettled([
     fetchProductionTelemetry(orgId),
     fetchPlannerTelemetry(),
+    fetchHangarTelemetry(orgId),
   ]);
 
   return {
     production: prodResult.status === 'fulfilled' ? prodResult.value : null,
     planner: plannerResult.status === 'fulfilled' ? plannerResult.value : null,
+    hangar: hangarResult.status === 'fulfilled' ? hangarResult.value : null,
   };
 }

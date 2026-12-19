@@ -1,6 +1,6 @@
 import { ExternalLink, Sparkles, X } from 'lucide-react';
 
-export const APP_VERSION = 'v2.1';
+export const APP_VERSION = 'v2.2';
 export const GITHUB_REPO_URL = 'https://github.com/Wayfinder-Intel/OrgForge';
 
 interface ChangelogEntry {
@@ -10,6 +10,17 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v2.2',
+    date: 'Dec 2026',
+    items: [
+      'Launched OrgForge // Hangar (/hangar) — Tool #3 in the OrgForge Suite, uniting Personal Hangar management and an Org-wide Fleet Registry under your shared Discord login.',
+      'My Hangar: quick-search or visually browse all imported ship & vehicle wireframes, mark Pledge ($) ships with a compact wipe-safe toggle, clear non-pledge ships on wipe days, and add inline Build Notes, Callsigns, and clickable Erkul loadout links.',
+      'Org Fleet & Concentric Fleet View: inspect your org fleet By Hull, By Pilot, or in an interactive zoomable Fleet View armada (Capitals centered, surrounded by smaller hulls) with toggleable Labels & Notes and hover/click inspection.',
+      'View-Aware PNG Export: copy or download high-res Cards PNG or Fleet View Armada PNG directly from both My Hangar and Org Fleet, plus Discord fleet text briefs.',
+      'Ops Planner Integration: Deploy Ship modal now defaults to a taller scrollable My Hangar list (pre-filling your callsign and showing build notes) with a 1-click toggle to All Verified Hulls and ORG ×N ownership badges.',
+    ],
+  },
   {
     version: 'v2.1',
     date: 'Dec 2026',
@@ -145,16 +156,19 @@ export function AboutModal({ onClose }: AboutModalProps) {
                 OrgForge
               </h2>
               <p className="text-xs text-[#8B929E]">
-                Star Citizen Production, Blueprint Logbook &amp; Mining Ops
+                Free &amp; Open-Source Star Citizen Operations Suite
               </p>
             </div>
           </div>
 
         <div className="mt-4 space-y-4">
           <p className="text-xs leading-relaxed text-slate-300">
-            OrgForge helps Star Citizen organizations coordinate blueprint ownership, crafting
-            orders, wishlists, and ore/gem mining bills in private org workspaces — powered by
-            Discord sign-in and local browser log scanning.
+            OrgForge is a free, open-source (MIT) web suite for Star Citizen organizations uniting{' '}
+            <strong className="text-slate-100">Production Center</strong> (blueprints, crafting
+            orders &amp; mining bills), <strong className="text-slate-100">Ops Planner</strong>{' '}
+            (visual fleet operations &amp; crew signups), and{' '}
+            <strong className="text-slate-100">Hangar</strong> (personal &amp; org fleet registry
+            with concentric Armada View &amp; Erkul links).
           </p>
 
           <a
@@ -163,9 +177,24 @@ export function AboutModal({ onClose }: AboutModalProps) {
             rel="noreferrer"
             className="flex items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs font-medium text-slate-200 transition hover:border-sky-500/50 hover:text-sky-200"
           >
-            <span>View OrgForge on GitHub (Wayfinder-Intel/OrgForge)</span>
+            <span>Open Source on GitHub — Wayfinder-Intel/OrgForge (MIT License)</span>
             <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
           </a>
+
+          <div className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-3 text-[11px] leading-relaxed text-slate-400">
+            <div className="font-mono-tech mb-1 text-[10px] font-semibold tracking-wider text-slate-300 uppercase">
+              // Unofficial Fan Project · CIG Intellectual Property Notice
+            </div>
+            <p>
+              This is an unofficial, community-made Star Citizen fan project and is not affiliated
+              with, endorsed by, or sponsored by the Cloud Imperium group of companies.{' '}
+              <em>Star Citizen&reg;</em>, <em>Roberts Space Industries&reg;</em>,{' '}
+              <em>Cloud Imperium&reg;</em>, and all related ship names, trademarks, game data, and
+              intellectual property belong exclusively to{' '}
+              <strong className="text-slate-300">Cloud Imperium Rights LLC</strong> and{' '}
+              <strong className="text-slate-300">Cloud Imperium Rights Ltd</strong>.
+            </p>
+          </div>
 
           <div className="border-t border-slate-800 pt-4">
             <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">

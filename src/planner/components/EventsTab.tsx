@@ -32,6 +32,7 @@ import { FleetTableau } from './FleetTableau';
 import { TeamTypeSelector } from './TeamTypeIcon';
 import { OpManifestModal, type OpManifestModalData } from './OpManifestModal';
 import { buildOpDiscordText, generateOpManifestPng } from '../utils/opManifestCard';
+import type { HangarShipEntry } from '../../hangar/types/hangar';
 
 interface EventsTabProps {
   events: PlannerEvent[];
@@ -40,6 +41,8 @@ interface EventsTabProps {
   shipTemplates: ShipTemplate[];
   currentUser: PlannerUser;
   webhookLogs: DiscordWebhookLog[];
+  myHangarShips?: HangarShipEntry[];
+  orgShipCounts?: Record<string, number>;
   onOpenCreateEvent: () => void;
   onOpenEditEvent: (event: PlannerEvent) => void;
   onSetAttendance: (eventId: string, status: AttendanceStatus) => void;
@@ -170,6 +173,8 @@ export function EventsTab({
   shipTemplates,
   currentUser,
   webhookLogs,
+  myHangarShips = [],
+  orgShipCounts = {},
   onOpenCreateEvent,
   onOpenEditEvent,
   onSetAttendance,
@@ -189,8 +194,10 @@ export function EventsTab({
   const pendingShipCount = shipTemplates.length - verifiedShips.length;
 
   const [addShipOpen, setAddShipOpen] = useState(false);
+  const [shipPickerSource, setShipPickerSource] = useState<'hangar' | 'all'>('all');
   const [shipSearch, setShipSearch] = useState('');
   const [pickedTemplateId, setPickedTemplateId] = useState(verifiedShips[0]?.id ?? '');
+  const [pickedHangarEntryId, setPickedHangarEntryId] = useState<string | null>(null);
   const [callsign, setCallsign] = useState('');
   const [carrierCapacity, setCarrierCapacity] = useState<number>(
     verifiedShips[0]?.defaultCarrierCapacity ?? 0,
@@ -285,6 +292,35 @@ export function EventsTab({
     onJoinOrLeaveSquad(activeEvent.id, squadId, false);
   };
 
+  const verifiedHangarEntries = myHangarShips
+    .map((entry) => ({
+      entry,
+      template: verifiedShips.find((v) => v.id === entry.shipTemplateId),
+    }))
+    .filter((row): row is { entry: HangarShipEntry; template: ShipTemplate } =>
+      Boolean(row.template),
+    )
+    .sort((a, b) =>
+      formatManufacturerShipName(a.template).localeCompare(
+        formatManufacturerShipName(b.template),
+        undefined,
+        { sensitivity: 'base' },
+      ),
+    );
+
+  const filteredHangarEntries = verifiedHangarEntries.filter(({ entry, template }) => {
+    const q = shipSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      formatManufacturerShipName(template).toLowerCase().includes(q) ||
+      template.name.toLowerCase().includes(q) ||
+      template.manufacturer.toLowerCase().includes(q) ||
+      (entry.callsign || '').toLowerCase().includes(q) ||
+      (entry.notes || '').toLowerCase().includes(q) ||
+      template.roleTags.some((r) => r.toLowerCase().includes(q))
+    );
+  });
+
   const filteredVerifiedShips = verifiedShips.filter((tpl) => {
     const q = shipSearch.trim().toLowerCase();
     if (!q) return true;
@@ -297,11 +333,23 @@ export function EventsTab({
   });
 
   const openAddShipModal = () => {
-    const first = verifiedShips[0];
     setShipSearch('');
-    setPickedTemplateId(first?.id ?? '');
-    setCarrierCapacity(first?.defaultCarrierCapacity ?? 0);
     setAttachToCarrierId('');
+    if (verifiedHangarEntries.length > 0) {
+      const firstHangar = verifiedHangarEntries[0];
+      setShipPickerSource('hangar');
+      setPickedTemplateId(firstHangar.template.id);
+      setPickedHangarEntryId(firstHangar.entry.id);
+      setCallsign(firstHangar.entry.callsign ?? '');
+      setCarrierCapacity(firstHangar.template.defaultCarrierCapacity ?? 0);
+    } else {
+      const first = verifiedShips[0];
+      setShipPickerSource('all');
+      setPickedTemplateId(first?.id ?? '');
+      setPickedHangarEntryId(null);
+      setCallsign('');
+      setCarrierCapacity(first?.defaultCarrierCapacity ?? 0);
+    }
     setAddShipOpen(true);
   };
 
@@ -855,8 +903,8 @@ export function EventsTab({
       {/* Add Ship / Vehicle Modal */}
       {addShipOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="ref-panel w-full max-w-lg overflow-hidden shadow-2xl">
-            <div className="ref-strip">
+          <div className="ref-panel flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden shadow-2xl">
+            <div className="ref-strip shrink-0">
               <span>// DEPLOY SHIP OR VEHICLE TO FIELD</span>
               <button
                 type="button"
@@ -866,12 +914,46 @@ export function EventsTab({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={handleAddShipSubmit} className="space-y-4 p-4">
+            <form onSubmit={handleAddShipSubmit} className="space-y-4 overflow-y-auto p-4">
               <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label className="font-mono-tech text-[10px] text-[#8B929E] uppercase">
-                    Select Verified Hull ({verifiedShips.length} Available)
-                  </label>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center rounded-[2px] border border-[#2C3340] bg-[#111317] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShipPickerSource('hangar');
+                        if (verifiedHangarEntries[0]) {
+                          setPickedTemplateId(verifiedHangarEntries[0].template.id);
+                          setPickedHangarEntryId(verifiedHangarEntries[0].entry.id);
+                          setCallsign(verifiedHangarEntries[0].entry.callsign ?? '');
+                          setCarrierCapacity(
+                            verifiedHangarEntries[0].template.defaultCarrierCapacity ?? 0,
+                          );
+                        }
+                      }}
+                      className={`font-mono-tech rounded-[2px] px-2.5 py-1 text-[10px] font-semibold uppercase transition ${
+                        shipPickerSource === 'hangar'
+                          ? 'bg-[#89A7C7] text-[#121316]'
+                          : 'text-[#8B929E] hover:text-[#E6E8EC]'
+                      }`}
+                    >
+                      My Hangar ({verifiedHangarEntries.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShipPickerSource('all');
+                        setPickedHangarEntryId(null);
+                      }}
+                      className={`font-mono-tech rounded-[2px] px-2.5 py-1 text-[10px] font-semibold uppercase transition ${
+                        shipPickerSource === 'all'
+                          ? 'bg-[#9DA938] text-[#121316]'
+                          : 'text-[#8B929E] hover:text-[#E6E8EC]'
+                      }`}
+                    >
+                      All Verified Hulls ({verifiedShips.length})
+                    </button>
+                  </div>
                   <span className="font-mono-tech text-[9px] text-[#6E7685] uppercase">
                     SORTED BY MANUFACTURER
                   </span>
@@ -883,31 +965,120 @@ export function EventsTab({
                   <input
                     type="text"
                     autoFocus
-                    placeholder="Type to search (e.g. drake, polaris, hornet, miner...)"
+                    placeholder={
+                      shipPickerSource === 'hangar'
+                        ? 'Search your hangar ships, callsigns, or notes...'
+                        : 'Type to search (e.g. drake, polaris, hornet, miner...)'
+                    }
                     value={shipSearch}
                     onChange={(e) => {
                       const val = e.target.value;
                       setShipSearch(val);
                       const q = val.trim().toLowerCase();
-                      const firstMatch = verifiedShips.find(
-                        (t) =>
-                          !q ||
-                          formatManufacturerShipName(t).toLowerCase().includes(q) ||
-                          t.roleTags.some((r) => r.toLowerCase().includes(q)),
-                      );
-                      if (firstMatch) {
-                        setPickedTemplateId(firstMatch.id);
-                        setCarrierCapacity(firstMatch.defaultCarrierCapacity ?? 0);
+                      if (shipPickerSource === 'hangar') {
+                        const firstMatch = verifiedHangarEntries.find(
+                          ({ entry, template }) =>
+                            !q ||
+                            formatManufacturerShipName(template).toLowerCase().includes(q) ||
+                            (entry.callsign || '').toLowerCase().includes(q) ||
+                            (entry.notes || '').toLowerCase().includes(q) ||
+                            template.roleTags.some((r) => r.toLowerCase().includes(q)),
+                        );
+                        if (firstMatch) {
+                          setPickedTemplateId(firstMatch.template.id);
+                          setPickedHangarEntryId(firstMatch.entry.id);
+                          setCallsign(firstMatch.entry.callsign ?? '');
+                          setCarrierCapacity(firstMatch.template.defaultCarrierCapacity ?? 0);
+                        }
+                      } else {
+                        const firstMatch = verifiedShips.find(
+                          (t) =>
+                            !q ||
+                            formatManufacturerShipName(t).toLowerCase().includes(q) ||
+                            t.roleTags.some((r) => r.toLowerCase().includes(q)),
+                        );
+                        if (firstMatch) {
+                          setPickedTemplateId(firstMatch.id);
+                          setPickedHangarEntryId(null);
+                          setCarrierCapacity(firstMatch.defaultCarrierCapacity ?? 0);
+                        }
                       }
                     }}
                     className="ref-input w-full py-1.5 pr-2 pl-8 text-xs"
                   />
                 </div>
 
-                {/* Clean manufacturer-sorted list with muted smaller specs */}
-                <div className="max-h-48 space-y-1 overflow-y-auto rounded-[2px] border border-[#2C3340] bg-[#111317] p-1.5">
-                  {filteredVerifiedShips.length === 0 ? (
-                    <div className="font-mono-tech py-4 text-center text-[10px] text-[#6E7685]">
+                {/* Taller scrollable ship list */}
+                <div className="max-h-72 space-y-1 overflow-y-auto rounded-[2px] border border-[#2C3340] bg-[#111317] p-1.5 sm:max-h-80">
+                  {shipPickerSource === 'hangar' ? (
+                    filteredHangarEntries.length === 0 ? (
+                      <div className="font-mono-tech space-y-1.5 py-6 text-center text-[10px] text-[#6E7685]">
+                        <div>
+                          {verifiedHangarEntries.length === 0
+                            ? myHangarShips.length > 0
+                              ? 'Your Hangar ships are still pending verification in Ops Planner.'
+                              : 'No ships in your Hangar yet.'
+                            : `No hangar ships match "${shipSearch}".`}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShipPickerSource('all')}
+                          className="text-[#DCE67A] underline hover:text-white"
+                        >
+                          Switch to All Verified Hulls ({verifiedShips.length})
+                        </button>
+                      </div>
+                    ) : (
+                      filteredHangarEntries.map(({ entry, template }) => {
+                        const active = pickedHangarEntryId
+                          ? pickedHangarEntryId === entry.id
+                          : pickedTemplateId === template.id;
+                        return (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            onClick={() => {
+                              setPickedTemplateId(template.id);
+                              setPickedHangarEntryId(entry.id);
+                              setCallsign(entry.callsign ?? '');
+                              setCarrierCapacity(template.defaultCarrierCapacity ?? 0);
+                            }}
+                            className={`flex w-full items-center gap-2.5 rounded-[2px] border px-2.5 py-2 text-left transition ${
+                              active
+                                ? 'border-[#89A7C7] bg-[#1D242E]'
+                                : 'border-transparent bg-transparent hover:border-[#3B4352] hover:bg-[#171A20]'
+                            }`}
+                          >
+                            <img
+                              src={template.wireframeUrl}
+                              alt=""
+                              className="h-8 w-11 shrink-0 object-contain opacity-90"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="truncate text-xs font-semibold text-[#ECEEF2]">
+                                  {formatManufacturerShipName(template)}
+                                </span>
+                                {entry.callsign && (
+                                  <span className="font-mono-tech text-[10px] text-[#DCE67A]">
+                                    &ldquo;{entry.callsign}&rdquo;
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-mono-tech truncate text-[9px] text-[#6E7685]">
+                                {template.pins.length} station
+                                {template.pins.length === 1 ? '' : 's'} ·{' '}
+                                {template.roleTags.join(', ')}
+                                {entry.notes ? ` · ${entry.notes}` : ''}
+                              </div>
+                            </div>
+                            {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#89A7C7]" />}
+                          </button>
+                        );
+                      })
+                    )
+                  ) : filteredVerifiedShips.length === 0 ? (
+                    <div className="font-mono-tech py-6 text-center text-[10px] text-[#6E7685]">
                       No verified ships match &ldquo;{shipSearch}&rdquo;.
                     </div>
                   ) : (
@@ -919,6 +1090,7 @@ export function EventsTab({
                           type="button"
                           onClick={() => {
                             setPickedTemplateId(tpl.id);
+                            setPickedHangarEntryId(null);
                             setCarrierCapacity(tpl.defaultCarrierCapacity ?? 0);
                           }}
                           className={`flex w-full items-center gap-2.5 rounded-[2px] border px-2.5 py-1.5 text-left transition ${
@@ -941,6 +1113,11 @@ export function EventsTab({
                               {tpl.roleTags.join(', ')}
                             </div>
                           </div>
+                          {(orgShipCounts[tpl.id] ?? 0) > 0 && (
+                            <span className="font-mono-tech shrink-0 rounded-[2px] border border-[#89A7C7]/35 bg-[#89A7C7]/12 px-1.5 py-0.5 text-[9px] text-[#89A7C7]">
+                              ORG ×{orgShipCounts[tpl.id]}
+                            </span>
+                          )}
                           {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#9DA938]" />}
                         </button>
                       );
