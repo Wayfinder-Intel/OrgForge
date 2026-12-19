@@ -161,8 +161,21 @@ export default async function handler(req: Request): Promise<Response> {
       const incoming = (Array.isArray(body.incoming) ? body.incoming : []) as BlueprintItem[];
       const existingWixDocs = await queryAll(wixClient, COLLECTIONS.catalog);
       const merged = dedupeCatalog(existingWixDocs.map(mapCatalogItem));
+
+      // Fast lookup maps for existing Wix documents
+      const wixByBlueprintId = new Map<string, Record<string, unknown> & { _id: string }>();
+      const wixByLowerName = new Map<string, Record<string, unknown> & { _id: string }>();
+      for (const doc of existingWixDocs) {
+        const bpId = String(doc.blueprintId ?? doc._id ?? '').trim();
+        const lowerName = String(doc.name ?? doc.title ?? '').trim().toLowerCase();
+        if (bpId && !wixByBlueprintId.has(bpId)) wixByBlueprintId.set(bpId, doc);
+        if (lowerName && !wixByLowerName.has(lowerName)) wixByLowerName.set(lowerName, doc);
+      }
+
       let addedCount = 0;
       let updatedCount = 0;
+      const toInsert: Record<string, unknown>[] = [];
+      const toUpdateById = new Map<string, Record<string, unknown> & { _id: string }>();
 
       for (const item of incoming) {
         const idx = merged.findIndex(
@@ -183,16 +196,27 @@ export default async function handler(req: Request): Promise<Response> {
             sourceHint: item.sourceHint || prev.sourceHint,
             recipe: item.recipe.length > 0 ? item.recipe : prev.recipe,
           };
-          merged[idx] = nextItem;
-          updatedCount += 1;
 
-          const wixMatch = existingWixDocs.find(
-            (doc) =>
-              String(doc.blueprintId ?? doc._id) === nextItem.id ||
-              String(doc.name ?? '').toLowerCase() === nextItem.name.toLowerCase(),
-          );
+          const unchanged =
+            prev.name === nextItem.name &&
+            prev.category === nextItem.category &&
+            prev.size === nextItem.size &&
+            prev.grade === nextItem.grade &&
+            prev.description === nextItem.description &&
+            (prev.sourceHint ?? '') === (nextItem.sourceHint ?? '') &&
+            JSON.stringify(prev.aliases) === JSON.stringify(nextItem.aliases) &&
+            JSON.stringify(prev.recommendedFor) === JSON.stringify(nextItem.recommendedFor) &&
+            JSON.stringify(prev.recipe) === JSON.stringify(nextItem.recipe);
+
+          merged[idx] = nextItem;
+          if (unchanged) continue;
+
+          updatedCount += 1;
+          const wixMatch =
+            wixByBlueprintId.get(nextItem.id) ??
+            wixByLowerName.get(nextItem.name.trim().toLowerCase());
           if (wixMatch) {
-            await wixClient.items.update(COLLECTIONS.catalog, {
+            toUpdateById.set(wixMatch._id, {
               ...wixMatch,
               _id: wixMatch._id,
               blueprintId: nextItem.id,
@@ -211,7 +235,7 @@ export default async function handler(req: Request): Promise<Response> {
         } else {
           merged.push(item);
           addedCount += 1;
-          const inserted = (await wixClient.items.insert(COLLECTIONS.catalog, {
+          toInsert.push({
             blueprintId: item.id,
             title: item.name,
             name: item.name,
@@ -223,9 +247,22 @@ export default async function handler(req: Request): Promise<Response> {
             recommendedFor: item.recommendedFor,
             sourceHint: item.sourceHint ?? '',
             recipe: item.recipe,
-          } as never)) as Record<string, unknown> & { _id: string };
-          existingWixDocs.push(inserted);
+          });
         }
+      }
+
+      // Batch writes in chunks of 100 using Wix bulkInsert / bulkUpdate to avoid WDE0014 rate limits
+      const BATCH_SIZE = 100;
+      const toUpdate = Array.from(toUpdateById.values());
+
+      for (let i = 0; i < toUpdate.length; i += BATCH_SIZE) {
+        const chunk = toUpdate.slice(i, i + BATCH_SIZE);
+        await wixClient.items.bulkUpdate(COLLECTIONS.catalog, chunk as never);
+      }
+
+      for (let i = 0; i < toInsert.length; i += BATCH_SIZE) {
+        const chunk = toInsert.slice(i, i + BATCH_SIZE);
+        await wixClient.items.bulkInsert(COLLECTIONS.catalog, chunk as never);
       }
 
       return jsonResponse({
