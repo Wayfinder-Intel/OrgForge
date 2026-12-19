@@ -59,8 +59,15 @@ export interface OrgFleetStats {
   auecCount: number;
 }
 
-/** Class priority order for visual fleet sorting (Capital -> Gunship -> Industrial/Large -> Fighter -> Snub/Vehicle) */
+/**
+ * Class priority order for visual fleet sorting & scaling:
+ * 0 = Capital, 1 = Gunship, 2 = Industrial/Large, 3 = Fighter, 4 = Snub, 5 = Ground Vehicle / Hoverbike
+ * Note: Vehicle / Hoverbike / Snub are checked BEFORE role tags like Miner/Medical/Support/Dropship
+ * so ground vehicles (e.g. ATLS GEO, ROC, Ursa Medivac, Spartan) and snubs (C8R Pisces) stay small.
+ */
 export function getShipClassRank(roleTags: ShipRoleTag[]): number {
+  if (roleTags.includes('Hoverbike') || roleTags.includes('Vehicle')) return 5;
+  if (roleTags.includes('Snub')) return 4;
   if (roleTags.includes('Capital')) return 0;
   if (roleTags.includes('Gunship')) return 1;
   if (

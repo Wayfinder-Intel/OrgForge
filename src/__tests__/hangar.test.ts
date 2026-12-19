@@ -5,7 +5,7 @@ import {
   computeOrgFleetStats,
 } from '../hangar/data/hangarStore';
 import { computeConcentricFleetLayout } from '../hangar/components/FleetMassView';
-import type { PilotHangar } from '../hangar/types/hangar';
+import { getShipClassRank, type PilotHangar } from '../hangar/types/hangar';
 import type { ShipTemplate } from '../planner/types/planner';
 
 const TEMPLATES: ShipTemplate[] = [
@@ -151,5 +151,16 @@ describe('hangarStore aggregations', () => {
         expect(overlapsX && overlapsY).toBe(false);
       }
     }
+  });
+
+  it('keeps ground vehicles and snubs small even when paired with Support/Miner/Medical tags', () => {
+    expect(getShipClassRank(['Vehicle', 'Support'])).toBe(5);
+    expect(getShipClassRank(['Vehicle', 'Miner'])).toBe(5);
+    expect(getShipClassRank(['Vehicle', 'Medical'])).toBe(5);
+    expect(getShipClassRank(['Hoverbike', 'Vehicle'])).toBe(5);
+    expect(getShipClassRank(['Snub', 'Medical'])).toBe(4);
+    expect(getShipClassRank(['Snub', 'Fighter'])).toBe(4);
+    expect(getShipClassRank(['Miner'])).toBe(2);
+    expect(getShipClassRank(['Capital'])).toBe(0);
   });
 });

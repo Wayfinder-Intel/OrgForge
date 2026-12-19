@@ -37,7 +37,8 @@ const CLASS_BOX: Record<number, { w: number; h: number }> = {
   1: { w: 152, h: 80 }, // Gunship
   2: { w: 120, h: 66 }, // Industrial / Freighter / Miner / Medical / Dropship
   3: { w: 84, h: 48 }, // Fighter
-  4: { w: 60, h: 36 }, // Snub / Vehicle / Hoverbike
+  4: { w: 58, h: 36 }, // Snub
+  5: { w: 42, h: 28 }, // Ground Vehicle / Hoverbike (ATLS GEO, ROC, Ursa, Pulse, etc.)
 };
 
 export function computeConcentricFleetLayout(items: FleetMassShipItem[]): {
