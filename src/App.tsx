@@ -393,7 +393,7 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   async function handleConfirmDelivery(orderId: string, thumbsUp: boolean) {
     const updated = await confirmOrderDelivery(orderId, thumbsUp, activeOrgId);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
-    if (thumbsUp && activeOrgId) {
+    if (updated.thumbsUpGiven && activeOrgId) {
       void refreshBoard(activeOrgId);
     }
   }
@@ -703,6 +703,7 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
               orders={orders}
               wishlist={wishlist}
               currentUsername={currentUsername}
+              currentUserDiscordId={session.user?.discordId}
               crafterScores={crafterScores}
               hasActiveOrg={hasActiveOrg}
               onOpenOrgModal={() => setOrgModalOpen(true)}

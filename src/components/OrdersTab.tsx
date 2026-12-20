@@ -33,6 +33,7 @@ interface OrdersTabProps {
   orders: CraftingOrder[];
   wishlist: WishlistEntry[];
   currentUsername: string;
+  currentUserDiscordId?: string;
   crafterScores?: Record<string, number>;
   hasActiveOrg?: boolean;
   onOpenOrgModal?: () => void;
@@ -93,6 +94,7 @@ export function OrdersTab({
   orders,
   wishlist,
   currentUsername,
+  currentUserDiscordId,
   crafterScores = {},
   hasActiveOrg = true,
   onOpenOrgModal,
@@ -1400,9 +1402,26 @@ export function OrdersTab({
                 <div className="grid grid-cols-1 gap-2.5 2xl:grid-cols-2">
                   {displayedOrders.map((order) => {
                     const isOwnOrder =
-                      Boolean(currentUsername) &&
-                      order.requesterName.trim().toLowerCase() ===
-                        currentUsername.trim().toLowerCase();
+                      (Boolean(currentUserDiscordId) &&
+                        Boolean(order.requesterDiscordId) &&
+                        order.requesterDiscordId === currentUserDiscordId) ||
+                      (Boolean(currentUsername) &&
+                        order.requesterName.trim().toLowerCase() ===
+                          currentUsername.trim().toLowerCase());
+                    const isSelfCrafted = Boolean(
+                      (order.assignedCrafterDiscordId &&
+                        ((currentUserDiscordId &&
+                          order.assignedCrafterDiscordId === currentUserDiscordId) ||
+                          (order.requesterDiscordId &&
+                            order.assignedCrafterDiscordId === order.requesterDiscordId))) ||
+                        (order.assignedCrafter &&
+                          ((currentUsername &&
+                            order.assignedCrafter.trim().toLowerCase() ===
+                              currentUsername.trim().toLowerCase()) ||
+                            order.assignedCrafter.trim().toLowerCase() ===
+                              order.requesterName.trim().toLowerCase())),
+                    );
+                    const canThankCrafter = Boolean(order.assignedCrafter) && !isSelfCrafted;
 
                     return (
                       <div
@@ -1484,24 +1503,24 @@ export function OrdersTab({
                             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border border-[#9DA938] bg-[#9DA938]/12 px-3 py-2 text-xs">
                               <span className="text-[#E4EE88]">Confirm receipt?</span>
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  disabled={confirmingOrderId === order.id}
-                                  onClick={async () => {
-                                    setConfirmingOrderId(order.id);
-                                    try {
-                                      await onConfirmDelivery(order.id, true);
-                                    } finally {
-                                      setConfirmingOrderId(null);
-                                    }
-                                  }}
-                                  className="ref-btn-olive font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
-                                >
-                                  <ThumbsUp className="h-3 w-3" />
-                                  <span>
-                                    Collect + Thank {order.assignedCrafter || 'Crafter'}
-                                  </span>
-                                </button>
+                                {canThankCrafter && (
+                                  <button
+                                    type="button"
+                                    disabled={confirmingOrderId === order.id}
+                                    onClick={async () => {
+                                      setConfirmingOrderId(order.id);
+                                      try {
+                                        await onConfirmDelivery(order.id, true);
+                                      } finally {
+                                        setConfirmingOrderId(null);
+                                      }
+                                    }}
+                                    className="ref-btn-olive font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
+                                  >
+                                    <ThumbsUp className="h-3 w-3" />
+                                    <span>Collect + Thank {order.assignedCrafter}</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   disabled={confirmingOrderId === order.id}
@@ -1513,9 +1532,9 @@ export function OrdersTab({
                                       setConfirmingOrderId(null);
                                     }
                                   }}
-                                  className="ref-btn-steel font-mono-tech px-2 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
+                                  className={`${canThankCrafter ? 'ref-btn-steel' : 'ref-btn-olive'} font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50`}
                                 >
-                                  Confirm Only
+                                  {canThankCrafter ? 'Confirm Only' : 'Confirm Receipt'}
                                 </button>
                               </div>
                             </div>

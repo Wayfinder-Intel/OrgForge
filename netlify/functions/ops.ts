@@ -526,23 +526,31 @@ export default async function handler(req: Request): Promise<Response> {
         return jsonResponse({ order: mapped });
       }
 
+      const isSelfCrafted = Boolean(
+        (mapped.assignedCrafterDiscordId &&
+          (mapped.assignedCrafterDiscordId === user.discordId ||
+            (mapped.requesterDiscordId &&
+              mapped.assignedCrafterDiscordId === mapped.requesterDiscordId))) ||
+          (mapped.assignedCrafter &&
+            (mapped.assignedCrafter.trim().toLowerCase() === user.username.trim().toLowerCase() ||
+              mapped.assignedCrafter.trim().toLowerCase() ===
+                mapped.requesterName.trim().toLowerCase())),
+      );
+      const effectiveThumbsUp = thumbsUp && !isSelfCrafted && Boolean(mapped.assignedCrafter);
+
       const updatedOrderDoc = await wixClient.items.update(COLLECTIONS.orders, {
         ...doc,
         _id: doc._id,
         status: 'Delivered',
         deliveryConfirmed: true,
-        thumbsUpGiven: thumbsUp,
+        thumbsUpGiven: effectiveThumbsUp,
         updatedAt: now,
       });
 
       const finalOrder = mapOrder(updatedOrderDoc as Record<string, unknown>);
 
       // Award +1 crafterScore if requester gave a thumbs-up (and didn't craft their own order)
-      if (
-        thumbsUp &&
-        finalOrder.assignedCrafter &&
-        finalOrder.assignedCrafterDiscordId !== user.discordId
-      ) {
+      if (effectiveThumbsUp && finalOrder.assignedCrafter) {
         const allUsers = await queryAll(wixClient, COLLECTIONS.users);
         const crafterDoc = allUsers.find(
           (u) =>

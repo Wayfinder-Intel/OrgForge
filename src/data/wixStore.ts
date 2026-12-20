@@ -1453,26 +1453,34 @@ export async function confirmOrderDelivery(
   if (idx === -1) throw new Error('Order not found.');
   if (orders[idx].deliveryConfirmed) return orders[idx];
 
+  const existing = orders[idx];
+  const actorName = getRememberedUsername() || existing.requesterName;
+  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
+  const actorUser = users.find((u) => u.username.toLowerCase() === actorName.toLowerCase());
+  const isSelfCrafted = Boolean(
+    (existing.assignedCrafterDiscordId &&
+      ((actorUser?.discordId && existing.assignedCrafterDiscordId === actorUser.discordId) ||
+        (existing.requesterDiscordId &&
+          existing.assignedCrafterDiscordId === existing.requesterDiscordId))) ||
+      (existing.assignedCrafter &&
+        (existing.assignedCrafter.trim().toLowerCase() === actorName.trim().toLowerCase() ||
+          existing.assignedCrafter.trim().toLowerCase() ===
+            existing.requesterName.trim().toLowerCase())),
+  );
+  const effectiveThumbsUp = thumbsUp && !isSelfCrafted && Boolean(existing.assignedCrafter);
+
   const updated: CraftingOrder = {
-    ...orders[idx],
+    ...existing,
     status: 'Delivered',
     deliveryConfirmed: true,
-    thumbsUpGiven: thumbsUp,
+    thumbsUpGiven: effectiveThumbsUp,
     updatedAt: new Date().toISOString(),
   };
   const nextOrders = [...orders];
   nextOrders[idx] = updated;
   writeLocal(STORAGE_KEYS.orders, nextOrders);
 
-  const actorName = getRememberedUsername() || updated.requesterName;
-  const users = readLocal<OrgUser[]>(STORAGE_KEYS.users, SEED_USERS);
-  const actorUser = users.find((u) => u.username.toLowerCase() === actorName.toLowerCase());
-
-  if (
-    thumbsUp &&
-    updated.assignedCrafter &&
-    updated.assignedCrafter.trim().toLowerCase() !== actorName.trim().toLowerCase()
-  ) {
+  if (effectiveThumbsUp && updated.assignedCrafter) {
     const nextUsers = users.map((u) => {
       const match =
         (updated.assignedCrafterDiscordId && u.discordId === updated.assignedCrafterDiscordId) ||

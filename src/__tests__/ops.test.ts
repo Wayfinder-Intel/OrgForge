@@ -739,6 +739,26 @@ describe('claimOrder blueprint enforcement', () => {
     const clearedBp = await adminUpdateBlueprintRecipe('bp-fr66', []);
     expect(clearedBp.recipe).toHaveLength(0);
   });
+
+  it('prevents thanking yourself when confirming a self-crafted order', async () => {
+    await registerUser('Bob');
+    const selfOrder = await createOrder({
+      requesterName: 'Bob',
+      blueprintId: 'bp-fr66',
+      quantity: 1,
+      note: 'Personal ship upgrade',
+      orgId: 'org-vanguard',
+    });
+    await claimOrder(selfOrder.id, 'miner-bob');
+    await updateOrderStatus(selfOrder.id, 'Delivered', 'Bob', 'org-vanguard');
+
+    const confirmed = await confirmOrderDelivery(selfOrder.id, true, 'org-vanguard');
+    expect(confirmed.deliveryConfirmed).toBe(true);
+    expect(confirmed.thumbsUpGiven).toBe(false);
+
+    const board = await getOrgBoardData('org-vanguard');
+    expect(board.crafterScores['bob'] ?? 0).toBe(0);
+  });
 });
 
 describe('Netlify session crypto & org password hashing', () => {
