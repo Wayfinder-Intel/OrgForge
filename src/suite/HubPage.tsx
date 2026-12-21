@@ -130,15 +130,15 @@ function ToolLauncherCard({
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col justify-between gap-5 p-5 sm:p-6">
-        <div className="space-y-3.5">
-          <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-[#3B4352]/80 bg-[#121418]">
                 <ToolIcon icon={tool.icon} className={`h-4.5 w-4.5 ${styles.iconTextClass}`} />
               </div>
-              <div>
-                <h2 className="font-display text-xl font-semibold tracking-[0.1em] text-[#ECEEF2] uppercase sm:text-2xl">
+              <div className="min-w-0">
+                <h2 className="font-display text-lg font-semibold tracking-[0.09em] text-[#ECEEF2] uppercase sm:text-xl">
                   {tool.name}
                 </h2>
                 <p className="font-mono-tech text-[10px] tracking-[0.08em] text-[#8B929E] uppercase">
@@ -449,9 +449,11 @@ export function HubPage({ onNavigate }: HubPageProps) {
 
   const showTelemetry = Boolean(session.user && !session.user.banned && activeOrgId);
   const gridColsClass =
-    ORGFORGE_TOOLS.length >= 3
-      ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
-      : 'grid-cols-1 lg:grid-cols-2';
+    ORGFORGE_TOOLS.length >= 4
+      ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-4'
+      : ORGFORGE_TOOLS.length === 3
+        ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+        : 'grid-cols-1 lg:grid-cols-2';
 
   return (
     <div className="flex min-h-screen flex-col text-[#E6E8EC]">
@@ -747,7 +749,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
         {/* Pending Invite / Welcome Notice Banners */}
         {pendingInviteCode && !session.user && (
           <div className="ref-panel flex flex-wrap items-center justify-between gap-3 border-[#9DA938]/50 bg-[#9DA938]/10 px-4 py-3 text-xs text-[#DCE67A]">
@@ -903,7 +905,7 @@ export function HubPage({ onNavigate }: HubPageProps) {
         </section>
 
         {/* Scalable Tool Launcher Grid */}
-        <section aria-label="OrgForge Tools" className={`grid gap-5 ${gridColsClass}`}>
+        <section aria-label="OrgForge Tools" className={`grid gap-4 xl:gap-5 ${gridColsClass}`}>
           {ORGFORGE_TOOLS.map((tool) => (
             <ToolLauncherCard
               key={tool.id}
