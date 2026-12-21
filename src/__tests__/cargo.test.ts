@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARGO_SHIP_CATALOG } from '../cargo/data/cargoShips';
+import { CARGO_SHIP_CATALOG, lookupCargoSpecForShipName } from '../cargo/data/cargoShips';
 import { buildSampleContracts } from '../cargo/data/sampleContracts';
 import {
   extractContractMeta,
@@ -272,5 +272,22 @@ describe('Cargo Route Planner MVP', () => {
       c2,
     );
     expect(noMixRoute.overlappingCommodities).toHaveLength(0);
+  });
+
+  it('matches all cargo-grid ships including small ships (315p, M80, Syulen) and excludes non-cargo variants', () => {
+    expect(lookupCargoSpecForShipName('Origin 315p')).toMatchObject({ scu: 12, maxBoxScu: 4 });
+    expect(lookupCargoSpecForShipName('M80')).toMatchObject({ scu: 2, maxBoxScu: 1 });
+    expect(lookupCargoSpecForShipName('Gatac Syulen')).toMatchObject({ scu: 6, maxBoxScu: 1 });
+    expect(lookupCargoSpecForShipName('Crusader Spirit C1')).toMatchObject({ scu: 64, maxBoxScu: 32 });
+    expect(lookupCargoSpecForShipName('Drake Ironclad Assault')).toMatchObject({ scu: 1152, maxBoxScu: 32 });
+    expect(lookupCargoSpecForShipName('Starlancer TAC')).toMatchObject({ scu: 96, maxBoxScu: 16 });
+    expect(lookupCargoSpecForShipName('Esperia Prowler Utility')).toMatchObject({ scu: 32, maxBoxScu: 8 });
+    expect(lookupCargoSpecForShipName('Anvil C8X Pisces Expedition')).toMatchObject({ scu: 4, maxBoxScu: 2 });
+
+    // Non-cargo combat / medical variants must not falsely match
+    expect(lookupCargoSpecForShipName('Esperia Prowler')).toBeNull();
+    expect(lookupCargoSpecForShipName('Aegis Gladius')).toBeNull();
+    expect(lookupCargoSpecForShipName('Cyclone TR')).toBeNull();
+    expect(lookupCargoSpecForShipName('Drake Cutlass Steel')).toBeNull();
   });
 });
