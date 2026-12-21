@@ -7,20 +7,22 @@
 ## 1. Executive Summary
 
 - **App Name:** OrgForge Suite (`sc-crafting-ops`)
-- **Current Version:** `v2.2` (Dec 2026)
+- **Current Version:** `v2.3` (Dec 2026)
 - **License:** Free & Open Source ([MIT License](LICENSE)) — unofficial fan-made Star Citizen project (all Star Citizen® / RSI® IP belongs to Cloud Imperium Rights LLC / Cloud Imperium Rights Ltd).
 - **Live Site:**
   - **Suite Hub (Home):** https://zingy-baklava-9d0342.netlify.app/
   - **Production Center:** https://zingy-baklava-9d0342.netlify.app/production
   - **Ops Planner:** https://zingy-baklava-9d0342.netlify.app/planner
   - **Hangar:** https://zingy-baklava-9d0342.netlify.app/hangar *(also accepts `/hanger`)*
+  - **Cargo Route Planner:** https://zingy-baklava-9d0342.netlify.app/cargo
 - **GitHub Repo:** https://github.com/Wayfinder-Intel/OrgForge
 - **What It Is:** A modular, multi-org web operations suite for *Star Citizen* organizations built around a shared Discord login, multi-org workspaces, Discord webhooks, and a cohesive Star Citizen matte refinery-console UI.
-- **Current Modules (3 Live + Suite Hub):**
-  1. **Suite Hub (`/`)** — Unified 3-column launcher home with wireframe module cards, shared org switcher/comms log, and **live per-org activity telemetry** pulled from each module.
+- **Current Modules (4 Live + Suite Hub):**
+  1. **Suite Hub (`/`)** — Unified 4-module launcher home with wireframe module cards, shared org switcher/comms log, and **live per-org activity telemetry** pulled from each module.
   2. **Production Center (`/production`)** — Pooled org crafting orders, shared blueprint tracking (460+ real game-file blueprints), wishlist unlock alerts, fair-share crafter queues, mining bills, and Discord alerts.
   3. **Ops Planner (`/planner`)** — Interactive wireframe fleet & mission planner with class-scaled ship/vehicle hulls, station crew signups, My Hangar ship deployment, carrier hangar docking, standalone squads, 15-minute reminders, past-op host cleanup, and copyable PNG/Discord Op Manifests.
   4. **Hangar (`/hangar`)** — Personal Hangar & Org-wide Fleet Registry with quick-search + visual catalog adding, wipe-safe Pledge (`$`) toggles, inline Build Notes, Callsigns, clickable Erkul loadout links, Concentric Fleet View armada canvas, and view-aware PNG/Discord exports.
+  5. **Cargo Route Planner (`/cargo`)** — Zero-login-required multi-drop hauling & courier planner with 100% local `tesseract.js` `Ctrl+V` screenshot OCR, auto-merged scrolled contracts, per-system interactive Stanton/Pyro/Nyx starmaps (planet clustering, surface bubbles, color halos, solid loaded vs. dotted deadhead legs), My Hangar ship capacity/orbital-only/hold-mix checks, `Optimize` / `No Mix` selection, active run checklist with live Cash Earned ticker, and 4-step Guided Tour.
 
 ---
 
@@ -37,7 +39,7 @@
 - **Extensible Tool Registry (`src/suite/tools.ts`):**
   - Single `ORGFORGE_TOOLS` registry drives both the Hub launcher grid and the shared `SuiteSwitcherDropdown` across every page.
   - Per-tool live telemetry hook in `src/suite/hubTelemetry.ts` (`Promise.allSettled` so modules fail independently).
-- **Testing:** Vitest 3 — 35 passing unit tests across `src/__tests__/ops.test.ts` (26), `src/__tests__/opTiming.test.ts` (4), and `src/__tests__/hangar.test.ts` (5).
+- **Testing:** Vitest 3 — 47 passing unit tests across `src/__tests__/ops.test.ts` (27), `src/__tests__/opTiming.test.ts` (4), `src/__tests__/hangar.test.ts` (6), and `src/__tests__/cargo.test.ts` (10).
 - **Local Preview Mode:** Runs offline with seeded multi-org demo data when `VITE_USE_NETLIFY_API` is unset; connects to Netlify Functions in production.
 
 ### Backend & Auth

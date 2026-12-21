@@ -46,6 +46,10 @@ import type {
 } from '../types/ops';
 import { formatBlueprintMeta } from '../utils/blueprintCopy';
 import {
+  SCUNPACKED_STARMAP_POSITIONS_URL,
+  syncCargoStarmapFromScunpacked,
+} from '../cargo/utils/starmapSync';
+import {
   SCUNPACKED_BLUEPRINTS_URL,
   parseCatalogImportText,
   parseCatalogImportWithStats,
@@ -469,9 +473,12 @@ export function AdminTab({
     }
 
     setFetchingUrl(true);
-    setFetchStatus(`Fetching ${url}...`);
+    setFetchStatus(`Fetching blueprints & starmap locations from scunpacked-data...`);
     try {
-      const res = await fetch(url);
+      const [res, starmapRes] = await Promise.all([
+        fetch(url),
+        syncCargoStarmapFromScunpacked(SCUNPACKED_STARMAP_POSITIONS_URL).catch(() => null),
+      ]);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status} fetching ${url}`);
       }
@@ -482,10 +489,13 @@ export function AdminTab({
       }
       setStagedItems(summary.items);
       setStageLabel(url);
+      const starmapNote = starmapRes
+        ? ` · Starmap refreshed (${starmapRes.locationCount} locations, ${starmapRes.jumpPointCount} jump points).`
+        : '';
       setFetchStatus(
         summary.skippedUnobtainable > 0
-          ? `Fetched ${summary.totalInFeed} entries → ${summary.items.length} obtainable in-game (${summary.skippedUnobtainable} unobtainable skipped). Review and click Commit below.`
-          : `Fetched ${summary.items.length} blueprint(s) — review and click Commit below.`,
+          ? `Fetched ${summary.totalInFeed} entries → ${summary.items.length} obtainable in-game (${summary.skippedUnobtainable} unobtainable skipped).${starmapNote} Review and click Commit below.`
+          : `Fetched ${summary.items.length} blueprint(s).${starmapNote} Review and click Commit below.`,
       );
     } catch (err) {
       setFetchStatus(null);

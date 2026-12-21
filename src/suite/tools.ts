@@ -1,9 +1,9 @@
 export type ToolAccent = 'olive' | 'orange' | 'steel';
 
-export type ToolIconName = 'hammer' | 'calendar-range' | 'warehouse';
+export type ToolIconName = 'hammer' | 'calendar-range' | 'warehouse' | 'route';
 
 export interface OrgForgeTool {
-  id: 'production' | 'planner' | 'hangar';
+  id: 'production' | 'planner' | 'hangar' | 'cargo';
   code: string;
   moduleTag: string;
   name: string;
@@ -89,6 +89,26 @@ export const ORGFORGE_TOOLS: OrgForgeTool[] = [
     wireframeSrc: '/wireframes/polaris.png',
     wireframeAlt: 'RSI Polaris fleet hangar schematic wireframe',
     ctaLabel: 'Open Hangar',
+  },
+  {
+    id: 'cargo',
+    code: 'MOD-04',
+    moduleTag: 'CARGO LOGISTICS · MVP',
+    name: 'Cargo Route Planner',
+    path: '/cargo',
+    accent: 'olive',
+    icon: 'route',
+    shortDescription: 'OCR contract ingest & multi-drop routing',
+    tagline:
+      'Paste Star Citizen hauling contract screenshots, pick a hull from My Hangar, and generate an optimal multi-drop interstellar route.',
+    highlights: [
+      'Client-side Ctrl+V screenshot OCR for MobiGlas hauling & delivery contracts',
+      'Per-system Stanton, Pyro & Nyx starmaps with color-coded multi-contract halos',
+      'My Hangar ship capacity, max-crate & orbital-only checks + No Mix hold protection',
+    ],
+    wireframeSrc: '/wireframes/scu-box.png',
+    wireframeAlt: '1 SCU Star Citizen cargo container wireframe',
+    ctaLabel: 'Open Cargo Planner',
   },
 ];
 

@@ -1,3 +1,4 @@
+import { CARGO_LOCATIONS } from '../cargo/data/cargoLocations';
 import { getOrgBoardData, isNetlifyApiMode } from '../data/wixStore';
 import { computeOrgFleetStats, getHangarBootstrap } from '../hangar/data/hangarStore';
 import { loadPlannerState } from '../planner/data/plannerStore';
@@ -153,5 +154,13 @@ export async function fetchHubTelemetry(
     production: prodResult.status === 'fulfilled' ? prodResult.value : null,
     planner: plannerResult.status === 'fulfilled' ? plannerResult.value : null,
     hangar: hangarResult.status === 'fulfilled' ? hangarResult.value : null,
+    cargo: {
+      headline: 'Stanton · Pyro · Nyx 3D routing & local OCR ingest ready',
+      stats: [
+        { label: 'Starmap Nodes', value: String(CARGO_LOCATIONS.length), tone: 'olive' },
+        { label: 'Systems', value: '3', tone: 'neutral' },
+        { label: 'OCR Engine', value: 'LOCAL', tone: 'orange' },
+      ],
+    },
   };
 }

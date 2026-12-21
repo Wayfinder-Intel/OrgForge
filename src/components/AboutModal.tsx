@@ -1,6 +1,6 @@
 import { ExternalLink, Sparkles, X } from 'lucide-react';
 
-export const APP_VERSION = 'v2.2';
+export const APP_VERSION = 'v2.3';
 export const GITHUB_REPO_URL = 'https://github.com/Wayfinder-Intel/OrgForge';
 
 interface ChangelogEntry {
@@ -10,6 +10,18 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v2.3',
+    date: 'Dec 2026',
+    items: [
+      'Launched OrgForge // Cargo Route Planner (/cargo) — Tool #4 in the OrgForge Suite (100% usable without signing in; Discord login is optional for pulling your My Hangar hulls).',
+      '100% Local Browser OCR Ingest: press Ctrl+V (or drag-and-drop) any MobiGlas hauling, Covalex delivery, courier, or package recovery screenshot to extract pickups, drop-offs, SCU volumes (including .25 & 0.125 SCU hand-carry packages), rewards, and max crate sizes — with smart auto-merge for scrolled multi-screenshot contracts.',
+      'Per-System Interactive Starmaps (Stanton, Pyro & Nyx): real game-file 3D coordinates, authentic 90° Pyro orientation, Jump Gate transitions, scroll-to-zoom & drag-to-pan on all maps, planet clustering that fans out into surface-only bubbles on zoom, color-coded contract halos (up to 6 slots), solid loaded vs. dotted grey deadhead legs, and bidirectional Map ↔ Contract Pool hover.',
+      'Hold Safety & Smart Routing: My Hangar / All Ships / Custom SCU picker with Peak Hold, Max Crate Fit, Orbital-Only (Hull C) surface warnings, simultaneous Hold Mix ("⚠ Keep Separate") detection, ▲ COLLECT vs. ▲ LOAD badges, and 1-click Optimize / No Mix route selection.',
+      'Active Run Cockpit & 4-Step Guide: hit SET ROUTE & GO to tick off stops on the Flight Plan or directly on the Starmaps while completed contracts grey out and Cash Earned ticks up live, plus a built-in 4-step Cargo Guide.',
+      'Sys-Admin Sync Upgrade: refreshing blueprints from scunpacked-data now refreshes Cargo starmap locations & jump points in parallel (upstream automatically supersedes temporary Nyx I fallbacks as game files update).',
+    ],
+  },
   {
     version: 'v2.2',
     date: 'Dec 2026',
@@ -166,9 +178,11 @@ export function AboutModal({ onClose }: AboutModalProps) {
             OrgForge is a free, open-source (MIT) web suite for Star Citizen organizations uniting{' '}
             <strong className="text-slate-100">Production Center</strong> (blueprints, crafting
             orders &amp; mining bills), <strong className="text-slate-100">Ops Planner</strong>{' '}
-            (visual fleet operations &amp; crew signups), and{' '}
+            (visual fleet operations &amp; crew signups),{' '}
             <strong className="text-slate-100">Hangar</strong> (personal &amp; org fleet registry
-            with concentric Armada View &amp; Erkul links).
+            with concentric Armada View &amp; Erkul links), and{' '}
+            <strong className="text-slate-100">Cargo Route Planner</strong> (local OCR contract
+            ingest &amp; multi-drop interstellar starmap routing).
           </p>
 
           <a
@@ -180,6 +194,53 @@ export function AboutModal({ onClose }: AboutModalProps) {
             <span>Open Source on GitHub — Wayfinder-Intel/OrgForge (MIT License)</span>
             <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
           </a>
+
+          <div className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-3 text-[11px] leading-relaxed text-slate-400">
+            <div className="font-mono-tech mb-1.5 text-[10px] font-semibold tracking-wider text-[#DCE67A] uppercase">
+              // Data Sources, Open-Source Tooling &amp; Thanks
+            </div>
+            <ul className="space-y-1 text-slate-300">
+              <li>
+                <a
+                  href="https://github.com/StarCitizenWiki/scunpacked-data"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-sky-300 hover:underline"
+                >
+                  StarCitizenWiki / scunpacked-data
+                </a>{' '}
+                — Extracted Star Citizen blueprints, crafting recipes, starmap locations, 3D
+                coordinates &amp; jump points.
+              </li>
+              <li>
+                <a
+                  href="https://github.com/naptha/tesseract.js"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-sky-300 hover:underline"
+                >
+                  Tesseract.js
+                </a>{' '}
+                — 100% client-side in-browser OCR powering private contract screenshot ingest.
+              </li>
+              <li>
+                <strong className="text-slate-200">Mr Kraken&apos;s StarStrings</strong> — Community
+                localization support (flagging <code className="text-[#F2A679]">[!]</code> cargo
+                &amp; cleanly parsing StarStrings contract headers).
+              </li>
+              <li>
+                <a
+                  href="https://www.erkul.games/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-sky-300 hover:underline"
+                >
+                  Erkul Games
+                </a>{' '}
+                — Community ship loadout calculator linked directly from Hangar &amp; Org Fleet.
+              </li>
+            </ul>
+          </div>
 
           <div className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-3 text-[11px] leading-relaxed text-slate-400">
             <div className="font-mono-tech mb-1 text-[10px] font-semibold tracking-wider text-slate-300 uppercase">

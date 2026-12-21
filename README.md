@@ -1,11 +1,12 @@
-# OrgForge — Star Citizen Operations Suite (v2.2)
+# OrgForge — Star Citizen Operations Suite (v2.3)
 
-**OrgForge** is a **free, open-source (MIT)** modular web platform for *Star Citizen* organizations uniting **Suite Hub** (`/`), **Production Center** (`/production`), **Ops Planner** (`/planner`), and **Hangar** (`/hangar`) under one shared Discord login, multi-org workspace system, and per-org Discord webhook integration.
+**OrgForge** is a **free, open-source (MIT)** modular web platform for *Star Citizen* organizations uniting **Suite Hub** (`/`), **Production Center** (`/production`), **Ops Planner** (`/planner`), **Hangar** (`/hangar`), and **Cargo Route Planner** (`/cargo`) under one shared Discord login, multi-org workspace system, and per-org Discord webhook integration.
 
 - **Suite Hub (Home):** https://zingy-baklava-9d0342.netlify.app/
 - **Production Center:** https://zingy-baklava-9d0342.netlify.app/production
 - **Ops Planner:** https://zingy-baklava-9d0342.netlify.app/planner
 - **Hangar:** https://zingy-baklava-9d0342.netlify.app/hangar
+- **Cargo Route Planner:** https://zingy-baklava-9d0342.netlify.app/cargo
 
 ---
 
@@ -46,12 +47,34 @@
 
 ---
 
+## Module 4 — Cargo Route Planner (`/cargo`)
+
+- **Zero Sign-In Required (Optional Hangar Sync)** — Works immediately out of the box with no login required; signing in with Discord is completely optional to pull cargo hulls from your **My Hangar** and see Org Comms Log alerts. Includes a built-in 4-step **Guide** and a 4-contract **Load Demo Stack** button.
+- **100% Local Browser Screenshot OCR (`Ctrl+V`)** — Paste or drag-and-drop MobiGlas hauling, Covalex delivery, courier, or package recovery screenshots directly in the browser (images never leave your PC). Automatically parses pickups, drop-offs, SCU volumes (including `.25` / `0.125` SCU hand-carry boxes), rewards, max crate sizes, and merges scrolled multi-screenshot contracts without duplicating legs or rewards.
+- **Per-System Interactive Starmaps (Stanton, Pyro & Nyx)** — Renders side-by-side (or stacked/fullscreen) holographic 2D starmaps per visited star system using real 3D game-file coordinates, authentic Pyro in-game orientation, Jump Gate transitions, scroll-to-zoom & drag-to-pan on every map, planet stop clustering that fans out into surface-only bubbles when zoomed in, and solid olive (loaded) vs. dotted grey (empty deadhead) route legs.
+- **Color-Coded Contract Halos & Bidirectional Hover** — Every contract gets a matching left-rail color stripe and starmap halo ring (splitting into halves, thirds, quarters, fifths, and sixths on shared hubs). Hover a contract to light up its stops on the map, or hover any map dot to highlight its linked contracts.
+- **Hold Safety & Smart Routing** — Pick from **My Hangar**, 24 curated SC haulers, or **Custom SCU** with live **Peak Hold**, **Max Crate Fit**, **Orbital-Only (Hull C)** ground warnings, **`⚠ Keep Separate`** simultaneous-commodity alerts, **`▲ COLLECT`** (package) vs. **`▲ LOAD`** (freight elevator) badges, and 1-click **Optimize** / **No Mix** selection.
+- **Active Run Cockpit** — Hit **SET ROUTE & GO** to tick off stops from either the Flight Plan or directly on the starmap; completed contracts grey out automatically while your **Cash Earned** counter ticks up live.
+
+---
+
 ## Tech Stack
 
-- **Frontend:** React 19, TypeScript 5.8, Tailwind CSS v4, Vite 6, `lucide-react`, Vitest 3
+- **Frontend:** React 19, TypeScript 5.8, Tailwind CSS v4, Vite 6, `lucide-react`, `tesseract.js`, Vitest 3
 - **Auth & API:** Netlify Functions (`/api/auth/*`, `/api/orgs`, `/api/ops`, `/api/planner`, `/api/hangar`, `/api/admin`) with Discord OAuth2 + HMAC-SHA256 `HttpOnly` session cookies
 - **Database:** Wix Headless CMS (`Orgs`, `OrgUsers`, `BlueprintsCatalog`, `Miners`, `CraftingOrders`, `BlueprintWishlist`, `PlannerShips`, `PlannerEvents`)
-- **Game Data:** Enriched from [`StarCitizenWiki/scunpacked-data`](https://github.com/StarCitizenWiki/scunpacked-data)
+
+---
+
+## Data Sources & Acknowledgements
+
+OrgForge would not be possible without the amazing *Star Citizen* open-source and community ecosystem. Huge thanks to:
+
+- **[StarCitizenWiki / scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data)** — Game-file extracted blueprints, crafting recipes, starmap hierarchy, 3D coordinates, and jump points powering Production Center and Cargo Route Planner.
+- **[Tesseract.js](https://github.com/naptha/tesseract.js)** — Open-source client-side WebAssembly OCR engine enabling 100% private, zero-server contract screenshot ingest.
+- **Mr Kraken's StarStrings** — Popular community localization pack supported cleanly by the Cargo OCR parser (including `[!]` high-risk cargo flags).
+- **[Erkul Games](https://www.erkul.games/)** — Community DPS & ship loadout calculator linked directly from Hangar and Org Fleet cards.
+- **Community Pilots & Testers** — Thanks to everyone who tested contracts across Stanton, Pyro, and Nyx and helped scout the new Nyx I surface sites.
 
 ---
 
