@@ -62,6 +62,8 @@ interface TopNavProps {
   orgHullCount: number;
   myShipCount: number;
   notifications: UserNotification[];
+  tourSeen?: boolean;
+  onStartTour: () => void;
   onNavigate: (path: string) => void;
   onSwitchOrg: (orgId: string) => void;
   onOpenOrgModal: () => void;
@@ -85,6 +87,8 @@ export function TopNav({
   orgHullCount,
   myShipCount,
   notifications,
+  tourSeen = false,
+  onStartTour,
   onNavigate,
   onSwitchOrg,
   onOpenOrgModal,
@@ -171,6 +175,19 @@ export function TopNav({
                 >
                   ORGS
                 </button>
+                <span className="text-[#525D70]">·</span>
+                <button
+                  type="button"
+                  onClick={onStartTour}
+                  title="Guided Tour of OrgForge Hangar"
+                  className={
+                    tourSeen
+                      ? 'text-[#6E7685] underline-offset-2 transition hover:text-[#B8C0CC] hover:underline'
+                      : 'rounded-[2px] border border-[#9DA938]/45 bg-[#9DA938]/10 px-1.5 py-px text-[#DCE67A] transition hover:border-[#9DA938] hover:bg-[#9DA938]/25'
+                  }
+                >
+                  TOUR
+                </button>
               </div>
 
               <div className="flex items-baseline gap-2">
@@ -214,6 +231,7 @@ export function TopNav({
                   <button
                     key={tab.id}
                     type="button"
+                    data-tour={`hangar-tab-${tab.id}`}
                     onClick={() => onChangeTab(tab.id)}
                     className={`font-display inline-flex items-center gap-1.5 rounded-[2px] border px-3 py-1.5 text-xs font-semibold tracking-[0.09em] uppercase transition ${
                       active
@@ -422,6 +440,7 @@ export function TopNav({
               <button
                 key={tab.id}
                 type="button"
+                data-tour={`hangar-tab-${tab.id}`}
                 onClick={() => onChangeTab(tab.id)}
                 className={`font-display inline-flex items-center gap-1.5 rounded-[2px] border px-3 py-1 text-xs font-semibold tracking-[0.09em] uppercase transition ${
                   active

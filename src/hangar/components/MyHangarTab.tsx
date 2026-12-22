@@ -252,7 +252,7 @@ export function MyHangarTab({
 
         <div className="flex flex-wrap items-center justify-between gap-3 bg-[#14161B] px-4 py-3">
           {/* Quick Search & Add Ship */}
-          <div className="flex min-w-[260px] flex-1 flex-wrap items-center gap-2">
+          <div data-tour="hangar-add-bar" className="flex min-w-[260px] flex-1 flex-wrap items-center gap-2">
             <div className="relative min-w-[230px] flex-1 max-w-md" ref={quickRef}>
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#9DA938]" />
               <input
@@ -382,7 +382,7 @@ export function MyHangarTab({
           </div>
 
           {/* Right: Counts + Wipe-Day Clear + Cards/Fleet View Toggle */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div data-tour="hangar-view-export" className="flex flex-wrap items-center gap-2.5">
             <div className="font-mono-tech flex items-center gap-2 rounded-[2px] border border-[#262C36] bg-[#111317] px-2.5 py-1.5 text-[11px]">
               <span className="font-bold text-[#ECEEF2]">
                 {ships.length} Hull{ships.length === 1 ? '' : 's'}

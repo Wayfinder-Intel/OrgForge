@@ -19,6 +19,7 @@ import {
 import type { AuthSession } from '../types/ops';
 import { computeOrgFleetStats, getHangarBootstrap, saveMyHangar } from './data/hangarStore';
 import type { HangarBootstrapData, HangarShipEntry, HangarTab } from './types/hangar';
+import { HANGAR_TOUR_STEPS, HangarTourOverlay } from './components/HangarTourOverlay';
 import { MyHangarTab } from './components/MyHangarTab';
 import { OrgFleetTab } from './components/OrgFleetTab';
 import { TopNav } from './components/TopNav';
@@ -51,6 +52,30 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
   const [orgAdminModalOpen, setOrgAdminModalOpen] = useState(false);
   const [orgsDirectoryOpen, setOrgsDirectoryOpen] = useState(false);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+  const [tourSeen, setTourSeen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('orgforge.hangar.tourSeen.v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const markTourSeen = () => {
+    setTourSeen(true);
+    try {
+      localStorage.setItem('orgforge.hangar.tourSeen.v1', '1');
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const handleTourStepChange = (nextIndex: number) => {
+    const step = HANGAR_TOUR_STEPS[nextIndex];
+    if (step) setActiveTab(step.tab);
+    setTourStep(nextIndex);
+  };
 
   const backendMode = getStoreMode();
   const activeOrg =
@@ -203,6 +228,12 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
         orgHullCount={stats.totalHulls}
         myShipCount={myShips.length}
         notifications={session.user?.notifications ?? []}
+        tourSeen={tourSeen}
+        onStartTour={() => {
+          handleTourStepChange(0);
+          setTourOpen(true);
+          markTourSeen();
+        }}
         onNavigate={onNavigate}
         onSwitchOrg={handleSwitchOrg}
         onOpenOrgModal={() => setOrgModalOpen(true)}
@@ -362,6 +393,14 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
       )}
 
       {aboutModalOpen && <AboutModal onClose={() => setAboutModalOpen(false)} />}
+
+      {tourOpen && (
+        <HangarTourOverlay
+          stepIndex={tourStep}
+          onChangeStep={handleTourStepChange}
+          onClose={() => setTourOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -184,7 +184,7 @@ export function OrgFleetTab({
   return (
     <div className="flex flex-1 flex-col space-y-4">
       {/* Top Telemetry & Export Banner */}
-      <section className="ref-panel overflow-hidden">
+      <section data-tour="hangar-org-telemetry" className="ref-panel overflow-hidden">
         <div className="ref-strip">
           <span>// ORG FLEET REGISTRY · {orgName.toUpperCase()}</span>
           <div className="flex items-center gap-2">
@@ -270,7 +270,7 @@ export function OrgFleetTab({
       </section>
 
       {/* Filter & View Controls */}
-      <section className="ref-panel p-3.5">
+      <section data-tour="hangar-org-filters" className="ref-panel p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Search */}
           <div className="relative min-w-[220px] flex-1">
