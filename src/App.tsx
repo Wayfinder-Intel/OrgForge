@@ -66,7 +66,15 @@ import type {
 } from './types/ops';
 
 export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}) {
-  const [mode, setMode] = useState<DashboardMode>('orders');
+  const [mode, setMode] = useState<DashboardMode>(() => {
+    try {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab === 'admin') return 'admin';
+    } catch {
+      // ignore
+    }
+    return 'orders';
+  });
   const [session, setSession] = useState<AuthSession>({
     user: null,
     isAdmin: false,
@@ -449,11 +457,11 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
       body: 'Track which unowned Star Citizen blueprints your org wants to hunt next and see how many teammates requested each one.',
     },
     logbook: {
-      title: 'Org Crafting Logbook',
+      title: 'Org Order Book',
       body: 'View active crafting orders in fair-share priority order so crafters with matching blueprints can claim and build them.',
     },
     claimed: {
-      title: 'Crafter Dashboard & Mining Bill',
+      title: 'Crafter Log & Mining Bill',
       body: 'See orders you have claimed, update delivery status, and automatically calculate Low-Q and High-Q ore & gem totals.',
     },
     miners: {

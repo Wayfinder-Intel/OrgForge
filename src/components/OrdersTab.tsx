@@ -322,7 +322,7 @@ export function OrdersTab({
         qualityPreference,
       });
       setSubmitMessage(
-        `Submitted ${Math.max(1, quantity || 1)}× ${selectedBlueprint.name} to Logbook.`,
+        `Submitted ${Math.max(1, quantity || 1)}× ${selectedBlueprint.name} to Order Book.`,
       );
       setSelectedBlueprintId('');
       setQuantity(1);

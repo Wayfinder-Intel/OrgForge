@@ -18,13 +18,17 @@ function getSessionSecret(): string {
   return secret;
 }
 
-export function isAdminDiscordId(discordId: string): boolean {
+export function getAdminDiscordIds(): string[] {
   const raw = (process.env.ADMIN_DISCORD_IDS || '').trim();
-  if (!raw) return false;
-  const list = raw
+  if (!raw) return [];
+  return raw
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+export function isAdminDiscordId(discordId: string): boolean {
+  const list = getAdminDiscordIds();
   return list.includes(discordId.trim());
 }
 

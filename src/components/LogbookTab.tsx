@@ -307,7 +307,7 @@ export function LogbookTab({
           <div className="flex items-center gap-3.5">
             <div className="ref-hatch-steel h-3.5 flex-1" />
             <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#F0F2F5] uppercase">
-              LOGBOOK
+              ORDER BOOK
             </span>
           </div>
         </div>
@@ -396,7 +396,7 @@ export function LogbookTab({
             onClick={onGoToClaimedTab}
             className="font-mono-tech text-[10px] font-bold tracking-wider uppercase underline hover:text-white"
           >
-            OPEN CRAFTER OPS →
+            OPEN CRAFTER LOG →
           </button>
         </div>
       )}
@@ -404,7 +404,7 @@ export function LogbookTab({
       {viewMode === 'sequential' ? (
         sequentialOrders.length === 0 ? (
           <div className="ref-panel p-8 text-center font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
-            NO MATCHING WORK ORDERS IN LOGBOOK.
+            NO MATCHING WORK ORDERS IN ORDER BOOK.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">

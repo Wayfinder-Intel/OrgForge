@@ -209,7 +209,7 @@ export async function findOrCreateDiscordUser(
   discordId: string,
   username: string,
   avatarUrl?: string,
-): Promise<{ doc: Record<string, unknown> & { _id: string }; user: OrgUser }> {
+): Promise<{ doc: Record<string, unknown> & { _id: string }; user: OrgUser; isNew: boolean }> {
   const allUsers = await queryAll(client, COLLECTIONS.users);
   const existing = allUsers.find((u) => String(u.discordId ?? '') === discordId);
   if (existing) {
@@ -224,9 +224,9 @@ export async function findOrCreateDiscordUser(
         usernameLower: username.toLowerCase(),
         avatarUrl: avatarUrl ?? '',
       })) as Record<string, unknown> & { _id: string };
-      return { doc: updated, user: mapOrgUser(updated) };
+      return { doc: updated, user: mapOrgUser(updated), isNew: false };
     }
-    return { doc: existing, user: mapOrgUser(existing) };
+    return { doc: existing, user: mapOrgUser(existing), isNew: false };
   }
 
   const inserted = (await client.items.insert(COLLECTIONS.users, {
@@ -239,7 +239,7 @@ export async function findOrCreateDiscordUser(
     notifications: [],
     createdAt: new Date().toISOString(),
   } as never)) as Record<string, unknown> & { _id: string };
-  return { doc: inserted, user: mapOrgUser(inserted) };
+  return { doc: inserted, user: mapOrgUser(inserted), isNew: true };
 }
 
 export async function pushUserNotifications(

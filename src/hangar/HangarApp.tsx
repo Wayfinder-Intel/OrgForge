@@ -221,6 +221,7 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
         activeTab={activeTab}
         onChangeTab={setActiveTab}
         user={session.user}
+        isAdmin={session.isAdmin}
         memberOrgs={session.memberOrgs}
         activeOrgId={activeOrgId}
         canManageActiveOrg={canManageActiveOrg}

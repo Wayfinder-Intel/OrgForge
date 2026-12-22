@@ -134,7 +134,7 @@ export function AuthOrgGate({
             OrgForge
           </h1>
           <p className="mt-1.5 text-xs text-[#8B929E]">
-            Star Citizen Production, Blueprint Logbook &amp; Mining Ops
+            Star Citizen Production, Order Book &amp; Mining Ops
           </p>
         </div>
 
@@ -245,7 +245,7 @@ export function AuthOrgGate({
               : 'Join Another Org or Create a New One'}
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
-            Orders, logbooks, and wishlists stay isolated inside each org. Your synced blueprints
+            Orders, order books, and wishlists stay isolated inside each org. Your synced blueprints
             follow you across any org you belong to.
           </p>
         </div>

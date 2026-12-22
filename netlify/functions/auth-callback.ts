@@ -2,6 +2,7 @@ import {
   OAUTH_STATE_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   buildCookieHeader,
+  getAdminDiscordIds,
   getRequestOrigin,
   jsonResponse,
   parseCookies,
@@ -12,6 +13,7 @@ import {
   findOrCreateDiscordUser,
   getWixServerClient,
   parseJsonArray,
+  pushUserNotifications,
   queryAll,
 } from './_lib/wixServer';
 
@@ -84,12 +86,31 @@ export default async function handler(req: Request): Promise<Response> {
       : undefined;
 
     const wixClient = getWixServerClient();
-    const { doc: userDoc, user } = await findOrCreateDiscordUser(
+    const { doc: userDoc, user, isNew } = await findOrCreateDiscordUser(
       wixClient,
       discordUser.id,
       displayName,
       avatarUrl,
     );
+
+    // Notify system administrators whenever a pilot signs in to OrgForge for the first time
+    if (isNew) {
+      try {
+        const adminIds = getAdminDiscordIds().filter((id) => id !== discordUser.id);
+        if (adminIds.length > 0) {
+          await pushUserNotifications(
+            wixClient,
+            { discordIds: adminIds },
+            {
+              kind: 'admin_user_signup',
+              message: `[SYS] New pilot signed in for the first time: ${displayName}`,
+            },
+          );
+        }
+      } catch (notifyErr) {
+        console.error('[auth-callback] Admin first-signin notify failed:', notifyErr);
+      }
+    }
 
     const isHttps = origin.startsWith('https://');
     const pendingInvite = (cookies['orgforge_pending_invite'] || '').trim();

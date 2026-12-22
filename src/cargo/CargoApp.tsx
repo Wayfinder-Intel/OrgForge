@@ -531,6 +531,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
       {/* Unified OrgForge Suite TopNav */}
       <CargoTopNav
         user={session.user}
+        isAdmin={session.isAdmin}
         memberOrgs={session.memberOrgs}
         activeOrgId={activeOrgId}
         canManageActiveOrg={canManageActiveOrg}

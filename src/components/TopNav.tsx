@@ -128,7 +128,7 @@ export function TopNav({
     },
     {
       id: 'logbook',
-      label: 'Logbook',
+      label: 'Order Book',
       badge: unclaimedActiveCount,
       icon: BookOpen,
       activeIconClass: 'text-[#E6E8EC]',
@@ -136,7 +136,7 @@ export function TopNav({
     },
     {
       id: 'claimed',
-      label: 'Crafter Ops',
+      label: 'Crafter Log',
       badge: claimedActiveCount,
       icon: Pickaxe,
       activeIconClass: 'text-[#121316]',
@@ -476,7 +476,13 @@ export function TopNav({
                               type="button"
                               onClick={() => {
                                 if (!n.read) onMarkNotificationsRead([n.id]);
-                                if (n.kind === 'member_joined' && canManageActiveOrg) {
+                                if (
+                                  (n.kind === 'admin_user_signup' || n.kind === 'admin_org_created') &&
+                                  isAdmin
+                                ) {
+                                  setNotifOpen(false);
+                                  onChangeMode('admin');
+                                } else if (n.kind === 'member_joined' && canManageActiveOrg) {
                                   setNotifOpen(false);
                                   onOpenOrgAdminModal();
                                 } else if (n.kind === 'order_wishlisted') {

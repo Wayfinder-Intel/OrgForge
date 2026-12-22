@@ -242,6 +242,15 @@ export async function registerUser(rawUsername: string): Promise<OrgUser> {
   };
   writeLocal(STORAGE_KEYS.users, [...users, created]);
   setRememberedUsername(created.username);
+  // Notify local preview admin (Alice) on first-time sign-in
+  pushLocalNotifications(
+    { usernames: ['Alice'] },
+    {
+      kind: 'admin_user_signup',
+      message: `[SYS] New pilot signed in for the first time: ${created.username}`,
+    },
+    created.discordId,
+  );
   return created;
 }
 
@@ -288,6 +297,17 @@ export async function createOrg(name: string, password: string): Promise<{ org: 
   const nextUsers = [...users];
   nextUsers[userIdx] = updatedUser;
   writeLocal(STORAGE_KEYS.users, nextUsers);
+
+  // Notify local preview admin (Alice) on new org creation
+  pushLocalNotifications(
+    { usernames: ['Alice'] },
+    {
+      kind: 'admin_org_created',
+      message: `[SYS] New org created: ${cleanName} (founded by ${updatedUser.username})`,
+      orgId: newOrg.id,
+      orgName: newOrg.name,
+    },
+  );
 
   return { org: toPublicOrg(newOrg), user: updatedUser };
 }
@@ -581,7 +601,7 @@ export async function registerMiner(
             },
             {
               kind: 'wishlist_unlocked',
-              message: `${updated.name} can now craft ${w.itemName}! Your wishlist item was automatically added to the Logbook as an order.`,
+              message: `${updated.name} can now craft ${w.itemName}! Your wishlist item was automatically added to the Order Book as an order.`,
               orgId: w.orgId,
             },
             user.discordId,
@@ -641,7 +661,7 @@ export async function registerMiner(
           },
           {
             kind: 'wishlist_unlocked',
-            message: `${created.name} can now craft ${w.itemName}! Your wishlist item was automatically added to the Logbook as an order.`,
+            message: `${created.name} can now craft ${w.itemName}! Your wishlist item was automatically added to the Order Book as an order.`,
             orgId: w.orgId,
           },
           user.discordId,

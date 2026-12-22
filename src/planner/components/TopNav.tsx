@@ -453,6 +453,21 @@ export function TopNav({
                 </a>
               ))}
 
+            {currentUser.isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onNavigate) onNavigate('/production?tab=admin');
+                  else window.location.href = '/production?tab=admin';
+                }}
+                title="System Administrator Console"
+                className="font-mono-tech inline-flex h-8 items-center gap-1 rounded-[2px] border border-[#3B4352] bg-[#1C2028] px-2 text-[10px] font-bold tracking-wider text-[#B8C0CC] uppercase transition hover:border-[#963830] hover:text-white"
+              >
+                <Settings className="h-3 w-3" />
+                <span>SYS</span>
+              </button>
+            )}
+
             {!isLiveMode && (
               <button
                 type="button"

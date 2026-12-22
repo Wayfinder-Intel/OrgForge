@@ -54,7 +54,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
       'Track schematics nobody in your org owns yet. Switch to HUNT GUIDE to group missing blueprints by where they drop in Stanton & Pyro.',
     bullets: [
       'Multiple orgmates can wishlist the same item so crafters know what is in demand.',
-      'The moment any orgmate syncs a wishlisted blueprint, it auto-converts into a Logbook work order and pings Discord.',
+      'The moment any orgmate syncs a wishlisted blueprint, it auto-converts into an Order Book work order and pings Discord.',
     ],
     accent: 'orange',
     icon: Bookmark,
@@ -62,14 +62,14 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     idx: '03',
     mode: 'logbook',
-    funcKey: 'FUNC-03 // LOGBOOK',
+    funcKey: 'FUNC-03 // ORDER BOOK',
     title: 'Fair-Share Work Order Queue',
     subtitle: 'SEQUENTIAL QUEUE · CLAIMING JOBS',
     summary:
       'Every open org work order lives here, sorted by Fair-Share priority so new or low-volume requesters stay near the front of the line.',
     bullets: [
       'Toggle between SEQUENTIAL (fair-share priority) and BY SCHEMATIC (batch similar builds).',
-      'Crafters who hold the required blueprint can CLAIM ORDER in one click, moving it to Crafter Ops.',
+      'Crafters who hold the required blueprint can CLAIM ORDER in one click, moving it to Crafter Log.',
     ],
     accent: 'olive',
     icon: BookOpen,
@@ -77,8 +77,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     idx: '04',
     mode: 'claimed',
-    funcKey: 'FUNC-04 // CRAFTER OPS',
-    title: 'Crafter Ops & Material Needs',
+    funcKey: 'FUNC-04 // CRAFTER LOG',
+    title: 'Crafter Log & Material Needs',
     subtitle: 'ACTIVE BUILDS · ORE & GEM BILL · OP CARDS',
     summary:
       'Manage your claimed builds from Queued → Claimed → Crafted → Delivered while OrgForge automatically totals every SCU/cSCU of High-Q and Low-Q ore & gems you need.',

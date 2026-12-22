@@ -55,6 +55,7 @@ interface TopNavProps {
   activeTab: HangarTab;
   onChangeTab: (tab: HangarTab) => void;
   user: OrgUser | null;
+  isAdmin?: boolean;
   memberOrgs: OrgSummary[];
   activeOrgId: string;
   canManageActiveOrg: boolean;
@@ -80,6 +81,7 @@ export function TopNav({
   activeTab,
   onChangeTab,
   user,
+  isAdmin = false,
   memberOrgs,
   activeOrgId,
   canManageActiveOrg,
@@ -371,9 +373,19 @@ export function TopNav({
                         </div>
                       ) : (
                         notifications.slice(0, 20).map((n) => (
-                          <div
+                          <button
                             key={n.id}
-                            className={`flex items-start gap-2.5 px-3 py-2.5 text-xs ${
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false);
+                              if (
+                                (n.kind === 'admin_user_signup' || n.kind === 'admin_org_created') &&
+                                isAdmin
+                              ) {
+                                onNavigate('/production?tab=admin');
+                              }
+                            }}
+                            className={`flex w-full items-start gap-2.5 px-3 py-2.5 text-left text-xs transition hover:bg-[#222630] ${
                               n.read ? 'opacity-65' : 'bg-[#1A1D24]'
                             }`}
                           >
@@ -384,7 +396,7 @@ export function TopNav({
                                 {formatRelativeTime(n.createdAt)}
                               </span>
                             </div>
-                          </div>
+                          </button>
                         ))
                       )}
                     </div>
@@ -433,6 +445,18 @@ export function TopNav({
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Sign In
+              </button>
+            )}
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/production?tab=admin')}
+                title="System Administrator Console"
+                className="font-mono-tech inline-flex h-9 items-center gap-1 rounded-[2px] border border-[#3B4352] bg-[#1C2028] px-2.5 text-[10px] font-bold tracking-wider text-[#B8C0CC] uppercase transition hover:border-[#963830] hover:text-white"
+              >
+                <Settings className="h-3 w-3" />
+                <span>SYS</span>
               </button>
             )}
           </div>

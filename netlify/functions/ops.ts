@@ -714,7 +714,7 @@ export default async function handler(req: Request): Promise<Response> {
             },
             {
               kind: 'wishlist_unlocked',
-              message: `${user.username} can now craft ${w.itemName}! Your wishlist item was automatically added to the Logbook as an order.`,
+              message: `${user.username} can now craft ${w.itemName}! Your wishlist item was automatically added to the Order Book as an order.`,
               orgId: w.orgId,
             },
             user.discordId,
@@ -725,7 +725,7 @@ export default async function handler(req: Request): Promise<Response> {
             w.orgId,
             {
               title: `✨ Wishlist Unlocked → Auto-Ordered: ${w.itemName}`,
-              description: `**${user.username}** synced the **${w.itemName}** blueprint! ${formatDiscordUserMention(w.requesterDiscordId, w.requesterName)}'s wishlist request was automatically added to the Logbook.`,
+              description: `**${user.username}** synced the **${w.itemName}** blueprint! ${formatDiscordUserMention(w.requesterDiscordId, w.requesterName)}'s wishlist request was automatically added to the Order Book.`,
               color: 0x10b981,
             },
             {

@@ -701,7 +701,12 @@ export function HubPage({ onNavigate }: HubPageProps) {
                               onClick={() => {
                                 if (!n.read) void handleMarkNotificationsRead([n.id]);
                                 setNotifOpen(false);
-                                if (n.kind === 'member_joined' && canManageActiveOrg) {
+                                if (
+                                  (n.kind === 'admin_user_signup' || n.kind === 'admin_org_created') &&
+                                  session.isAdmin
+                                ) {
+                                  onNavigate('/production?tab=admin');
+                                } else if (n.kind === 'member_joined' && canManageActiveOrg) {
                                   setOrgAdminModalOpen(true);
                                 } else if (
                                   n.kind === 'order_claimed' ||
@@ -783,6 +788,18 @@ export function HubPage({ onNavigate }: HubPageProps) {
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Sign In
+              </button>
+            )}
+
+            {session.isAdmin && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/production?tab=admin')}
+                title="System Administrator Console"
+                className="font-mono-tech inline-flex h-9 items-center gap-1 rounded-[2px] border border-[#3B4352] bg-[#1C2028] px-2.5 text-[10px] font-bold tracking-wider text-[#B8C0CC] uppercase transition hover:border-[#963830] hover:text-white"
+              >
+                <Settings className="h-3 w-3" />
+                <span>SYS</span>
               </button>
             )}
           </div>

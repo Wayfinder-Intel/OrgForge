@@ -76,7 +76,9 @@ export type NotificationKind =
   | 'delivery_confirmed'
   | 'wishlist_unlocked'
   | 'order_wishlisted'
-  | 'member_joined';
+  | 'member_joined'
+  | 'admin_user_signup'
+  | 'admin_org_created';
 
 export interface UserNotification {
   id: string;

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { OrgManageData, OrgMemberInfo } from '../../src/types/ops';
 import {
+  getAdminDiscordIds,
   hashOrgPassword,
   isAdminDiscordId,
   jsonResponse,
@@ -321,6 +322,25 @@ export default async function handler(req: Request): Promise<Response> {
         orgIds: nextOrgIds,
         activeOrgId: org.id,
       })) as Record<string, unknown>;
+
+      // Notify system administrators whenever a new organization is created
+      try {
+        const adminIds = getAdminDiscordIds();
+        if (adminIds.length > 0) {
+          await pushUserNotifications(
+            wixClient,
+            { discordIds: adminIds },
+            {
+              kind: 'admin_org_created',
+              message: `[SYS] New org created: ${cleanName} (founded by ${user.username})`,
+              orgId: org.id,
+              orgName: org.name,
+            },
+          );
+        }
+      } catch (notifyErr) {
+        console.error('[orgs] Admin org-created notify failed:', notifyErr);
+      }
 
       return jsonResponse({ org, user: mapOrgUser(updatedUserDoc) }, 201);
     }
