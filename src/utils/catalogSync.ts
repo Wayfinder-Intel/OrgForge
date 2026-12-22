@@ -1,4 +1,5 @@
 import type { BlueprintItem, RecipeSlot } from '../types/ops';
+import { lookupComponentClass } from '../data/componentClasses';
 import { getFallbackBlueprintCopy } from './blueprintCopy';
 
 function slugifyBlueprintId(name: string): string {
@@ -309,10 +310,14 @@ function coerceBlueprintRecord(raw: unknown): BlueprintItem | null {
   const isShipComponentType = /^(Shield|PowerPlant|Cooler|QuantumDrive|Radar)$/i.test(outputType);
   const rawGradeVal = String(obj.grade ?? obj.Grade ?? (isShipComponentType ? nestedOutput?.Grade ?? '' : '')).trim();
   const gradeLetterMap: Record<string, string> = { '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
+  const componentClass = isShipComponentType ? lookupComponentClass(name) : undefined;
+  const gradeLetter = isShipComponentType ? gradeLetterMap[rawGradeVal] : undefined;
   const grade =
-    isShipComponentType && gradeLetterMap[rawGradeVal]
-      ? `Grade ${gradeLetterMap[rawGradeVal]}`
-      : rawGradeVal;
+    gradeLetter && componentClass
+      ? `${componentClass} ${gradeLetter}`
+      : gradeLetter
+        ? `Grade ${gradeLetter}`
+        : rawGradeVal;
   const rawDesc = String(obj.description ?? obj.Description ?? '').trim();
   const fallbackCopy =
     !rawDesc || recommendedRaw.length === 0

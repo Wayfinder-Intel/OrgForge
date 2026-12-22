@@ -493,7 +493,7 @@ export function EventsTab({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="planner-host-actions" className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={generatingCard}
@@ -694,7 +694,7 @@ export function EventsTab({
               </div>
 
               {/* Attendance Buttons */}
-              <div className="border-t border-[#262C36] pt-2.5">
+              <div data-tour="planner-rsvp" className="border-t border-[#262C36] pt-2.5">
                 <div className="font-mono-tech mb-1.5 text-[9px] text-[#8B929E] uppercase">
                   YOUR RSVP STATUS
                 </div>
@@ -736,7 +736,7 @@ export function EventsTab({
               </div>
 
               {/* Deploy Ship + (Host/Admin only) Add Squad Bucket Actions */}
-              <div className={isHostOrAdmin ? 'grid grid-cols-2 gap-1.5' : 'flex'}>
+              <div data-tour="planner-deploy" className={isHostOrAdmin ? 'grid grid-cols-2 gap-1.5' : 'flex'}>
                 <button
                   type="button"
                   onClick={openAddShipModal}
@@ -871,6 +871,7 @@ export function EventsTab({
         </aside>
 
         {/* VIEWPORT-LOCKED OPEN FLEET FIELD */}
+        <div data-tour="planner-field" className="min-h-0 min-w-0 h-full">
         <FleetTableau
           event={activeEvent}
           shipTemplates={shipTemplates}
@@ -898,6 +899,7 @@ export function EventsTab({
           onOpenAddShip={openAddShipModal}
           onOpenAddSquad={() => setAddSquadOpen(true)}
         />
+        </div>
       </div>
 
       {/* Add Ship / Vehicle Modal */}

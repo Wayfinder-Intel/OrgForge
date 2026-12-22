@@ -577,7 +577,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
         {/* LEFT COLUMN: Active Hauler + OCR Ingest + Contract Pool */}
         <section className="space-y-4">
           {/* 01. Active Hauler & Hold Capacity */}
-          <div className="ref-panel">
+          <div data-tour="cargo-ship" className="ref-panel">
             <div className="ref-strip">
               <span className="flex items-center gap-1.5">
                 <Ship className="h-3.5 w-3.5 text-[#89A7C7]" />
@@ -798,7 +798,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
           </div>
 
           {/* 02. Screenshot OCR Ingest */}
-          <div className="ref-panel overflow-hidden">
+          <div data-tour="cargo-ingest" className="ref-panel overflow-hidden">
             <div className="ref-strip">
               <span className="flex items-center gap-1.5">
                 <FileImage className="h-3.5 w-3.5 text-[#DCE67A]" />
@@ -913,7 +913,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
           </div>
 
           {/* 03. Contract Pool + SET ROUTE & GO */}
-          <div className="ref-panel">
+          <div data-tour="cargo-pool" className="ref-panel">
             <div className="ref-strip">
               <span className="flex items-center gap-1.5">
                 <Package className="h-3.5 w-3.5 text-[#F2A679]" />
@@ -1364,18 +1364,20 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
 
           {/* Per-System Starmap Route Visualization */}
           {route.stops.length > 0 && (
-            <SystemRouteMap
-              route={route}
-              completedStops={completedStops}
-              onToggleStop={routeLocked ? toggleStopCompleted : undefined}
-              hoveredContract={hoveredContract}
-              contractColors={contractColors}
-              onHoverStopContracts={setMapHoveredContractIds}
-            />
+            <div data-tour="cargo-maps">
+              <SystemRouteMap
+                route={route}
+                completedStops={completedStops}
+                onToggleStop={routeLocked ? toggleStopCompleted : undefined}
+                hoveredContract={hoveredContract}
+                contractColors={contractColors}
+                onHoverStopContracts={setMapHoveredContractIds}
+              />
+            </div>
           )}
 
           {/* Flight Plan Console (constrained width so load/unload rows stay easy to scan on ultrawides) */}
-          <div className="ref-panel max-w-4xl overflow-hidden">
+          <div data-tour="cargo-flight-plan" className="ref-panel max-w-4xl overflow-hidden">
             <div className="ref-strip-dark flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-display text-xs font-semibold tracking-[0.09em] text-[#DCE67A] uppercase">
                 <Navigation className="h-3.5 w-3.5 text-[#9DA938]" />

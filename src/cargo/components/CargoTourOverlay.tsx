@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -9,10 +10,12 @@ import {
   Ship,
   X,
 } from 'lucide-react';
+import { TourSpotlightBackdrop } from '../../components/TourSpotlightBackdrop';
 
 interface CargoTourStep {
   idx: string;
   tag: string;
+  targetSelector: string;
   title: string;
   subtitle: string;
   summary: string;
@@ -25,6 +28,7 @@ export const CARGO_TOUR_STEPS: CargoTourStep[] = [
   {
     idx: '01',
     tag: 'STEP 01 // PICK HULL',
+    targetSelector: '[data-tour="cargo-ship"]',
     title: 'Choose Your Ship (No Sign-In Needed)',
     subtitle: 'ALL SHIPS · CUSTOM SCU · OPTIONAL MY HANGAR',
     summary:
@@ -39,6 +43,7 @@ export const CARGO_TOUR_STEPS: CargoTourStep[] = [
   {
     idx: '02',
     tag: 'STEP 02 // INGEST CONTRACTS',
+    targetSelector: '[data-tour="cargo-ingest"]',
     title: 'Paste Screenshots with Ctrl+V',
     subtitle: '100% LOCAL BROWSER OCR · AUTO-MERGE SCROLLED SNIPS',
     summary:
@@ -54,6 +59,7 @@ export const CARGO_TOUR_STEPS: CargoTourStep[] = [
   {
     idx: '03',
     tag: 'STEP 03 // INSPECT MAPS & CULL',
+    targetSelector: '[data-tour="cargo-maps"], [data-tour="cargo-pool"]',
     title: 'Read Color Halos, Deadhead Legs & Clusters',
     subtitle: 'ZOOM & PAN · HOVER SYNC · OPTIMIZE / NO MIX',
     summary:
@@ -70,6 +76,7 @@ export const CARGO_TOUR_STEPS: CargoTourStep[] = [
   {
     idx: '04',
     tag: 'STEP 04 // FLY THE RUN',
+    targetSelector: '[data-tour="cargo-flight-plan"]',
     title: 'Hit SET ROUTE & GO to Track Progress',
     subtitle: 'TICK OFF ON MAP OR LIST · LIVE CASH EARNED',
     summary:
@@ -95,17 +102,29 @@ export function CargoTourOverlay({
   onChangeStep,
   onClose,
 }: CargoTourOverlayProps) {
+  const [cardAnchor, setCardAnchor] = useState<'top' | 'bottom'>('bottom');
   const step = CARGO_TOUR_STEPS[stepIndex] ?? CARGO_TOUR_STEPS[0];
   const Icon = step.icon;
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === CARGO_TOUR_STEPS.length - 1;
 
   return (
-    <div
-      role="dialog"
-      aria-label={`Cargo Tour Step ${step.idx}`}
-      className="fixed inset-x-3 bottom-4 z-50 mx-auto max-w-2xl"
-    >
+    <>
+      <TourSpotlightBackdrop
+        targetSelector={step.targetSelector}
+        accent={step.accent}
+        onCardAnchorChange={setCardAnchor}
+        onClose={onClose}
+        onPrev={!isFirst ? () => onChangeStep(stepIndex - 1) : undefined}
+        onNext={!isLast ? () => onChangeStep(stepIndex + 1) : undefined}
+      />
+      <div
+        role="dialog"
+        aria-label={`Cargo Tour Step ${step.idx}`}
+        className={`fixed inset-x-3 z-50 mx-auto max-w-2xl transition-all duration-200 ${
+          cardAnchor === 'top' ? 'top-20' : 'bottom-4'
+        }`}
+      >
       <div className="relative border border-[#B5C244]/85 bg-[#14161B]/98 shadow-[0_0_0_1px_rgba(157,169,56,0.22),0_18px_48px_rgba(0,0,0,0.75)] backdrop-blur-md">
         <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-[#DCE67A]" />
         <span className="pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 border-[#DCE67A]" />
@@ -213,5 +232,6 @@ export function CargoTourOverlay({
         </div>
       </div>
     </div>
+    </>
   );
 }

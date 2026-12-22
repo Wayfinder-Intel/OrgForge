@@ -268,6 +268,7 @@ export function TopNav({
                     <button
                       key={tab.id}
                       type="button"
+                      data-tour={`prod-tab-${tab.id}`}
                       onClick={() => onChangeMode(tab.id)}
                       className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-[11px] font-semibold tracking-wider uppercase transition ${
                         isActive
@@ -594,6 +595,7 @@ export function TopNav({
                 <button
                   key={tab.id}
                   type="button"
+                  data-tour={`prod-tab-${tab.id}`}
                   onClick={() => onChangeMode(tab.id)}
                   className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase transition ${
                     isActive

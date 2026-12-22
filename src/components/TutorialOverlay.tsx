@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Bookmark,
   BookOpen,
@@ -11,6 +12,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { TourSpotlightBackdrop } from './TourSpotlightBackdrop';
 import type { DashboardMode } from '../types/ops';
 
 export interface TutorialStep {
@@ -124,17 +126,30 @@ export function LiveSpotlightTour({
   onClose,
   onOpenAuth,
 }: LiveSpotlightTourProps) {
+  const [cardAnchor, setCardAnchor] = useState<'top' | 'bottom'>('bottom');
   const step = TUTORIAL_STEPS[stepIndex] ?? TUTORIAL_STEPS[0];
   const Icon = step.icon;
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === TUTORIAL_STEPS.length - 1;
 
   return (
-    <div
-      role="dialog"
-      aria-label={`Guided Tour Step ${step.idx}`}
-      className="fixed inset-x-3 bottom-4 z-50 mx-auto max-w-2xl"
-    >
+    <>
+      <TourSpotlightBackdrop
+        targetSelector={`[data-tour="prod-tab-${step.mode}"]`}
+        secondarySelector="[data-tour='prod-workspace']"
+        accent={step.accent}
+        onCardAnchorChange={setCardAnchor}
+        onClose={onClose}
+        onPrev={!isFirst ? () => onChangeStep(stepIndex - 1) : undefined}
+        onNext={!isLast ? () => onChangeStep(stepIndex + 1) : undefined}
+      />
+      <div
+        role="dialog"
+        aria-label={`Guided Tour Step ${step.idx}`}
+        className={`fixed inset-x-3 z-50 mx-auto max-w-2xl transition-all duration-200 ${
+          cardAnchor === 'top' ? 'top-20' : 'bottom-4'
+        }`}
+      >
       <div className="relative border border-[#B5C244]/85 bg-[#14161B]/98 shadow-[0_0_0_1px_rgba(157,169,56,0.22),0_18px_48px_rgba(0,0,0,0.75)] backdrop-blur-md">
         <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-[#DCE67A]" />
         <span className="pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 border-[#DCE67A]" />
@@ -263,5 +278,6 @@ export function LiveSpotlightTour({
         </div>
       </div>
     </div>
+    </>
   );
 }

@@ -256,6 +256,7 @@ export function OrdersTab({
         const searchable = [
           item.name,
           item.category,
+          formatBlueprintMeta(item),
           item.size,
           item.grade,
           item.description,

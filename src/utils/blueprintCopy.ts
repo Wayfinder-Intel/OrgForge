@@ -1,3 +1,5 @@
+import { lookupComponentClass, type ComponentClass } from '../data/componentClasses';
+
 export interface FallbackBlueprintCopy {
   description: string;
   recommendedFor: string[];
@@ -14,6 +16,19 @@ const CLASS_ABBREV: Record<string, string> = {
   civ: 'Civ',
   competition: 'Comp',
   comp: 'Comp',
+};
+
+const CLASS_FULL: Record<string, ComponentClass> = {
+  military: 'Military',
+  mil: 'Military',
+  industrial: 'Industrial',
+  ind: 'Industrial',
+  stealth: 'Stealth',
+  stl: 'Stealth',
+  civilian: 'Civilian',
+  civ: 'Civilian',
+  competition: 'Competition',
+  comp: 'Competition',
 };
 
 const GRADE_LETTER_MAP: Record<string, string> = {
@@ -52,11 +67,12 @@ export function formatComponentSpec(
 
 /**
  * Formats a blueprint's subtitle cleanly in Star Citizen player notation:
- * - Ship components: "Shield Generator · Mil/1/A"
+ * - Ship components: "Shield Generator · S2 / A · Military"
  * - Weapons / mining heads: "Laser Cannon · S3" or "Mining Laser · S1"
  * - FPS / Modules (no ship class/grade): "FPS Armor · Medium" or "Mining Module"
  */
 export function formatBlueprintMeta(item: {
+  name?: string;
   category: string;
   size?: string;
   grade?: string;
@@ -65,17 +81,34 @@ export function formatBlueprintMeta(item: {
   const rawSize = (item.size || '').trim();
   const rawGrade = (item.grade || '').trim();
 
-  // Already in Mil/1/A style
-  if (/^(Mil|Ind|Stl|Civ|Comp)\/\d+\/[A-D]$/i.test(rawGrade)) {
-    return `${cat} · ${rawGrade}`;
+  // 1. Parse compact notation like "Mil/1/A" or "Military/2/B"
+  const compactMatch = rawGrade.match(/^(Mil|Ind|Stl|Civ|Comp|Military|Industrial|Stealth|Civilian|Competition)\/(\d+)\/([A-D])$/i);
+  if (compactMatch) {
+    const fullCls = CLASS_FULL[compactMatch[1].toLowerCase()] ?? compactMatch[1];
+    return `${cat} · S${compactMatch[2]} / ${compactMatch[3].toUpperCase()} · ${fullCls}`;
   }
 
-  // Convert legacy seed format like size="Size 1" + grade="Mil A" -> "Mil/1/A"
-  const seedGradeMatch = rawGrade.match(/^(Mil|Ind|Stl|Civ|Comp)\s+([A-D])$/i);
+  // 2. Parse legacy seed format like size="Size 1" + grade="Mil A" or "Stealth A"
+  const seedGradeMatch = rawGrade.match(/^(Mil|Ind|Stl|Civ|Comp|Military|Industrial|Stealth|Civilian|Competition)\s+([A-D])$/i);
   const sizeNumMatch = rawSize.match(/(?:^|\b)(?:Size\s*|S0?)(\d+)(?:\b|$)/i);
   if (seedGradeMatch && sizeNumMatch) {
-    const cls = CLASS_ABBREV[seedGradeMatch[1].toLowerCase()] ?? seedGradeMatch[1];
-    return `${cat} · ${cls}/${sizeNumMatch[1]}/${seedGradeMatch[2].toUpperCase()}`;
+    const fullCls = CLASS_FULL[seedGradeMatch[1].toLowerCase()] ?? seedGradeMatch[1];
+    return `${cat} · S${sizeNumMatch[1]} / ${seedGradeMatch[2].toUpperCase()} · ${fullCls}`;
+  }
+
+  // 3. Parse "S2/A" or "2 / A" or size="S2" + grade="Grade A" / "A" / "1"
+  const gradeSlashMatch = rawGrade.match(/^S?(\d+)\s*\/\s*([A-D])$/i);
+  const simpleGradeLetter = rawGrade.match(/^(?:Grade\s+)?([A-D])$/i)?.[1]?.toUpperCase();
+  const resolvedClass = lookupComponentClass(item.name);
+
+  if (gradeSlashMatch) {
+    const spec = `S${gradeSlashMatch[1]} / ${gradeSlashMatch[2].toUpperCase()}`;
+    return [cat, spec, resolvedClass].filter(Boolean).join(' · ');
+  }
+
+  if (sizeNumMatch && simpleGradeLetter) {
+    const spec = `S${sizeNumMatch[1]} / ${simpleGradeLetter}`;
+    return [cat, spec, resolvedClass].filter(Boolean).join(' · ');
   }
 
   // Filter out placeholder/numeric-only grade noise like "Grade 1", "1", "Standard"
@@ -92,7 +125,7 @@ export function formatBlueprintMeta(item: {
       : rawSize;
   const cleanGrade = isJunkGrade ? '' : rawGrade;
 
-  return [cat, cleanSize, cleanGrade].filter(Boolean).join(' · ');
+  return [cat, cleanSize, cleanGrade, resolvedClass].filter(Boolean).join(' · ');
 }
 
 export function getFallbackBlueprintCopy(

@@ -1,3 +1,4 @@
+import { lookupComponentClass } from '../data/componentClasses';
 import type { BlueprintItem } from '../types/ops';
 
 type WireframeKind =
@@ -146,7 +147,15 @@ export function ComponentWireframe({
 }) {
   const kind = resolveWireframeKind(item);
   const imageSrc = WIREFRAME_IMAGES[kind];
-  const tag = [item.size, item.grade].filter(Boolean).join(' · ') || item.category.slice(0, 6);
+  const compClass = lookupComponentClass(item.name);
+  const tag =
+    [
+      item.size,
+      item.grade,
+      compClass && !item.grade?.toLowerCase().includes(compClass.toLowerCase()) ? compClass : '',
+    ]
+      .filter(Boolean)
+      .join(' · ') || item.category.slice(0, 6);
   const isHero = size === 'hero';
   const isLarge = size === 'hero' || size === 'card';
   const boxSizeClass =

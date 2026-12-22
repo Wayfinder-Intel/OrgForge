@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   CalendarRange,
   CheckCircle2,
@@ -9,12 +10,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { TourSpotlightBackdrop } from '../../components/TourSpotlightBackdrop';
 import type { PlannerTab } from '../types/planner';
 
 export interface PlannerTourStep {
   idx: string;
   tab: PlannerTab;
   tag: string;
+  targetSelector: string;
   title: string;
   subtitle: string;
   summary: string;
@@ -28,6 +31,7 @@ export const PLANNER_TOUR_STEPS: PlannerTourStep[] = [
     idx: '01',
     tab: 'events',
     tag: 'STEP 01 // RSVP',
+    targetSelector: '[data-tour="planner-rsvp"]',
     title: 'Join an Op & Set Your Status',
     subtitle: 'ATTENDING · TENTATIVE · UNASSIGNED POOL',
     summary:
@@ -44,6 +48,7 @@ export const PLANNER_TOUR_STEPS: PlannerTourStep[] = [
     idx: '02',
     tab: 'events',
     tag: 'STEP 02 // CREW UP',
+    targetSelector: '[data-tour="planner-field"]',
     title: 'Click Any Ship to Claim a Seat',
     subtitle: 'INSPECT STATIONS · SIGN UP · ZOOM BACK OUT',
     summary:
@@ -60,6 +65,7 @@ export const PLANNER_TOUR_STEPS: PlannerTourStep[] = [
     idx: '03',
     tab: 'events',
     tag: 'STEP 03 // BRING A SHIP OR SQUAD',
+    targetSelector: '[data-tour="planner-deploy"]',
     title: 'Deploy Your Ship or Join a Squad',
     subtitle: 'ADD SHIP · DOCK ON CARRIERS · DRAG TO ARRANGE',
     summary:
@@ -76,6 +82,7 @@ export const PLANNER_TOUR_STEPS: PlannerTourStep[] = [
     idx: '04',
     tab: 'events',
     tag: 'STEP 04 // HOSTING & SHARING',
+    targetSelector: '[data-tour="planner-host-actions"]',
     title: 'Host Your Own Op & Share to Discord',
     subtitle: 'PLAN NEW OP · INVITE LINKS · OP CARD',
     summary:
@@ -96,17 +103,29 @@ interface TourOverlayProps {
 }
 
 export function TourOverlay({ stepIndex, onChangeStep, onClose }: TourOverlayProps) {
+  const [cardAnchor, setCardAnchor] = useState<'top' | 'bottom'>('bottom');
   const step = PLANNER_TOUR_STEPS[stepIndex] ?? PLANNER_TOUR_STEPS[0];
   const Icon = step.icon;
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === PLANNER_TOUR_STEPS.length - 1;
 
   return (
-    <div
-      role="dialog"
-      aria-label={`Guided Tour Step ${step.idx}`}
-      className="fixed inset-x-3 bottom-4 z-50 mx-auto max-w-2xl"
-    >
+    <>
+      <TourSpotlightBackdrop
+        targetSelector={step.targetSelector}
+        accent={step.accent}
+        onCardAnchorChange={setCardAnchor}
+        onClose={onClose}
+        onPrev={!isFirst ? () => onChangeStep(stepIndex - 1) : undefined}
+        onNext={!isLast ? () => onChangeStep(stepIndex + 1) : undefined}
+      />
+      <div
+        role="dialog"
+        aria-label={`Guided Tour Step ${step.idx}`}
+        className={`fixed inset-x-3 z-50 mx-auto max-w-2xl transition-all duration-200 ${
+          cardAnchor === 'top' ? 'top-20' : 'bottom-4'
+        }`}
+      >
       <div className="relative border border-[#B5C244]/85 bg-[#14161B]/98 shadow-[0_0_0_1px_rgba(157,169,56,0.22),0_18px_48px_rgba(0,0,0,0.75)] backdrop-blur-md">
         <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-[#DCE67A]" />
         <span className="pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 border-[#DCE67A]" />
@@ -219,5 +238,6 @@ export function TourOverlay({ stepIndex, onChangeStep, onClose }: TourOverlayPro
         </div>
       </div>
     </div>
+    </>
   );
 }

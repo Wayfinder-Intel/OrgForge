@@ -498,7 +498,7 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
         minerCount={miners.length}
       />
 
-      <main className="w-full flex-1 px-4 py-5 sm:px-6">
+      <main data-tour="prod-workspace" className="w-full flex-1 px-4 py-5 sm:px-6">
         {inviteNotice && (
           <div
             className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
