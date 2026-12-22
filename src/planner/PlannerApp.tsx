@@ -83,7 +83,17 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
   const [orgShipCounts, setOrgShipCounts] = useState<Record<string, number>>({});
   const backendMode = getStoreMode();
 
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [prefillDraft, setPrefillDraft] = useState<Partial<import('./data/plannerStore').EventFormInput> | null>(() => {
+    try {
+      const raw = window.sessionStorage.getItem('orgforge_planner_prefill_op_v1');
+      if (!raw) return null;
+      window.sessionStorage.removeItem('orgforge_planner_prefill_op_v1');
+      return JSON.parse(raw) as Partial<import('./data/plannerStore').EventFormInput>;
+    } catch {
+      return null;
+    }
+  });
+  const [createModalOpen, setCreateModalOpen] = useState(() => Boolean(prefillDraft));
   const [editingEvent, setEditingEvent] = useState<PlannerEvent | null>(null);
   const [dismissedCleanupIds, setDismissedCleanupIds] = useState<string[]>(() => {
     try {
@@ -659,12 +669,17 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
 
       {createModalOpen && (
         <EventCreateModal
-          onClose={() => setCreateModalOpen(false)}
+          prefillDraft={prefillDraft ?? undefined}
+          onClose={() => {
+            setCreateModalOpen(false);
+            setPrefillDraft(null);
+          }}
           onSubmit={(input) => {
             const res = createEvent(state, currentUser, input);
             setState(res.state);
             setSelectedEventId(res.created.id);
             setCreateModalOpen(false);
+            setPrefillDraft(null);
             if (USE_LIVE_API) {
               void postPlannerAction({ action: 'createEvent', event: res.created }).then(
                 (resp) => {

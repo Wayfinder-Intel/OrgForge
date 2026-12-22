@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   Check,
   CircleDollarSign,
   ExternalLink,
@@ -14,7 +13,6 @@ import {
   Rocket,
   Search,
   Sparkles,
-  Trash2,
   X,
 } from 'lucide-react';
 import { ALL_SHIP_ROLE_TAGS, type ShipTemplate } from '../../planner/types/planner';
@@ -48,7 +46,6 @@ export function MyHangarTab({
   const [browseOpen, setBrowseOpen] = useState(false);
   const [browseSearch, setBrowseSearch] = useState('');
   const [browseRole, setBrowseRole] = useState<string>('ALL');
-  const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
   const [editingField, setEditingField] = useState<{
     entryId: string;
     field: 'notes' | 'callsign' | 'erkulUrl';
@@ -172,13 +169,6 @@ export function MyHangarTab({
     void onSave(next);
   };
 
-  const handleClearAuec = () => {
-    const next = ships.filter((s) => s.ownership === 'pledge');
-    setConfirmWipeOpen(false);
-    setEditingField(null);
-    void onSave(next);
-  };
-
   const handleCopyPng = async () => {
     if (myMassItems.length === 0 || renderingPng) return;
     setRenderingPng(true);
@@ -211,50 +201,19 @@ export function MyHangarTab({
   return (
     <div className="flex flex-1 flex-col space-y-4">
       {/* Top Bar: Add Ships Search + Browse Catalog + View Switcher */}
-      <section className="ref-panel">
-        <div className="ref-strip">
-          <span>// MY HANGAR · PERSONAL FLEET</span>
-          <div className="flex items-center gap-2">
-            {saving && (
-              <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] text-[#DCE67A]">
-                <Loader2 className="h-3 w-3 animate-spin" />
-                SAVING...
-              </span>
-            )}
-            {!saving && saveStatus && (
-              <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] text-[#DCE67A]">
-                <Check className="h-3 w-3" />
-                {saveStatus}
-              </span>
-            )}
-            {copyFeedback && (
-              <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#9DA938]/50 bg-[#9DA938]/15 px-2 py-0.5 text-[10px] text-[#DCE67A]">
-                <Check className="h-3 w-3" />
-                {copyFeedback}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={handleCopyPng}
-              disabled={myMassItems.length === 0 || renderingPng}
-              className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] uppercase disabled:opacity-40"
-            >
-              <ImageDown className="h-3 w-3" />
-              {renderingPng
-                ? 'Rendering...'
-                : viewMode === 'fleet-view'
-                  ? 'Copy Fleet View (PNG)'
-                  : 'Copy Hangar Cards (PNG)'}
-            </button>
-          </div>
+      <section className="relative flex flex-1 flex-col border border-[#525D70]/70 bg-[#17191E]">
+        <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
+          <div className="ref-hatch-olive h-3.5 flex-1" />
+          <span className="font-display shrink-0 text-lg font-medium tracking-[0.14em] text-[#E6E8EC] uppercase">
+            MY HANGAR
+          </span>
         </div>
-        <div className="ref-hatch-olive h-1 w-full opacity-85" />
-
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#14161B] px-4 py-3">
-          {/* Quick Search & Add Ship */}
+        <div className="ref-strip min-h-[42px] flex-wrap gap-2 py-1.5">
+          {/* Left: Quick Search + Browse All Ships */}
           <div data-tour="hangar-add-bar" className="flex min-w-[260px] flex-1 flex-wrap items-center gap-2">
-            <div className="relative min-w-[230px] flex-1 max-w-md" ref={quickRef}>
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#9DA938]" />
+            <span className="shrink-0">// PERSONAL FLEET</span>
+            <div className="relative min-w-[200px] flex-1 max-w-sm" ref={quickRef}>
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-[#9DA938]" />
               <input
                 type="text"
                 value={quickQuery}
@@ -272,8 +231,8 @@ export function MyHangarTab({
                     setQuickOpen(false);
                   }
                 }}
-                placeholder="Search any ship to add (e.g. polaris, gladius, miner)..."
-                className="ref-input w-full py-1.5 pr-8 pl-8 text-xs"
+                placeholder="Search any ship to add (e.g. polaris, 315p)..."
+                className="w-full rounded-[2px] border border-[#525D70] bg-[#121316] py-1 pr-7 pl-7 font-mono-tech text-[11px] text-[#E6E8EC] placeholder:text-[#6E7685] focus:border-[#9DA938] focus:outline-none"
               />
               {quickQuery && (
                 <button
@@ -281,7 +240,7 @@ export function MyHangarTab({
                   onClick={() => setQuickQuery('')}
                   className="absolute top-1/2 right-2 -translate-y-1/2 text-[#6E7685] hover:text-white"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3 w-3" />
                 </button>
               )}
 
@@ -374,46 +333,17 @@ export function MyHangarTab({
             <button
               type="button"
               onClick={() => setBrowseOpen(true)}
-              className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] uppercase"
+              className="ref-btn-olive font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] uppercase"
             >
-              <Plus className="h-3.5 w-3.5" />
-              Browse All Ships ({shipTemplates.length})
+              <Plus className="h-3 w-3" />
+              Browse All ({shipTemplates.length})
             </button>
-          </div>
 
-          {/* Right: Counts + Wipe-Day Clear + Cards/Fleet View Toggle */}
-          <div data-tour="hangar-view-export" className="flex flex-wrap items-center gap-2.5">
-            <div className="font-mono-tech flex items-center gap-2 rounded-[2px] border border-[#262C36] bg-[#111317] px-2.5 py-1.5 text-[11px]">
-              <span className="font-bold text-[#ECEEF2]">
-                {ships.length} Hull{ships.length === 1 ? '' : 's'}
-              </span>
-              <span className="text-[#525D70]">·</span>
-              <span
-                title="Pledge ships"
-                className="inline-flex items-center gap-1 text-[#89A7C7]"
-              >
-                <CircleDollarSign className="h-3.5 w-3.5" />
-                {pledgeCount}
-              </span>
-            </div>
-
-            {auecCount > 0 && !confirmWipeOpen && (
-              <button
-                type="button"
-                onClick={() => setConfirmWipeOpen(true)}
-                title="Remove all non-pledge ships after a Star Citizen wipe"
-                className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#963830]/60 bg-[#963830]/15 px-2.5 py-1.5 text-[10px] font-semibold text-[#F09A93] uppercase transition hover:border-[#963830] hover:bg-[#963830]/30"
-              >
-                <Trash2 className="h-3 w-3" />
-                Clear Non-Pledge ({auecCount})
-              </button>
-            )}
-
-            <div className="flex items-center rounded-[2px] border border-[#2C3340] bg-[#111317] p-0.5">
+            <div className="inline-flex border border-[#525D70] bg-[#121316]">
               <button
                 type="button"
                 onClick={() => setViewMode('cards')}
-                className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-[10px] font-semibold uppercase transition ${
+                className={`font-mono-tech inline-flex items-center gap-1 px-2 py-1 text-[9px] font-bold uppercase transition ${
                   viewMode === 'cards'
                     ? 'bg-[#9DA938] text-[#121316]'
                     : 'text-[#8B929E] hover:text-[#E6E8EC]'
@@ -425,7 +355,7 @@ export function MyHangarTab({
               <button
                 type="button"
                 onClick={() => setViewMode('fleet-view')}
-                className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-[10px] font-semibold uppercase transition ${
+                className={`font-mono-tech inline-flex items-center gap-1 border-l border-[#525D70] px-2 py-1 text-[9px] font-bold uppercase transition ${
                   viewMode === 'fleet-view'
                     ? 'bg-[#9DA938] text-[#121316]'
                     : 'text-[#8B929E] hover:text-[#E6E8EC]'
@@ -436,41 +366,48 @@ export function MyHangarTab({
               </button>
             </div>
           </div>
+
+          {/* Right: Status + PNG Export */}
+          <div data-tour="hangar-view-export" className="flex flex-wrap items-center gap-2">
+            {saving && (
+              <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] text-[#DCE67A]">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                SAVING...
+              </span>
+            )}
+            {!saving && saveStatus && (
+              <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] text-[#DCE67A]">
+                <Check className="h-3 w-3" />
+                {saveStatus}
+              </span>
+            )}
+            {copyFeedback && (
+              <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#9DA938]/50 bg-[#9DA938]/15 px-2 py-0.5 text-[10px] text-[#DCE67A]">
+                <Check className="h-3 w-3" />
+                {copyFeedback}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleCopyPng}
+              disabled={myMassItems.length === 0 || renderingPng}
+              className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] uppercase disabled:opacity-40"
+            >
+              <ImageDown className="h-3 w-3" />
+              {renderingPng
+                ? 'Rendering...'
+                : viewMode === 'fleet-view'
+                  ? 'Copy Fleet View (PNG)'
+                  : 'Copy Hangar Cards (PNG)'}
+            </button>
+          </div>
         </div>
 
-        {confirmWipeOpen && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#3B2528] bg-[#1A1113] px-4 py-2.5">
-            <div className="flex items-center gap-2 text-xs text-[#FFD5D1]">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-[#F09A93]" />
-              <span>
-                Remove all <strong>{auecCount}</strong> non-pledge ship
-                {auecCount === 1 ? '' : 's'} (keeps your {pledgeCount} Pledge ship
-                {pledgeCount === 1 ? '' : 's'})?
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmWipeOpen(false)}
-                className="ref-btn-steel font-mono-tech px-2.5 py-1 text-[10px] uppercase"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleClearAuec}
-                className="ref-btn-crimson font-mono-tech px-3 py-1 text-[10px] uppercase"
-              >
-                Confirm Wipe Clear
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
+        {/* Unified Personal Hangar Body */}
+        <div className={viewMode === 'fleet-view' ? 'flex flex-1 flex-col p-3' : 'p-4'}>
       {/* Main Content: ONLY the user's own hangar ships */}
       {myOwnedShips.length === 0 ? (
-        <div className="ref-panel flex flex-col items-center justify-center px-6 py-16 text-center">
+        <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
           <Rocket className="mb-3 h-9 w-9 text-[#9DA938]" />
           <h2 className="font-display text-lg font-semibold tracking-wider text-[#ECEEF2] uppercase">
             Your Hangar Is Empty
@@ -725,6 +662,8 @@ export function MyHangarTab({
           })}
         </div>
       )}
+        </div>
+      </section>
 
       {/* Visual Browse & Add Ships Modal */}
       {browseOpen && (

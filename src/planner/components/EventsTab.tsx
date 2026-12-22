@@ -466,7 +466,10 @@ export function EventsTab({
   return (
     <div className="flex h-[calc(100vh-66px)] w-full flex-col gap-2.5 overflow-hidden px-4 py-3">
       {/* Event Switcher & Action Bar */}
-      <div className="ref-panel flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-2">
+      <div
+        data-tour="planner-op-bar"
+        className="ref-panel flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-2"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono-tech text-[10px] font-semibold tracking-[0.12em] text-[#8B929E] uppercase">
             // ACTIVE OP:
@@ -532,11 +535,17 @@ export function EventsTab({
       </div>
 
       {/* Full-Height Split Workspace: Scrollable Sidebar + Viewport-Locked Fleet Field */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[330px_1fr]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[415px_1fr]">
         {/* SIDEBAR SUMMARY (Independently Scrollable) */}
         <aside className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1">
           {/* Operation Briefing Card */}
-          <div className="ref-panel shrink-0 overflow-hidden">
+          <div className="relative shrink-0 border border-[#525D70]/70 bg-[#17191E]">
+            <div className="flex items-center justify-between gap-3 px-3.5 pt-3 pb-1.5">
+              <div className="ref-hatch-orange h-3.5 flex-1" />
+              <span className="font-display shrink-0 text-base font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
+                OP BRIEFING
+              </span>
+            </div>
             <div className="ref-strip">
               <span>// {activeEvent.opType} BRIEFING</span>
               {isHostOrAdmin && (

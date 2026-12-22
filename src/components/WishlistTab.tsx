@@ -108,28 +108,47 @@ export function WishlistTab({
   return (
     <div className="space-y-4">
       <div className="relative border border-[#525D70]/70 bg-[#17191E]">
-        {/* Subtle steel corner anchors matching SCHEMATIC CATALOG & LOGBOOK */}
-        <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B8C0CC]/80" />
-        <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B8C0CC]/80" />
-        <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B8C0CC]/80" />
-        <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B8C0CC]/80" />
 
         {/* Unified Top Header */}
         <div className="px-4 pt-3.5 pb-2">
           <div className="flex items-center gap-3.5">
-            <div className="ref-hatch-steel h-3.5 flex-1" />
+            <div className="ref-hatch-orange h-3.5 flex-1" />
             <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#F0F2F5] uppercase">
               WISHLIST
             </span>
           </div>
-          <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
-            <span>UNOWNED SCHEMATIC TARGETS</span>
-            <span>{groupedWishlist.length} TRACKED</span>
-          </div>
         </div>
 
-        <div className="ref-strip">
-          <span>// ACQUISITION QUEUE &amp; HUNT GUIDE</span>
+        <div className="ref-strip flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span>// UNOWNED TARGETS ({groupedWishlist.length})</span>
+            <div className="inline-flex border border-[#525D70] bg-[#121316]">
+              <button
+                type="button"
+                onClick={() => setViewMode('by-blueprint')}
+                className={`font-mono-tech inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                  viewMode === 'by-blueprint'
+                    ? 'bg-[#9DA938] text-[#121316]'
+                    : 'text-[#8B929E] hover:text-white'
+                }`}
+              >
+                <Bookmark className="h-3 w-3" />
+                <span>BY SCHEMATIC</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('mission-guide')}
+                className={`font-mono-tech inline-flex items-center gap-1 border-l border-[#525D70] px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                  viewMode === 'mission-guide'
+                    ? 'bg-[#C86428] text-[#121316]'
+                    : 'text-[#8B929E] hover:text-white'
+                }`}
+              >
+                <MapIcon className="h-3 w-3" />
+                <span>HUNT GUIDE</span>
+              </button>
+            </div>
+          </div>
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -142,60 +161,21 @@ export function WishlistTab({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5">
-          <p className="text-xs text-[#8B929E]">
-            Schematics requested by orgmates that no crafter holds yet. Auto-converts to Logbook
-            work orders when unlocked.
-          </p>
-
-          <div className="inline-flex border border-[#3B4352] bg-[#121316]">
-            <button
-              type="button"
-              onClick={() => setViewMode('by-blueprint')}
-              className={`font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold tracking-wider uppercase ${
-                viewMode === 'by-blueprint'
-                  ? 'bg-[#9DA938] text-[#121316]'
-                  : 'text-[#8B929E] hover:text-white'
-              }`}
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              <span>BY SCHEMATIC</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('mission-guide')}
-              className={`font-mono-tech inline-flex items-center gap-1.5 border-l border-[#3B4352] px-3 py-1.5 text-[10px] font-bold tracking-wider uppercase ${
-                viewMode === 'mission-guide'
-                  ? 'bg-[#C86428] text-[#121316]'
-                  : 'text-[#8B929E] hover:text-white'
-              }`}
-            >
-              <MapIcon className="h-3.5 w-3.5" />
-              <span>HUNT GUIDE</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
+        {/* Seamless Wishlist Body */}
+        <div className="p-3.5">
       {groupedWishlist.length === 0 ? (
-        <div className="ref-panel p-8 text-center font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
+        <div className="p-8 text-center font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
           NO SCHEMATICS ON WISHLIST.
         </div>
       ) : viewMode === 'mission-guide' ? (
         missionHuntGroups.length === 0 ? (
-          <div className="ref-panel p-8 text-center font-mono-tech text-xs tracking-wider text-[#9DA938] uppercase">
+          <div className="p-8 text-center font-mono-tech text-xs tracking-wider text-[#9DA938] uppercase">
             ALL WISHLISTED SCHEMATICS ARE OWNED BY YOUR ORG.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {missionHuntGroups.map((hunt) => (
               <section key={hunt.source} className="ref-panel overflow-hidden">
-                <div className="flex items-center justify-between gap-3 px-3.5 pt-3 pb-2">
-                  <div className="ref-hatch-orange h-3 flex-1" />
-                  <span className="font-display text-sm font-semibold tracking-[0.1em] text-[#E6E8EC] uppercase">
-                    HUNT TARGETS
-                  </span>
-                </div>
                 <div className="ref-strip">
                   <span className="inline-flex items-center gap-1.5">
                     <Compass className="h-3.5 w-3.5 shrink-0 text-[#F2A679]" />
@@ -262,16 +242,6 @@ export function WishlistTab({
             const isNowCraftable = group.holders.length > 0;
             return (
               <section key={group.blueprintId} className="ref-panel overflow-hidden">
-                <div className="flex items-center justify-between gap-3 px-3.5 pt-3 pb-2">
-                  <div
-                    className={`h-3 flex-1 ${
-                      isNowCraftable ? 'ref-hatch-olive' : 'ref-hatch-orange'
-                    }`}
-                  />
-                  <span className="font-display text-sm font-semibold tracking-[0.1em] text-[#E6E8EC] uppercase">
-                    {isNowCraftable ? 'COMPLETED' : 'TRACKING'}
-                  </span>
-                </div>
                 <div className="ref-strip">
                   <span>
                     // {group.blueprint ? formatBlueprintMeta(group.blueprint) : 'SCHEMATIC'}
@@ -372,6 +342,8 @@ export function WishlistTab({
           })}
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -184,9 +184,94 @@ export function OrgFleetTab({
   return (
     <div className="flex flex-1 flex-col space-y-4">
       {/* Top Telemetry & Export Banner */}
-      <section data-tour="hangar-org-telemetry" className="ref-panel overflow-hidden">
-        <div className="ref-strip">
-          <span>// ORG FLEET REGISTRY · {orgName.toUpperCase()}</span>
+      <section
+        data-tour="hangar-org-telemetry"
+        className="relative flex flex-1 flex-col border border-[#525D70]/70 bg-[#17191E]"
+      >
+        <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
+          <div className="ref-hatch-steel h-3.5 flex-1" />
+          <span className="font-display shrink-0 text-lg font-medium tracking-[0.14em] text-[#E6E8EC] uppercase">
+            ORG FLEET
+          </span>
+        </div>
+        <div className="ref-strip min-h-[42px] flex-wrap gap-2 py-1.5">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+            <span className="shrink-0">// {orgName.toUpperCase()}</span>
+            <div data-tour="hangar-org-filters" className="relative min-w-[200px] flex-1 max-w-sm">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-[#8B929E]" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search ship, pilot, notes, callsign..."
+                className="w-full rounded-[2px] border border-[#525D70] bg-[#121316] py-1 pr-2.5 pl-7 font-mono-tech text-[11px] text-[#E6E8EC] placeholder:text-[#6E7685] focus:border-[#89A7C7] focus:outline-none"
+              />
+            </div>
+
+            {/* Ownership Toggle */}
+            <div className="inline-flex border border-[#525D70] bg-[#121316]">
+              {(['all', 'pledge', 'auec'] as const).map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setOwnershipFilter(opt)}
+                  className={`font-mono-tech inline-flex items-center gap-1 px-2 py-1 text-[9px] font-bold uppercase transition ${
+                    opt !== 'all' ? 'border-l border-[#525D70]' : ''
+                  } ${
+                    ownershipFilter === opt
+                      ? opt === 'pledge'
+                        ? 'bg-[#89A7C7] text-[#121316]'
+                        : 'bg-[#525D70] text-white'
+                      : 'text-[#8B929E] hover:text-[#E6E8EC]'
+                  }`}
+                >
+                  {opt === 'pledge' && <CircleDollarSign className="h-2.5 w-2.5" />}
+                  {opt === 'all' ? 'All' : opt === 'pledge' ? 'Pledge' : 'In-Game'}
+                </button>
+              ))}
+            </div>
+
+            {/* View Mode Toggle: By Hull | By Pilot | Fleet View */}
+            <div className="inline-flex border border-[#525D70] bg-[#121316]">
+              <button
+                type="button"
+                onClick={() => setViewMode('by-hull')}
+                className={`font-mono-tech inline-flex items-center gap-1 px-2 py-1 text-[9px] font-bold uppercase transition ${
+                  viewMode === 'by-hull'
+                    ? 'bg-[#89A7C7] text-[#121316]'
+                    : 'text-[#8B929E] hover:text-[#E6E8EC]'
+                }`}
+              >
+                <LayoutGrid className="h-3 w-3" />
+                By Hull
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('by-pilot')}
+                className={`font-mono-tech inline-flex items-center gap-1 border-l border-[#525D70] px-2 py-1 text-[9px] font-bold uppercase transition ${
+                  viewMode === 'by-pilot'
+                    ? 'bg-[#89A7C7] text-[#121316]'
+                    : 'text-[#8B929E] hover:text-[#E6E8EC]'
+                }`}
+              >
+                <Users className="h-3 w-3" />
+                By Pilot
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('fleet-view')}
+                className={`font-mono-tech inline-flex items-center gap-1 border-l border-[#525D70] px-2 py-1 text-[9px] font-bold uppercase transition ${
+                  viewMode === 'fleet-view'
+                    ? 'bg-[#89A7C7] text-[#121316]'
+                    : 'text-[#8B929E] hover:text-[#E6E8EC]'
+                }`}
+              >
+                <Sparkles className="h-3 w-3" />
+                Fleet View
+              </button>
+            </div>
+          </div>
+
           <div className="flex items-center gap-2">
             {copyFeedback && (
               <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#9DA938]/50 bg-[#9DA938]/15 px-2 py-0.5 text-[10px] text-[#DCE67A]">
@@ -218,7 +303,6 @@ export function OrgFleetTab({
             </button>
           </div>
         </div>
-        <div className="ref-hatch-steel h-1 w-full opacity-85" />
 
         <div className="grid grid-cols-2 divide-x divide-y divide-[#262C36] bg-[#14161B] sm:grid-cols-5 sm:divide-y-0">
           <div className="px-4 py-3">
@@ -267,88 +351,9 @@ export function OrgFleetTab({
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Filter & View Controls */}
-      <section data-tour="hangar-org-filters" className="ref-panel p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Search */}
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6E7685]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search ship, manufacturer, pilot, notes, or callsign..."
-              className="ref-input w-full py-1.5 pr-3 pl-8 text-xs"
-            />
-          </div>
-
-          {/* Ownership Toggle */}
-          <div className="flex items-center rounded-[2px] border border-[#2C3340] bg-[#111317] p-0.5">
-            {(['all', 'pledge', 'auec'] as const).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => setOwnershipFilter(opt)}
-                className={`font-mono-tech inline-flex items-center gap-1 rounded-[2px] px-2.5 py-1 text-[10px] font-semibold uppercase transition ${
-                  ownershipFilter === opt
-                    ? opt === 'pledge'
-                      ? 'bg-[#89A7C7] text-[#121316]'
-                      : 'bg-[#3B4352] text-white'
-                    : 'text-[#8B929E] hover:text-[#E6E8EC]'
-                }`}
-              >
-                {opt === 'pledge' && <CircleDollarSign className="h-3 w-3" />}
-                {opt === 'all' ? 'All' : opt === 'pledge' ? 'Pledge' : 'In-Game'}
-              </button>
-            ))}
-          </div>
-
-          {/* View Mode Toggle: By Hull | By Pilot | Fleet View */}
-          <div className="flex items-center rounded-[2px] border border-[#2C3340] bg-[#111317] p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode('by-hull')}
-              className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-[10px] font-semibold uppercase transition ${
-                viewMode === 'by-hull'
-                  ? 'bg-[#89A7C7] text-[#121316]'
-                  : 'text-[#8B929E] hover:text-[#E6E8EC]'
-              }`}
-            >
-              <LayoutGrid className="h-3 w-3" />
-              By Hull
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('by-pilot')}
-              className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-[10px] font-semibold uppercase transition ${
-                viewMode === 'by-pilot'
-                  ? 'bg-[#89A7C7] text-[#121316]'
-                  : 'text-[#8B929E] hover:text-[#E6E8EC]'
-              }`}
-            >
-              <Users className="h-3 w-3" />
-              By Pilot
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('fleet-view')}
-              className={`font-mono-tech inline-flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-[10px] font-semibold uppercase transition ${
-                viewMode === 'fleet-view'
-                  ? 'bg-[#89A7C7] text-[#121316]'
-                  : 'text-[#8B929E] hover:text-[#E6E8EC]'
-              }`}
-            >
-              <Sparkles className="h-3 w-3" />
-              Fleet View
-            </button>
-          </div>
-        </div>
-
-        {/* Role Filter Pills */}
+        {/* Role Filter Pills + Unified Fleet Content */}
         {availableRoles.length > 1 && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#242934] pt-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-[#242934] px-4 pt-3 pb-1">
             <span className="font-mono-tech mr-1 text-[9px] tracking-[0.12em] text-[#6E7685] uppercase">
               ROLE:
             </span>
@@ -371,11 +376,11 @@ export function OrgFleetTab({
             })}
           </div>
         )}
-      </section>
 
+        <div className={viewMode === 'fleet-view' ? 'flex flex-1 flex-col p-3' : 'p-4'}>
       {/* Empty State */}
       {stats.totalHulls === 0 ? (
-        <div className="ref-panel flex flex-col items-center justify-center px-6 py-16 text-center">
+        <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
           <Sparkles className="mb-3 h-8 w-8 text-[#89A7C7]" />
           <h2 className="font-display text-lg font-semibold tracking-wider text-[#ECEEF2] uppercase">
             No Ships Registered in {orgName} Yet
@@ -572,6 +577,8 @@ export function OrgFleetTab({
           ))}
         </div>
       )}
+        </div>
+      </section>
 
       {/* Hull Detail / Owner Lookup Modal */}
       {selectedHull && (

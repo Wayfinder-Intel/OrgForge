@@ -2,6 +2,7 @@ import { ExternalLink, Sparkles, X } from 'lucide-react';
 
 export const APP_VERSION = 'v2.3';
 export const GITHUB_REPO_URL = 'https://github.com/Wayfinder-Intel/OrgForge';
+export const GITHUB_FEEDBACK_URL = `${GITHUB_REPO_URL}/issues/new/choose`;
 
 interface ChangelogEntry {
   version: string;
@@ -185,15 +186,26 @@ export function AboutModal({ onClose }: AboutModalProps) {
             ingest &amp; multi-drop interstellar starmap routing).
           </p>
 
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs font-medium text-slate-200 transition hover:border-sky-500/50 hover:text-sky-200"
-          >
-            <span>Open Source on GitHub — Wayfinder-Intel/OrgForge (MIT License)</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          </a>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs font-medium text-slate-200 transition hover:border-sky-500/50 hover:text-sky-200"
+            >
+              <span>GitHub Repo (MIT License)</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            </a>
+            <a
+              href={GITHUB_FEEDBACK_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-between gap-2 rounded-lg border border-[#9DA938]/50 bg-[#9DA938]/10 px-3.5 py-2.5 text-xs font-medium text-[#DCE67A] transition hover:border-[#9DA938] hover:bg-[#9DA938]/20"
+            >
+              <span>Send Feedback / Report a Bug</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#DCE67A]" />
+            </a>
+          </div>
 
           <div className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-3 text-[11px] leading-relaxed text-slate-400">
             <div className="font-mono-tech mb-1.5 text-[10px] font-semibold tracking-wider text-[#DCE67A] uppercase">
@@ -224,9 +236,16 @@ export function AboutModal({ onClose }: AboutModalProps) {
                 — 100% client-side in-browser OCR powering private contract screenshot ingest.
               </li>
               <li>
-                <strong className="text-slate-200">Mr Kraken&apos;s StarStrings</strong> — Community
-                localization support (flagging <code className="text-[#F2A679]">[!]</code> cargo
-                &amp; cleanly parsing StarStrings contract headers).
+                <a
+                  href="https://github.com/MrKraken/StarStrings"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[#DCE67A] underline-offset-2 hover:underline"
+                >
+                  Mr Kraken&apos;s StarStrings
+                </a>{' '}
+                — Community localization support (flagging <code className="text-[#F2A679]">[!]</code>{' '}
+                cargo &amp; cleanly parsing StarStrings contract headers).
               </li>
               <li>
                 <a

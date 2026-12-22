@@ -276,9 +276,6 @@ export function MinersBpsTab({
   }
 
   const isScanning = scanningProgress !== null;
-  const coveredCount = catalog.filter(
-    (item) => (holdersByBlueprint.get(item.id)?.length ?? 0) > 0,
-  ).length;
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
@@ -286,10 +283,6 @@ export function MinersBpsTab({
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 xl:col-span-7">
         {/* Card 1: Local Log Sync */}
         <section className="relative border border-[#9DA938]/55 bg-[#17191E] shadow-[0_0_16px_rgba(157,169,56,0.06)]">
-          <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B5C244]/90" />
-          <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B5C244]/90" />
-          <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B5C244]/90" />
-          <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B5C244]/90" />
 
           <div className="px-4 pt-3.5 pb-2">
             <div className="flex items-center gap-3.5">
@@ -297,10 +290,6 @@ export function MinersBpsTab({
               <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#DCE67A] uppercase">
                 LOG SYNC
               </span>
-            </div>
-            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
-              <span>LOCAL LOGBACKUPS SCANNER</span>
-              <span>CLIENT-ONLY</span>
             </div>
           </div>
           <div className="ref-strip">
@@ -501,10 +490,6 @@ export function MinersBpsTab({
 
         {/* Card 2: Manual Blueprint Checklist */}
         <section className="relative border border-[#525D70]/70 bg-[#17191E]">
-          <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B8C0CC]/80" />
-          <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B8C0CC]/80" />
-          <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B8C0CC]/80" />
-          <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B8C0CC]/80" />
 
           <div className="px-4 pt-3.5 pb-2">
             <div className="flex items-center gap-3.5">
@@ -512,10 +497,6 @@ export function MinersBpsTab({
               <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#F0F2F5] uppercase">
                 YOUR SCHEMATICS
               </span>
-            </div>
-            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
-              <span>MANUAL OVERRIDE CHECKLIST</span>
-              <span>{selectedBlueprintIds.length} UNLOCKED</span>
             </div>
           </div>
 
@@ -591,22 +572,12 @@ export function MinersBpsTab({
       {/* Right: Org Blueprint Coverage */}
       <aside className="xl:col-span-5">
         <div className="relative border border-[#525D70]/70 bg-[#17191E]">
-          <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B8C0CC]/80" />
-          <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B8C0CC]/80" />
-          <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B8C0CC]/80" />
-          <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B8C0CC]/80" />
 
           <div className="px-4 pt-3.5 pb-2">
             <div className="flex items-center gap-3.5">
               <div className="ref-hatch-steel h-3.5 flex-1" />
               <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#F0F2F5] uppercase">
                 ORG COVERAGE
-              </span>
-            </div>
-            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
-              <span>ROSTER CAPABILITY MATRIX</span>
-              <span>
-                {coveredCount} / {catalog.length} COVERED
               </span>
             </div>
           </div>

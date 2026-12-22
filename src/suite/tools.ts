@@ -84,7 +84,7 @@ export const ORGFORGE_TOOLS: OrgForgeTool[] = [
     highlights: [
       'Visual org fleet overview by hull, by pilot, or concentric Fleet View armada',
       'One-click Pledge ($) toggles, wipe-day cleanup & optional ship callsigns',
-      'Shareable PNG Org Fleet Cards & one-click "From My Hangar" Ops Planner deployment',
+      'Shareable PNG Org Fleet Cards & one-click "From My Hangar" for Ops Planner and Cargo Route Planner deployment',
     ],
     wireframeSrc: '/wireframes/polaris.png',
     wireframeAlt: 'RSI Polaris fleet hangar schematic wireframe',

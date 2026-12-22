@@ -14,6 +14,8 @@ import { isOpPastDue } from '../utils/opTiming';
 interface EventCreateModalProps {
   /** If provided, modal operates in Edit Event mode */
   initialEvent?: PlannerEvent;
+  /** Optional pre-populated draft for creating a new op from another module (e.g. Crafter Ops) */
+  prefillDraft?: Partial<EventFormInput>;
   onClose: () => void;
   onSubmit: (input: EventFormInput) => void;
   onDelete?: (notifyAll: boolean) => void;
@@ -29,6 +31,7 @@ function toLocalDateTimeValue(iso?: string): string {
 
 export function EventCreateModal({
   initialEvent,
+  prefillDraft,
   onClose,
   onSubmit,
   onDelete,
@@ -38,22 +41,32 @@ export function EventCreateModal({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleteNotifyAll, setDeleteNotifyAll] = useState(!isPastDue);
 
-  const [title, setTitle] = useState(initialEvent?.title ?? '');
-  const [opType, setOpType] = useState<OpType>(initialEvent?.opType ?? 'PVP');
-  const [location, setLocation] = useState(initialEvent?.location ?? '');
-  const [description, setDescription] = useState(initialEvent?.description ?? '');
+  const [title, setTitle] = useState(initialEvent?.title ?? prefillDraft?.title ?? '');
+  const [opType, setOpType] = useState<OpType>(
+    initialEvent?.opType ?? prefillDraft?.opType ?? 'PVP',
+  );
+  const [location, setLocation] = useState(initialEvent?.location ?? prefillDraft?.location ?? '');
+  const [description, setDescription] = useState(
+    initialEvent?.description ?? prefillDraft?.description ?? '',
+  );
   const [localDateTime, setLocalDateTime] = useState(() =>
     toLocalDateTimeValue(initialEvent?.startTimeUtc),
   );
-  const [durationMinutes, setDurationMinutes] = useState(initialEvent?.durationMinutes ?? 120);
-  const [discordNotify, setDiscordNotify] = useState(initialEvent?.discordNotify ?? true);
+  const [durationMinutes, setDurationMinutes] = useState(
+    initialEvent?.durationMinutes ?? prefillDraft?.durationMinutes ?? 120,
+  );
+  const [discordNotify, setDiscordNotify] = useState(
+    initialEvent?.discordNotify ?? prefillDraft?.discordNotify ?? true,
+  );
   const [targets, setTargets] = useState<TargetRequirement[]>(() =>
     initialEvent
       ? structuredClone(initialEvent.targets)
-      : [
-          { id: uid('tgt'), label: 'Fighters', roleTag: 'Fighter', slotMatch: 'ship_role', min: 2, max: 5 },
-          { id: uid('tgt'), label: 'Capital Ships', roleTag: 'Capital', slotMatch: 'ship_role', min: 1, max: 2 },
-        ],
+      : prefillDraft?.targets && prefillDraft.targets.length > 0
+        ? prefillDraft.targets.map((t) => ({ ...t, id: t.id || uid('tgt') }))
+        : [
+            { id: uid('tgt'), label: 'Fighters', roleTag: 'Fighter', slotMatch: 'ship_role', min: 2, max: 5 },
+            { id: uid('tgt'), label: 'Capital Ships', roleTag: 'Capital', slotMatch: 'ship_role', min: 1, max: 2 },
+          ],
   );
 
   const viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone;

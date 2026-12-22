@@ -14,7 +14,7 @@ import {
   User,
   Wrench,
 } from 'lucide-react';
-import { APP_VERSION } from '../../components/AboutModal';
+import { APP_VERSION, GITHUB_FEEDBACK_URL } from '../../components/AboutModal';
 import { SuiteSwitcherDropdown } from '../../suite/SuiteSwitcherDropdown';
 import type { OrgSummary, OrgUser } from '../../types/ops';
 import type { PlannerNotification, PlannerTab, PlannerUser } from '../types/planner';
@@ -143,6 +143,16 @@ export function TopNav({
                 >
                   TOUR
                 </button>
+                <span className="text-[#525D70]">·</span>
+                <a
+                  href={GITHUB_FEEDBACK_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Report a bug, request a data fix, or share an idea on GitHub"
+                  className="text-[#B8C0CC] underline-offset-2 hover:text-[#9DA938] hover:underline"
+                >
+                  FEEDBACK
+                </a>
               </div>
 
               <div className="flex items-baseline gap-2">

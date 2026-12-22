@@ -24,7 +24,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { AboutModal, APP_VERSION } from '../components/AboutModal';
+import { AboutModal, APP_VERSION, GITHUB_FEEDBACK_URL } from '../components/AboutModal';
 import { AuthOrgGate } from '../components/AuthOrgGate';
 import { OrgAdminModal } from '../components/OrgAdminModal';
 import { OrgsDirectoryModal } from '../components/OrgsDirectoryModal';
@@ -107,18 +107,49 @@ function ToolLauncherCard({
 
       {/* Wireframe Schematic Banner */}
       <div
-        className="relative flex h-44 items-center justify-center overflow-hidden border-b border-[#262C36] bg-[#101216] px-6 sm:h-48"
+        className="relative flex h-44 items-center justify-center overflow-hidden border-b border-[#262C36] bg-[#101216] px-3 sm:h-52"
         style={{
           backgroundImage:
             'linear-gradient(to right, rgba(139,146,158,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(139,146,158,0.06) 1px, transparent 1px)',
           backgroundSize: '18px 18px',
         }}
       >
-        <img
-          src={tool.wireframeSrc}
-          alt={tool.wireframeAlt}
-          className="max-h-36 w-auto max-w-[82%] object-contain opacity-80 transition duration-300 group-hover:scale-[1.03] group-hover:opacity-100"
-        />
+        {tool.id === 'hangar' ? (
+          <div className="relative flex h-full w-full items-center justify-center transition duration-300 group-hover:scale-[1.03]">
+            {/* Left smaller escort ship */}
+            <img
+              src="/wireframes/f8c-lightning.png"
+              alt=""
+              aria-hidden="true"
+              className="absolute bottom-1 left-1 h-28 w-auto max-w-[44%] object-contain opacity-80 transition duration-300 group-hover:opacity-100 sm:left-2 sm:h-32"
+            />
+            {/* Center large flagship */}
+            <img
+              src={tool.wireframeSrc}
+              alt={tool.wireframeAlt}
+              className="relative z-10 -mt-7 max-h-44 w-auto max-w-[88%] scale-[1.15] object-contain opacity-95 transition duration-300 group-hover:opacity-100"
+            />
+            {/* Right smaller escort ship */}
+            <img
+              src="/wireframes/gladius.png"
+              alt=""
+              aria-hidden="true"
+              className="absolute right-1 bottom-1 h-28 w-auto max-w-[42%] object-contain opacity-80 transition duration-300 group-hover:opacity-100 sm:right-2 sm:h-32"
+            />
+          </div>
+        ) : (
+          <img
+            src={tool.wireframeSrc}
+            alt={tool.wireframeAlt}
+            className={`w-auto object-contain opacity-85 transition duration-300 group-hover:opacity-100 ${
+              tool.id === 'production'
+                ? 'max-h-48 max-w-[96%] scale-[1.26] group-hover:scale-[1.3]'
+                : tool.id === 'planner'
+                  ? 'max-h-48 max-w-[96%] scale-[1.32] group-hover:scale-[1.36]'
+                  : 'max-h-36 max-w-[82%] group-hover:scale-[1.04]'
+            }`}
+          />
+        )}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#101216] to-transparent" />
         <div className="pointer-events-none absolute top-2.5 left-3 flex items-center gap-1.5">
           <span
@@ -484,6 +515,16 @@ export function HubPage({ onNavigate }: HubPageProps) {
                 >
                   ORGS
                 </button>
+                <span className="text-[#525D70]">·</span>
+                <a
+                  href={GITHUB_FEEDBACK_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Report a bug, request a data fix, or share an idea on GitHub"
+                  className="text-[#B8C0CC] underline-offset-2 hover:text-[#9DA938] hover:underline"
+                >
+                  FEEDBACK
+                </a>
               </div>
               <div className="flex items-baseline gap-2">
                 <h1 className="font-display text-xl font-semibold tracking-[0.14em] text-[#ECEEF2] uppercase sm:text-2xl">

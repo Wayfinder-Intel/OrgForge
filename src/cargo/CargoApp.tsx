@@ -7,11 +7,9 @@ import {
   ChevronDown,
   ChevronRight,
   Clipboard,
-  FileImage,
   Layers,
   Loader2,
   Navigation,
-  Package,
   Play,
   Route,
   Ship,
@@ -573,16 +571,19 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
       />
 
       {/* Main Full-Width Refinery Console Deck (extra widescreen space goes to the Starmaps) */}
-      <main className="grid w-full grid-cols-1 gap-5 px-4 py-5 sm:px-5 lg:grid-cols-[430px_minmax(0,1fr)] xl:grid-cols-[450px_minmax(0,1fr)]">
+      <main className="grid w-full grid-cols-1 gap-5 px-4 py-5 sm:px-5 lg:grid-cols-[460px_minmax(0,1fr)] xl:grid-cols-[500px_minmax(0,1fr)] 2xl:grid-cols-[530px_minmax(0,1fr)]">
         {/* LEFT COLUMN: Active Hauler + OCR Ingest + Contract Pool */}
         <section className="space-y-4">
           {/* 01. Active Hauler & Hold Capacity */}
-          <div data-tour="cargo-ship" className="ref-panel">
-            <div className="ref-strip">
-              <span className="flex items-center gap-1.5">
-                <Ship className="h-3.5 w-3.5 text-[#89A7C7]" />
-                // 01. ACTIVE HAULER &amp; HOLD
+          <div data-tour="cargo-ship" className="relative border border-[#525D70]/70 bg-[#17191E]">
+            <div className="flex items-center justify-between gap-3 px-3.5 pt-3 pb-1.5">
+              <div className="ref-hatch-steel h-3.5 flex-1" />
+              <span className="font-display shrink-0 text-base font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
+                HAULER SETUP
               </span>
+            </div>
+            <div className="ref-strip">
+              <span>// 01. ACTIVE HAULER &amp; HOLD</span>
               <span className="flex items-center gap-1.5 text-[10px] text-[#DCE67A]">
                 {activeShip.orbitalOnly && (
                   <span className="rounded-[2px] border border-[#C86428]/70 bg-[#C86428]/25 px-1.5 py-px text-[9px] text-[#F2A679]">
@@ -592,7 +593,6 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
                 {activeShip.scu} SCU · MAX {activeShip.maxBoxScu}
               </span>
             </div>
-            <div className="ref-hatch-steel h-1 w-full opacity-80" />
 
             <div className="space-y-3 p-3.5">
               {/* Ship Source Tabs */}
@@ -800,13 +800,9 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
           {/* 02. Screenshot OCR Ingest */}
           <div data-tour="cargo-ingest" className="ref-panel overflow-hidden">
             <div className="ref-strip">
-              <span className="flex items-center gap-1.5">
-                <FileImage className="h-3.5 w-3.5 text-[#DCE67A]" />
-                // 02. CONTRACT INGEST (LOCAL OCR)
-              </span>
+              <span>// 02. CONTRACT INGEST (LOCAL OCR)</span>
               <span className="text-[10px] text-[#DCE67A]">CTRL+V ANYWHERE</span>
             </div>
-            <div className="ref-hatch-olive h-1 w-full opacity-80" />
 
             <div className="space-y-3 p-3.5">
               <div
@@ -915,10 +911,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
           {/* 03. Contract Pool + SET ROUTE & GO */}
           <div data-tour="cargo-pool" className="ref-panel">
             <div className="ref-strip">
-              <span className="flex items-center gap-1.5">
-                <Package className="h-3.5 w-3.5 text-[#F2A679]" />
-                // 03. CONTRACT POOL ({enabledContracts.length}/{contracts.length} ACTIVE)
-              </span>
+              <span>// 03. CONTRACT POOL ({enabledContracts.length}/{contracts.length} ACTIVE)</span>
               {enabledContracts.length < contracts.length ? (
                 <button
                   type="button"
@@ -931,7 +924,6 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
                 <span className="text-[10px] text-[#E6E8EC]">TOGGLE &amp; LOCK</span>
               )}
             </div>
-            <div className="ref-hatch-orange h-1 w-full opacity-80" />
 
             {/* Route Action Bar: Optimize Route + No Mix + SET ROUTE & GO */}
             {contracts.length > 0 && (
@@ -1168,7 +1160,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
         </section>
 
         {/* RIGHT COLUMN: Telemetry + Full-Width Per-System Starmaps + Readable Flight Plan */}
-        <section className="min-w-0 space-y-4">
+        <section className="flex min-w-0 flex-col space-y-4">
           {/* Telemetry KPI Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div
@@ -1376,8 +1368,19 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
             </div>
           )}
 
-          {/* Flight Plan Console (constrained width so load/unload rows stay easy to scan on ultrawides) */}
-          <div data-tour="cargo-flight-plan" className="ref-panel max-w-4xl overflow-hidden">
+          {/* Flight Plan Console (full canvas when empty; readable width once stops are populated) */}
+          <div
+            data-tour="cargo-flight-plan"
+            className={`relative border border-[#525D70]/70 bg-[#17191E] ${
+              route.stops.length === 0 ? 'flex w-full flex-1 flex-col' : 'max-w-4xl'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-1.5">
+              <div className="ref-hatch-olive h-3.5 flex-1" />
+              <span className="font-display shrink-0 text-base font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
+                FLIGHT PLAN
+              </span>
+            </div>
             <div className="ref-strip-dark flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-display text-xs font-semibold tracking-[0.09em] text-[#DCE67A] uppercase">
                 <Navigation className="h-3.5 w-3.5 text-[#9DA938]" />
@@ -1407,7 +1410,13 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
               )}
             </div>
 
-            <div className="p-4">
+            <div
+              className={
+                route.stops.length === 0
+                  ? 'flex flex-1 flex-col items-center justify-center p-8 min-h-[460px]'
+                  : 'p-4'
+              }
+            >
               {route.stops.length === 0 ? (
                 <div className="py-10 text-center">
                   <Route className="mx-auto h-10 w-10 text-[#3B4352]" />

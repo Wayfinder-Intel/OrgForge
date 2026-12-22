@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { OrgSummary, OrgUser, UserNotification } from '../../types/ops';
 import type { StoreBackendMode } from '../../data/wixStore';
-import { APP_VERSION } from '../../components/AboutModal';
+import { APP_VERSION, GITHUB_FEEDBACK_URL } from '../../components/AboutModal';
 import { SuiteSwitcherDropdown } from '../../suite/SuiteSwitcherDropdown';
 
 function formatRelativeTime(iso: string): string {
@@ -163,6 +163,16 @@ export function CargoTopNav({
                 >
                   TOUR
                 </button>
+                <span className="text-[#525D70]">·</span>
+                <a
+                  href={GITHUB_FEEDBACK_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Report a bug, request a data fix, or share an idea on GitHub"
+                  className="text-[#B8C0CC] underline-offset-2 hover:text-[#9DA938] hover:underline"
+                >
+                  FEEDBACK
+                </a>
               </div>
 
               <div className="flex items-baseline gap-2">

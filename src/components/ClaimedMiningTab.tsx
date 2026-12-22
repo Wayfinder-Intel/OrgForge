@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarPlus,
   CheckCircle2,
   Eraser,
   Globe,
@@ -76,6 +77,7 @@ interface ClaimedMiningTabProps {
   onChangeStockpile: (key: string, scuOrUnitAmount: number) => void;
   onClearStockpile: () => void;
   onGoToLogbook: () => void;
+  onNavigate?: (path: string) => void;
 }
 
 type BillScope = 'all-claimed' | 'selected-crafter' | 'entire-queue';
@@ -92,6 +94,7 @@ export function ClaimedMiningTab({
   onChangeStockpile,
   onClearStockpile,
   onGoToLogbook,
+  onNavigate,
 }: ClaimedMiningTabProps) {
   const activeCrafter = useMemo(
     () =>
@@ -319,6 +322,82 @@ export function ClaimedMiningTab({
     }
   }
 
+  function handlePlanMiningOp() {
+    const neededRows = miningBillRows.filter(
+      (r) => !hangarKeys.has(r.key) && r.remainingAmount > 0,
+    );
+    const activeRows = neededRows.length > 0 ? neededRows : miningBillRows;
+    if (activeRows.length === 0) return;
+
+    const hqRows = activeRows.filter((r) => r.qualityBucket === 'high');
+    const lqRows = activeRows.filter((r) => r.qualityBucket === 'low');
+    const topNames = activeRows
+      .slice(0, 3)
+      .map((r) => r.material)
+      .join(', ');
+    const title =
+      activeRows.length > 3
+        ? `Org Mining Op — ${topNames} +${activeRows.length - 3} more`
+        : `Org Mining Op — ${topNames}`;
+
+    const lines: string[] = ['Materials required for active Production Center work orders:'];
+    if (hqRows.length > 0) {
+      lines.push('');
+      lines.push('HIGH-Q (800+q):');
+      for (const r of hqRows) {
+        const amt = formatMaterialAmount(
+          r.remainingAmount > 0 ? r.remainingAmount : r.requiredAmount,
+          r.unit,
+          useCscu,
+        );
+        lines.push(`• ${r.material} (${r.materialType.toUpperCase()}): ${amt}`);
+      }
+    }
+    if (lqRows.length > 0) {
+      lines.push('');
+      lines.push('STANDARD / LOW-Q:');
+      for (const r of lqRows) {
+        const amt = formatMaterialAmount(
+          r.remainingAmount > 0 ? r.remainingAmount : r.requiredAmount,
+          r.unit,
+          useCscu,
+        );
+        lines.push(`• ${r.material} (${r.materialType.toUpperCase()}): ${amt}`);
+      }
+    }
+
+    const prefill = {
+      title,
+      opType: 'Mining' as const,
+      location: 'Aaron Halo / Stanton / Pyro',
+      description: lines.join('\n'),
+      durationMinutes: 120,
+      discordNotify: true,
+      targets: [
+        {
+          id: `tgt-mining-${Date.now()}`,
+          label: 'Mining Ships',
+          roleTag: 'Miner' as const,
+          slotMatch: 'ship_role' as const,
+          min: 1,
+          max: null,
+        },
+      ],
+    };
+
+    try {
+      window.sessionStorage.setItem('orgforge_planner_prefill_op_v1', JSON.stringify(prefill));
+    } catch {
+      // ignore storage errors
+    }
+
+    if (onNavigate) {
+      onNavigate('/planner');
+    } else {
+      window.location.href = '/planner';
+    }
+  }
+
   function renderOrderIngredients(order: CraftingOrder) {
     if (order.status === 'Crafted' || order.status === 'Delivered') return null;
     const bp = catalogById.get(order.blueprintId);
@@ -511,62 +590,67 @@ export function ClaimedMiningTab({
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
       {/* Left: Active Refinery Work Orders by Crafter */}
       <section className="space-y-4 xl:col-span-7">
-        <div className="ref-panel overflow-hidden">
-          <div className="ref-strip">
-            <span>// ACTIVE WORK ORDERS</span>
-            <span className="text-[#DCE67A]">{claimedOrders.length} PROCESSING · 01</span>
+        <div className="relative border border-[#525D70]/70 bg-[#17191E]">
+          <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
+            <div className="ref-hatch-orange h-3.5 flex-1" />
+            <span className="font-display text-lg font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
+              CRAFTER OPS
+            </span>
+          </div>
+          <div className="ref-strip flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span>// ACTIVE WORK ORDERS</span>
+              {activeCrafter && (
+                <div className="inline-flex border border-[#525D70] bg-[#121316]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      userTouchedScopeRef.current = true;
+                      setCrafterFilter('mine');
+                    }}
+                    className={`font-mono-tech px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                      crafterFilter === 'mine'
+                        ? 'bg-[#9DA938] text-[#121316]'
+                        : 'text-[#8B929E] hover:text-white'
+                    }`}
+                  >
+                    {activeCrafter.name} ONLY
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      userTouchedScopeRef.current = true;
+                      setCrafterFilter('all');
+                    }}
+                    className={`font-mono-tech border-l border-[#525D70] px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                      crafterFilter === 'all'
+                        ? 'bg-[#9DA938] text-[#121316]'
+                        : 'text-[#8B929E] hover:text-white'
+                    }`}
+                  >
+                    ALL CRAFTERS
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[#DCE67A]">{claimedOrders.length} PROCESSING</span>
+              <button
+                type="button"
+                onClick={() => setShowDelivered((v) => !v)}
+                className="ref-btn-steel font-mono-tech px-2 py-0.5 text-[9px] tracking-wider uppercase"
+              >
+                {showDelivered ? 'DELIVERED: ON' : 'DELIVERED: OFF'}
+              </button>
+              <span className="text-[#B8C0CC]">01</span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3.5">
-            {activeCrafter ? (
-              <div className="inline-flex border border-[#3B4352] bg-[#121316]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    userTouchedScopeRef.current = true;
-                    setCrafterFilter('mine');
-                  }}
-                  className={`font-mono-tech px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase ${
-                    crafterFilter === 'mine'
-                      ? 'bg-[#9DA938] text-[#121316]'
-                      : 'text-[#8B929E] hover:text-white'
-                  }`}
-                >
-                  {activeCrafter.name} ONLY
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    userTouchedScopeRef.current = true;
-                    setCrafterFilter('all');
-                  }}
-                  className={`font-mono-tech border-l border-[#3B4352] px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase ${
-                    crafterFilter === 'all'
-                      ? 'bg-[#9DA938] text-[#121316]'
-                      : 'text-[#8B929E] hover:text-white'
-                  }`}
-                >
-                  ALL CRAFTERS
-                </button>
-              </div>
-            ) : (
-              <span className="font-mono-tech text-[10px] tracking-wider text-[#6E7685] uppercase">
-                ALL ORG CRAFTERS
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowDelivered((v) => !v)}
-              className="ref-btn-steel font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase"
-            >
-              {showDelivered ? 'DELIVERED: ON' : 'DELIVERED: OFF'}
-            </button>
-          </div>
-        </div>
-
+          {/* Seamless Crafter Work Orders Body */}
+          <div>
         {groupedByCrafter.length === 0 ? (
-          <div className="ref-panel p-8 text-center">
+          <div className="p-8 text-center">
             <p className="font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
               NO ACTIVE WORK ORDERS.
             </p>
@@ -579,24 +663,10 @@ export function ClaimedMiningTab({
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
-            {groupedByCrafter.map(([crafterName, crafterOrders]) => {
-              const allDone = crafterOrders.every(
-                (o) => o.status === 'Crafted' || o.status === 'Delivered',
-              );
-              return (
-                <section key={crafterName} className="ref-panel overflow-hidden">
-                  {/* Signature SC Refinery Hatch + COMPLETED / PROCESSING Header */}
-                  <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
-                    <div
-                      className={`h-3.5 flex-1 ${
-                        allDone ? 'ref-hatch-olive' : 'ref-hatch-orange'
-                      }`}
-                    />
-                    <span className="font-display text-lg font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
-                      {allDone ? 'COMPLETED' : 'PROCESSING'}
-                    </span>
-                  </div>
+          <div className="divide-y divide-[#2B323E]">
+            {groupedByCrafter.map(([crafterName, crafterOrders]) => (
+              <section key={crafterName} className="overflow-hidden">
+                {crafterFilter === 'all' && groupedByCrafter.length > 1 && (
                   <div className="ref-strip">
                     <div className="flex items-center gap-2">
                       <span>// WORK ORDERS · {crafterName}</span>
@@ -607,6 +677,7 @@ export function ClaimedMiningTab({
                     </div>
                     <span>01</span>
                   </div>
+                )}
 
                   <div className="grid grid-cols-1 gap-2.5 p-3.5 2xl:grid-cols-2">
                     {crafterOrders.map((order) => {
@@ -817,16 +888,17 @@ export function ClaimedMiningTab({
                       );
                     })}
                   </div>
-                </section>
-              );
-            })}
+              </section>
+            ))}
           </div>
         )}
+          </div>
+        </div>
       </section>
 
       {/* Right: SC Refinery Materials Yield Manifest */}
       <section className="xl:col-span-5">
-        <div className="ref-panel overflow-hidden">
+        <div className="relative border border-[#525D70]/70 bg-[#17191E]">
           <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
             <div className="ref-hatch-olive h-3.5 flex-1" />
             <span className="font-display text-lg font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
@@ -859,16 +931,27 @@ export function ClaimedMiningTab({
               </div>
 
               {miningBillRows.length > 0 && (
-                <button
-                  type="button"
-                  disabled={exportingCard}
-                  onClick={() => void handleExportMiningOpCard()}
-                  title="Generate shareable Extraction Op Manifest PNG for Discord"
-                  className="ref-btn-steel inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] tracking-wider uppercase"
-                >
-                  <Share2 className="h-3 w-3" />
-                  <span>OP CARD</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={exportingCard}
+                    onClick={() => void handleExportMiningOpCard()}
+                    title="Generate shareable Extraction Op Manifest PNG for Discord"
+                    className="ref-btn-steel inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] tracking-wider uppercase"
+                  >
+                    <Share2 className="h-3 w-3" />
+                    <span>OP CARD</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePlanMiningOp}
+                    title="Send this mineral manifest straight into Ops Planner to schedule a Mining Op"
+                    className="ref-btn-olive inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] tracking-wider uppercase"
+                  >
+                    <CalendarPlus className="h-3 w-3" />
+                    <span>PLAN OP</span>
+                  </button>
+                </>
               )}
 
               {(Object.values(stockpile).some((v) => v > 0) || hangarKeys.size > 0) && (

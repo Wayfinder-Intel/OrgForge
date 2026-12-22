@@ -9,8 +9,6 @@ import {
   LayoutGrid,
   List,
   Search,
-  ThumbsUp,
-  Trash2,
 } from 'lucide-react';
 import type {
   BlueprintCategoryGroup,
@@ -24,7 +22,6 @@ import type {
 } from '../types/ops';
 import { ComponentWireframe } from './ComponentWireframe';
 import { CrafterRankBadge } from './CrafterRankBadge';
-import { StatusBadge } from './StatusPipeline';
 import { formatBlueprintMeta } from '../utils/blueprintCopy';
 
 interface OrdersTabProps {
@@ -46,7 +43,6 @@ interface OrdersTabProps {
 }
 
 type BrowseLayout = 'tile' | 'list';
-type OrderScope = 'mine' | 'all';
 type AvailabilityFilter = 'all' | 'craftable' | 'unowned';
 
 const CATEGORY_GROUPS: BlueprintCategoryGroup[] = [
@@ -91,16 +87,12 @@ export function getBlueprintCategoryGroup(
 export function OrdersTab({
   catalog,
   miners,
-  orders,
   wishlist,
   currentUsername,
-  currentUserDiscordId,
   crafterScores = {},
   hasActiveOrg = true,
   onOpenOrgModal,
   onCreateOrder,
-  onDeleteOrder,
-  onConfirmDelivery,
   onAddWishlist,
   onGoToWishlistTab,
 }: OrdersTabProps) {
@@ -110,14 +102,12 @@ export function OrdersTab({
   const [availabilityFilter, setAvailabilityFilter] = useState<AvailabilityFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [layout, setLayout] = useState<BrowseLayout>('tile');
-  const [orderScope, setOrderScope] = useState<OrderScope>('mine');
 
   // Highlighted blueprint (starts empty so nothing is pre-selected)
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
   const [qualityPreference, setQualityPreference] = useState<OrderQualityPreference>('High-Q (800+q)');
   const [reason, setReason] = useState('');
-  const [confirmingOrderId, setConfirmingOrderId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -127,9 +117,6 @@ export function OrdersTab({
   const [submittingWishlist, setSubmittingWishlist] = useState(false);
   const [wishlistMessage, setWishlistMessage] = useState<string | null>(null);
   const [wishlistError, setWishlistError] = useState<string | null>(null);
-
-  // Removing own order
-  const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
 
   // Latest added org blueprints hero carousel
   const [heroIndex, setHeroIndex] = useState(0);
@@ -299,26 +286,6 @@ export function OrdersTab({
     : [];
   const isWishlistMode = Boolean(selectedBlueprint && selectedHolders.length === 0);
 
-  const myOrders = useMemo(() => {
-    if (!currentUsername) return [];
-    const target = currentUsername.trim().toLowerCase();
-    return orders
-      .filter((o) => o.requesterName.trim().toLowerCase() === target)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [orders, currentUsername]);
-
-  const allOrdersSorted = useMemo(
-    () =>
-      [...orders].sort((a, b) => {
-        if (a.status === 'Delivered' && b.status !== 'Delivered') return 1;
-        if (a.status !== 'Delivered' && b.status === 'Delivered') return -1;
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      }),
-    [orders],
-  );
-
-  const displayedOrders = orderScope === 'mine' && currentUsername ? myOrders : allOrdersSorted;
-
   function handleHighlightBlueprint(item: BlueprintItem) {
     setSelectedBlueprintId(item.id);
     setSubmitError(null);
@@ -355,9 +322,8 @@ export function OrdersTab({
         qualityPreference,
       });
       setSubmitMessage(
-        `Submitted ${Math.max(1, quantity || 1)}× ${selectedBlueprint.name}.`,
+        `Submitted ${Math.max(1, quantity || 1)}× ${selectedBlueprint.name} to Logbook.`,
       );
-      setOrderScope('mine');
       setSelectedBlueprintId('');
       setQuantity(1);
       setQualityPreference('High-Q (800+q)');
@@ -399,25 +365,11 @@ export function OrdersTab({
     }
   }
 
-  async function handleDeleteOrder(orderId: string) {
-    setDeletingOrderId(orderId);
-    try {
-      await onDeleteOrder(orderId);
-    } finally {
-      setDeletingOrderId(null);
-    }
-  }
-
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* Left: Craftable Master Blueprint Catalog Browser */}
       <section className="space-y-4 lg:col-span-8">
         <div className="relative border border-[#525D70]/70 bg-[#17191E]">
-          {/* Subtle steel corner anchors matching SETUP & NEW */}
-          <span className="pointer-events-none absolute -top-px -left-px h-2.5 w-2.5 border-t-2 border-l-2 border-[#B8C0CC]/80" />
-          <span className="pointer-events-none absolute -top-px -right-px h-2.5 w-2.5 border-t-2 border-r-2 border-[#B8C0CC]/80" />
-          <span className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2 border-[#B8C0CC]/80" />
-          <span className="pointer-events-none absolute -right-px -bottom-px h-2.5 w-2.5 border-r-2 border-b-2 border-[#B8C0CC]/80" />
 
           {/* Unified Top Header matching SETUP & NEW */}
           <div className="px-4 pt-3.5 pb-2">
@@ -427,24 +379,105 @@ export function OrdersTab({
                 SCHEMATIC CATALOG
               </span>
             </div>
-            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
-              <span>PRODUCTION INDEX</span>
-              <span>
-                {filteredCatalog.length} / {catalog.length} SCHEMATICS
-              </span>
-            </div>
           </div>
 
-          <div className="ref-strip">
-            <span>// FILTER &amp; DISPLAY</span>
-            <div className="flex items-center gap-3">
+          <div className="ref-strip min-h-[42px] flex-wrap gap-2 py-1.5">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <div className="relative min-w-[190px] flex-1 max-w-xs">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-[#8B929E]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search schematics, class, or hull..."
+                  className="w-full rounded-[2px] border border-[#525D70] bg-[#121316] py-1 pr-2.5 pl-7 font-mono-tech text-[11px] text-[#E6E8EC] placeholder:text-[#6E7685] focus:border-[#9DA938] focus:outline-none"
+                />
+              </div>
+
+              <div className="inline-flex flex-wrap border border-[#525D70] bg-[#121316]">
+                {CATEGORY_GROUPS.map((group, idx) => (
+                  <button
+                    key={group}
+                    type="button"
+                    onClick={() => {
+                      setCategoryGroup(group);
+                      setSubCategory('All');
+                    }}
+                    className={`font-mono-tech px-2 py-1 text-[9px] font-bold tracking-wider uppercase transition ${
+                      idx > 0 ? 'border-l border-[#525D70]' : ''
+                    } ${
+                      categoryGroup === group
+                        ? 'bg-[#525D70] text-white'
+                        : 'text-[#8B929E] hover:bg-[#1E222B] hover:text-[#E6E8EC]'
+                    }`}
+                  >
+                    {group}
+                  </button>
+                ))}
+              </div>
+
+              {!isGuestBrowse && (
+                <div className="inline-flex border border-[#525D70] bg-[#121316]">
+                  {(
+                    [
+                      { id: 'all', label: `ALL [${catalog.length}]` },
+                      { id: 'craftable', label: `OWNED [${craftableCatalog.length}]` },
+                      {
+                        id: 'unowned',
+                        label: `UNOWNED [${Math.max(0, catalog.length - craftableCatalog.length)}]`,
+                      },
+                    ] as const
+                  ).map((f, idx) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setAvailabilityFilter(f.id)}
+                      className={`font-mono-tech px-2 py-1 text-[9px] font-bold tracking-wider uppercase transition ${
+                        idx > 0 ? 'border-l border-[#525D70]' : ''
+                      } ${
+                        availabilityFilter === f.id
+                          ? f.id === 'craftable'
+                            ? 'bg-[#9DA938] text-[#121316]'
+                            : f.id === 'unowned'
+                              ? 'bg-[#C86428] text-[#121316]'
+                              : 'bg-[#525D70] text-white'
+                          : 'text-[#8B929E] hover:text-white'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {availableSubCategories.length > 1 && (
+                <select
+                  id="sub-category-select"
+                  aria-label="Filter by component class"
+                  value={subCategory}
+                  onChange={(e) => setSubCategory(e.target.value)}
+                  className="rounded-[2px] border border-[#525D70] bg-[#121316] px-2 py-1 font-mono-tech text-[9px] font-bold tracking-wider text-[#E6E8EC] uppercase focus:border-[#9DA938] focus:outline-none"
+                >
+                  <option value="All" className="bg-[#121316]">
+                    ALL CLASSES
+                  </option>
+                  {availableSubCategories.map(([sub, count]) => (
+                    <option key={sub} value={sub} className="bg-[#121316]">
+                      {sub} ({count})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
               <div className="inline-flex border border-[#525D70] bg-[#121316]">
                 <button
                   type="button"
                   onClick={() => setLayout('tile')}
                   aria-label="Tile view"
                   title="Tile view"
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase transition ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 text-[9px] font-bold tracking-wider uppercase transition ${
                     layout === 'tile'
                       ? 'bg-[#9DA938] text-[#121316]'
                       : 'text-[#8B929E] hover:text-white'
@@ -458,7 +491,7 @@ export function OrdersTab({
                   onClick={() => setLayout('list')}
                   aria-label="List view"
                   title="List view"
-                  className={`inline-flex items-center gap-1 border-l border-[#525D70] px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase transition ${
+                  className={`inline-flex items-center gap-1 border-l border-[#525D70] px-2 py-1 text-[9px] font-bold tracking-wider uppercase transition ${
                     layout === 'list'
                       ? 'bg-[#9DA938] text-[#121316]'
                       : 'text-[#8B929E] hover:text-white'
@@ -472,116 +505,13 @@ export function OrdersTab({
             </div>
           </div>
 
+          {/* Blueprint Results - Seamless inside SCHEMATIC CATALOG frame */}
           <div className="p-3.5">
-            {/* Search + Category Strip */}
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6E7685]" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search schematics, class, or hull..."
-                  className="ref-input w-full py-1.5 pr-3 pl-8 text-xs placeholder:text-[#5F6673]"
-                />
-              </div>
-
-              <div className="flex flex-wrap border border-[#3B4352] bg-[#121316]">
-                {CATEGORY_GROUPS.map((group, idx) => (
-                  <button
-                    key={group}
-                    type="button"
-                    onClick={() => {
-                      setCategoryGroup(group);
-                      setSubCategory('All');
-                    }}
-                    className={`font-mono-tech px-2.5 py-1.5 text-[10px] font-semibold tracking-wider uppercase transition ${
-                      idx > 0 ? 'border-l border-[#3B4352]' : ''
-                    } ${
-                      categoryGroup === group
-                        ? 'bg-[#3B4352] text-white'
-                        : 'text-[#8B929E] hover:bg-[#1E222B] hover:text-[#E6E8EC]'
-                    }`}
-                  >
-                    {group}
-                  </button>
-                ))}
-              </div>
+          {filteredCatalog.length === 0 ? (
+            <div className="p-8 text-center font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
+              NO SCHEMATICS MATCH QUERY.
             </div>
-
-            {/* Availability + Sub-category Row */}
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#2B323E] pt-2.5">
-              {!isGuestBrowse ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      { id: 'all', label: `ALL [${catalog.length}]` },
-                      { id: 'craftable', label: `OWNED [${craftableCatalog.length}]` },
-                      {
-                        id: 'unowned',
-                        label: `UNOWNED [${Math.max(0, catalog.length - craftableCatalog.length)}]`,
-                      },
-                    ] as const
-                  ).map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setAvailabilityFilter(f.id)}
-                      className={`font-mono-tech rounded-[2px] border px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase transition ${
-                        availabilityFilter === f.id
-                          ? f.id === 'craftable'
-                            ? 'border-[#9DA938] bg-[#9DA938] text-[#121316]'
-                            : f.id === 'unowned'
-                              ? 'border-[#C86428] bg-[#C86428] text-[#121316]'
-                              : 'border-[#525D70] bg-[#3B4352] text-white'
-                          : 'border-[#2B323E] bg-[#121316] text-[#8B929E] hover:text-white'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <span className="font-mono-tech text-[10px] tracking-wider text-[#6E7685] uppercase">
-                  SELECT SCHEMATIC TO INSPECT MATERIAL YIELD
-                </span>
-              )}
-
-              {availableSubCategories.length > 1 && (
-                <div className="flex items-center gap-1.5">
-                  <label
-                    htmlFor="sub-category-select"
-                    className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#6E7685] uppercase"
-                  >
-                    CLASS:
-                  </label>
-                  <select
-                    id="sub-category-select"
-                    value={subCategory}
-                    onChange={(e) => setSubCategory(e.target.value)}
-                    className="ref-input font-mono-tech px-2 py-1 text-[10px] tracking-wider text-[#E6E8EC] uppercase"
-                  >
-                    <option value="All" className="bg-[#121316]">
-                      ALL CLASSES
-                    </option>
-                    {availableSubCategories.map(([sub, count]) => (
-                      <option key={sub} value={sub} className="bg-[#121316]">
-                        {sub} ({count})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Blueprint Results — Authentic SC Refinery Olive vs Graphite Contrast */}
-        {filteredCatalog.length === 0 ? (
-          <div className="ref-panel p-8 text-center font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
-            NO SCHEMATICS MATCH QUERY.
-          </div>
-        ) : layout === 'tile' ? (
+          ) : layout === 'tile' ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {filteredCatalog.map((item) => {
               const holders = holdersByBlueprint.get(item.id) ?? [];
@@ -851,16 +781,13 @@ export function OrdersTab({
             </div>
           </div>
         )}
+          </div>
+        </div>
       </section>
 
       {/* Right: Cohesive SC Production Work-Order Setup Console (modeled on ARC-L2 SETUP) */}
       <aside className="space-y-4 lg:col-span-4">
         <div className="relative border border-[#9AA2AF]/75 bg-[#15171C] shadow-[0_0_0_1px_rgba(230,232,236,0.08),0_12px_28px_rgba(0,0,0,0.45)]">
-          {/* Signature crisp white corner ticks framing the whole module as ONE cohesive unit */}
-          <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-white" />
-          <span className="pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 border-white" />
-          <span className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b-2 border-l-2 border-white" />
-          <span className="pointer-events-none absolute -right-px -bottom-px h-3 w-3 border-r-2 border-b-2 border-white" />
 
           {/* Unified Top Header */}
           <div className="px-4 pt-3.5 pb-2">
@@ -877,16 +804,6 @@ export function OrdersTab({
                     ? 'WISHLIST'
                     : 'SETUP'}
               </span>
-            </div>
-            <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
-              <span>
-                {isGuestBrowse
-                  ? 'SCHEMATIC INSPECTOR'
-                  : isWishlistMode && selectedBlueprint
-                    ? 'UNOWNED TARGET'
-                    : 'WORK ORDER'}
-              </span>
-              {!isGuestBrowse && <span>OPR // {currentUsername}</span>}
             </div>
           </div>
 
@@ -1058,13 +975,12 @@ export function OrdersTab({
             </div>
           ) : (
             <form onSubmit={(e) => void handleOrderSubmit(e)}>
-              {/* Section 01: Schematic & Quantity */}
               <div className="ref-strip">
-                <span>// SCHEMATIC &amp; QUANTITY</span>
+                <span>// WORK ORDER SETUP</span>
                 <span>01</span>
               </div>
 
-              <div className="space-y-2.5 p-4 pb-3.5">
+              <div className="space-y-3 p-4">
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
                   <div className="sm:col-span-3">
                     <label
@@ -1142,17 +1058,9 @@ export function OrdersTab({
                     </div>
                   </div>
                 )}
-              </div>
 
-              {/* Section 02: Quality & Mission Note */}
-              <div className="ref-strip">
-                <span>// PARAMETERS &amp; NOTE</span>
-                <span>02</span>
-              </div>
-
-              <div className="space-y-3 p-4">
                 {/* Hardware toggle row matching the ARC-L2 REFINE toggle */}
-                <div className="flex items-center justify-between gap-3 border-b border-[#252A34] pb-2.5">
+                <div className="flex items-center justify-between gap-3 border-y border-[#252A34] py-2.5">
                   <div>
                     <div className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#E6E8EC] uppercase">
                       HIGH-Q TARGET (800+Q)
@@ -1229,11 +1137,6 @@ export function OrdersTab({
             onMouseLeave={() => setHeroPaused(false)}
             className="relative border border-[#9DA938]/55 bg-[#17191E] shadow-[0_0_16px_rgba(157,169,56,0.08)]"
           >
-            {/* Subtle olive-green corner anchors */}
-            <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-[#B5C244]/90" />
-            <span className="pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 border-[#B5C244]/90" />
-            <span className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b-2 border-l-2 border-[#B5C244]/90" />
-            <span className="pointer-events-none absolute -right-px -bottom-px h-3 w-3 border-r-2 border-b-2 border-[#B5C244]/90" />
 
             {/* Unified Top Header matching SETUP panel */}
             <div className="px-4 pt-3.5 pb-2">
@@ -1242,10 +1145,6 @@ export function OrdersTab({
                 <span className="font-display shrink-0 text-xl font-medium tracking-[0.14em] text-[#DCE67A] uppercase">
                   NEW
                 </span>
-              </div>
-              <div className="font-mono-tech mt-1 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#8B929E] uppercase">
-                <span>ORG SCHEMATIC FEED</span>
-                <span>AUTO-CYCLE</span>
               </div>
             </div>
 
@@ -1286,48 +1185,100 @@ export function OrdersTab({
               </div>
             </div>
 
-            <div className="p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">
+            <div className="space-y-4 p-4">
+              {/* Featured Large Wireframe Showcase Banner */}
+              <div
+                className="relative flex h-40 items-center justify-center overflow-hidden rounded-[2px] border border-[#2B323E] bg-[#101216] px-6"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(to right, rgba(157,169,56,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(157,169,56,0.06) 1px, transparent 1px)',
+                  backgroundSize: '18px 18px',
+                }}
+              >
+                <ComponentWireframe item={activeHeroEntry.blueprint} size="hero" />
+                <div className="pointer-events-none absolute top-2.5 left-3 font-mono-tech text-[9px] tracking-[0.14em] text-[#9DA938] uppercase">
+                  NEWLY SYNCED
+                </div>
+                <div className="pointer-events-none absolute right-3 bottom-2 font-mono-tech text-[9px] tracking-[0.1em] text-[#8B929E] uppercase">
+                  UNLOCKED BY <strong className="text-[#DCE67A]">{activeHeroEntry.loggedBy}</strong>
+                  {activeHeroEntry.holderCount > 1 ? ` +${activeHeroEntry.holderCount - 1}` : ''}
+                </div>
+              </div>
+
+              {/* Expanded Schematic Details */}
+              <div className="space-y-2.5">
+                <div>
                   <div className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#C86428] uppercase">
                     {formatBlueprintMeta(activeHeroEntry.blueprint)}
                   </div>
-                  <h3 className="font-display mt-0.5 text-lg font-semibold tracking-[0.06em] text-[#F0F2F5] uppercase">
+                  <h3 className="font-display mt-0.5 text-xl font-semibold tracking-[0.07em] text-[#F0F2F5] uppercase">
                     {activeHeroEntry.blueprint.name}
                   </h3>
-                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#9AA2AF]">
-                    {activeHeroEntry.blueprint.description}
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleHighlightBlueprint(activeHeroEntry.blueprint)}
-                      className={`font-mono-tech px-3 py-1 text-[10px] tracking-wider uppercase ${
-                        selectedBlueprintId === activeHeroEntry.blueprint.id
-                          ? 'ref-btn-olive'
-                          : 'ref-btn-steel'
-                      }`}
-                    >
-                      {selectedBlueprintId === activeHeroEntry.blueprint.id
-                        ? 'SELECTED'
-                        : 'LOAD IN SETUP'}
-                    </button>
-                    <span className="font-mono-tech text-[10px] text-[#6E7685] uppercase">
-                      BY <strong className="text-[#C4CBD6]">{activeHeroEntry.loggedBy}</strong>
-                      {activeHeroEntry.holderCount > 1
-                        ? ` +${activeHeroEntry.holderCount - 1}`
-                        : ''}
-                    </span>
-                  </div>
                 </div>
 
-                {/* Custom SVG Technical Wireframe Viewport */}
-                <ComponentWireframe item={activeHeroEntry.blueprint} />
+                <p className="text-xs leading-relaxed text-[#B4BCC9]">
+                  {activeHeroEntry.blueprint.description}
+                </p>
+
+                {activeHeroEntry.blueprint.recommendedFor.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="font-mono-tech text-[9px] tracking-wider text-[#6E7685] uppercase">
+                      BEST FOR:
+                    </span>
+                    {activeHeroEntry.blueprint.recommendedFor.slice(0, 4).map((tag) => (
+                      <span
+                        key={tag}
+                        className="font-mono-tech rounded-[2px] border border-[#2E3542] bg-[#121419] px-1.5 py-0.5 text-[9px] text-[#B8C0CC]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {activeHeroEntry.blueprint.recipe.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-[#252B36] pt-2.5">
+                    <span className="font-mono-tech text-[9px] tracking-wider text-[#6E7685] uppercase">
+                      MATS:
+                    </span>
+                    {activeHeroEntry.blueprint.recipe.slice(0, 5).map((slot, idx) => (
+                      <span
+                        key={`${slot.material}-${idx}`}
+                        className={`font-mono-tech rounded-[2px] border px-1.5 py-0.5 text-[9px] ${
+                          slot.qualityBucket === 'high'
+                            ? 'border-[#C86428]/50 bg-[#C86428]/12 text-[#F2A679]'
+                            : 'border-[#333B49] bg-[#121419] text-[#B8C0CC]'
+                        }`}
+                      >
+                        {slot.material} · {slot.amount} {slot.unit}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleHighlightBlueprint(activeHeroEntry.blueprint)}
+                    className={`font-mono-tech px-3.5 py-1.5 text-[10px] tracking-wider uppercase ${
+                      selectedBlueprintId === activeHeroEntry.blueprint.id
+                        ? 'ref-btn-olive'
+                        : 'ref-btn-steel'
+                    }`}
+                  >
+                    {selectedBlueprintId === activeHeroEntry.blueprint.id
+                      ? 'LOADED IN SETUP'
+                      : 'LOAD IN SETUP →'}
+                  </button>
+                  <span className="font-mono-tech text-[10px] text-[#6E7685] uppercase">
+                    {activeHeroEntry.holderCount}{' '}
+                    {activeHeroEntry.holderCount === 1 ? 'CRAFTER' : 'CRAFTERS'} READY
+                  </span>
+                </div>
               </div>
 
               {recentOrgBlueprints.length > 1 && (
-                <div className="mt-3.5 flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 pt-1">
                   {recentOrgBlueprints.map((entry, idx) => {
                     const isCurrent = idx === heroIndex % recentOrgBlueprints.length;
                     return (
@@ -1348,211 +1299,6 @@ export function OrdersTab({
               )}
             </div>
           </section>
-        )}
-
-        {/* Active Work Orders */}
-        {!isGuestBrowse && (
-          <div className="ref-panel overflow-hidden">
-            <div className="ref-strip">
-              <span>
-                //{' '}
-                {orderScope === 'mine' && currentUsername
-                  ? `${currentUsername} WORK ORDERS`
-                  : 'ORG WORK ORDERS'}
-              </span>
-
-              <div className="flex items-center gap-2">
-                {currentUsername && (
-                  <div className="inline-flex border border-[#525D70] bg-[#121316]">
-                    <button
-                      type="button"
-                      onClick={() => setOrderScope('mine')}
-                      className={`px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
-                        orderScope === 'mine'
-                          ? 'bg-[#9DA938] text-[#121316]'
-                          : 'text-[#8B929E] hover:text-white'
-                      }`}
-                    >
-                      MINE [{myOrders.length}]
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setOrderScope('all')}
-                      className={`border-l border-[#525D70] px-2 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
-                        orderScope === 'all'
-                          ? 'bg-[#9DA938] text-[#121316]'
-                          : 'text-[#8B929E] hover:text-white'
-                      }`}
-                    >
-                      ALL [{orders.length}]
-                    </button>
-                  </div>
-                )}
-                <span className="text-[#B8C0CC]">03</span>
-              </div>
-            </div>
-
-            <div className="p-3.5">
-              {displayedOrders.length === 0 ? (
-                <p className="border border-[#2B323E] bg-[#131519] p-5 text-center font-mono-tech text-[11px] tracking-wider text-[#6E7685] uppercase">
-                  {orderScope === 'mine' && currentUsername
-                    ? `NO ACTIVE WORK ORDERS FOR ${currentUsername}.`
-                    : 'WORK ORDER QUEUE EMPTY.'}
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2.5 2xl:grid-cols-2">
-                  {displayedOrders.map((order) => {
-                    const isOwnOrder =
-                      (Boolean(currentUserDiscordId) &&
-                        Boolean(order.requesterDiscordId) &&
-                        order.requesterDiscordId === currentUserDiscordId) ||
-                      (Boolean(currentUsername) &&
-                        order.requesterName.trim().toLowerCase() ===
-                          currentUsername.trim().toLowerCase());
-                    const isSelfCrafted = Boolean(
-                      (order.assignedCrafterDiscordId &&
-                        ((currentUserDiscordId &&
-                          order.assignedCrafterDiscordId === currentUserDiscordId) ||
-                          (order.requesterDiscordId &&
-                            order.assignedCrafterDiscordId === order.requesterDiscordId))) ||
-                        (order.assignedCrafter &&
-                          ((currentUsername &&
-                            order.assignedCrafter.trim().toLowerCase() ===
-                              currentUsername.trim().toLowerCase()) ||
-                            order.assignedCrafter.trim().toLowerCase() ===
-                              order.requesterName.trim().toLowerCase())),
-                    );
-                    const canThankCrafter = Boolean(order.assignedCrafter) && !isSelfCrafted;
-
-                    return (
-                      <div
-                        key={order.id}
-                        className={`rounded-[2px] border border-[#2B323E] border-l-[3px] bg-[#131519] p-3 ${
-                          order.status === 'Delivered'
-                            ? 'border-l-[#9DA938] opacity-75'
-                            : order.status === 'Crafted'
-                              ? 'border-l-[#9DA938]'
-                              : order.status === 'Claimed'
-                                ? 'border-l-[#C86428]'
-                                : 'border-l-[#525D70]'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono-tech text-xs font-bold text-[#9DA938]">
-                                {order.quantity}×
-                              </span>
-                              <span className="font-display text-sm font-semibold tracking-[0.06em] text-[#E6E8EC] uppercase">
-                                {order.itemName}
-                              </span>
-                              {order.qualityPreference === 'High-Q (800+q)' && (
-                                <span className="font-mono-tech rounded-[2px] border border-[#C86428] bg-[#C86428]/18 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#F2A679] uppercase">
-                                  800+Q
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#8B929E]">
-                              <span>{order.requesterName}</span>
-                              {order.assignedCrafter ? (
-                                <span className="inline-flex items-center gap-1">
-                                  <span>· {order.assignedCrafter}</span>
-                                  <CrafterRankBadge
-                                    score={
-                                      crafterScores[order.assignedCrafter.trim().toLowerCase()]
-                                    }
-                                  />
-                                </span>
-                              ) : (
-                                <span className="font-mono-tech text-[10px] text-[#5F6673] uppercase">
-                                  · QUEUED
-                                </span>
-                              )}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-1.5">
-                            <StatusBadge status={order.status} showIcon={false} />
-                            {isOwnOrder && (
-                              <button
-                                type="button"
-                                disabled={deletingOrderId === order.id}
-                                onClick={() => void handleDeleteOrder(order.id)}
-                                title="Remove this order"
-                                aria-label={`Remove ${order.itemName} order`}
-                                className="rounded-[2px] p-1 text-[#6E7685] transition hover:bg-[#963830]/25 hover:text-[#DF857D] disabled:opacity-50"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        {order.note && (
-                          <p className="mt-1.5 text-xs text-[#A0A7B4]">“{order.note}”</p>
-                        )}
-                        {(order.pickupLocation || order.crafterNote) && (
-                          <p className="font-mono-tech mt-1.5 text-[11px] text-[#DCE67A]">
-                            {order.pickupLocation ? `PICKUP // ${order.pickupLocation}` : ''}
-                            {order.pickupLocation && order.crafterNote ? ' · ' : ''}
-                            {order.crafterNote ? `“${order.crafterNote}”` : ''}
-                          </p>
-                        )}
-                        {isOwnOrder &&
-                          order.status === 'Delivered' &&
-                          !order.deliveryConfirmed &&
-                          onConfirmDelivery && (
-                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border border-[#9DA938] bg-[#9DA938]/12 px-3 py-2 text-xs">
-                              <span className="text-[#E4EE88]">Confirm receipt?</span>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {canThankCrafter && (
-                                  <button
-                                    type="button"
-                                    disabled={confirmingOrderId === order.id}
-                                    onClick={async () => {
-                                      setConfirmingOrderId(order.id);
-                                      try {
-                                        await onConfirmDelivery(order.id, true);
-                                      } finally {
-                                        setConfirmingOrderId(null);
-                                      }
-                                    }}
-                                    className="ref-btn-olive font-mono-tech inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"
-                                  >
-                                    <ThumbsUp className="h-3 w-3" />
-                                    <span>Collect + Thank {order.assignedCrafter}</span>
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  disabled={confirmingOrderId === order.id}
-                                  onClick={async () => {
-                                    setConfirmingOrderId(order.id);
-                                    try {
-                                      await onConfirmDelivery(order.id, false);
-                                    } finally {
-                                      setConfirmingOrderId(null);
-                                    }
-                                  }}
-                                  className={`${canThankCrafter ? 'ref-btn-steel' : 'ref-btn-olive'} font-mono-tech px-2.5 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50`}
-                                >
-                                  {canThankCrafter ? 'Confirm Only' : 'Confirm Receipt'}
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        {order.deliveryConfirmed && (
-                          <div className="font-mono-tech mt-1.5 text-[10px] font-bold tracking-wider text-[#9DA938] uppercase">
-                            ✓ WORK ORDER COMPLETE
-                            {order.thumbsUpGiven ? ' · CRAFTER THANKED' : ''}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
         )}
       </aside>
     </div>

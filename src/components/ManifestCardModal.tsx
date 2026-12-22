@@ -47,10 +47,6 @@ export function ManifestCardModal({ card, onClose }: ManifestCardModalProps) {
         className="relative w-full max-w-2xl border border-[#9AA2AF]/70 bg-[#15171C] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-white" />
-        <span className="pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 border-white" />
-        <span className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b-2 border-l-2 border-white" />
-        <span className="pointer-events-none absolute -right-px -bottom-px h-3 w-3 border-r-2 border-b-2 border-white" />
 
         <div className="ref-strip">
           <span>// {card.title}</span>

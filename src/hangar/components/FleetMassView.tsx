@@ -322,7 +322,7 @@ export function FleetMassView({ title, items, emptyMessage }: FleetMassViewProps
         onClick={(e) => {
           if (e.target === e.currentTarget) setPinnedId(null);
         }}
-        className={`relative min-h-[360px] w-full flex-1 overflow-hidden bg-[#0E1014] select-none ${
+        className={`relative min-h-[540px] w-full flex-1 overflow-hidden bg-[#0E1014] select-none ${
           dragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
         style={{

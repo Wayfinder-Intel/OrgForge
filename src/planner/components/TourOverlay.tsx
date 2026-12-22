@@ -30,24 +30,40 @@ export const PLANNER_TOUR_STEPS: PlannerTourStep[] = [
   {
     idx: '01',
     tab: 'events',
-    tag: 'STEP 01 // RSVP',
+    tag: 'STEP 01 // SELECT OR CREATE AN OP',
+    targetSelector: '[data-tour="planner-op-bar"]',
+    title: 'Create an Op or Join One in Progress',
+    subtitle: 'ACTIVE OP SWITCHER · PLAN NEW OP · SHARE & OP CARD',
+    summary:
+      'Start in the top bar: pick an active org operation to join, or click Plan New Op to schedule your own mission and auto-post it to your org Discord.',
+    bullets: [
+      'Use Copy Share Link to invite org mates or outside allies—anyone signed in with the link can join.',
+      'Click Op Card anytime to copy a clean visual fleet & roster summary straight into Discord (Ctrl+V).',
+    ],
+    accent: 'olive',
+    icon: CalendarRange,
+  },
+  {
+    idx: '02',
+    tab: 'events',
+    tag: 'STEP 02 // RSVP',
     targetSelector: '[data-tour="planner-rsvp"]',
-    title: 'Join an Op & Set Your Status',
+    title: 'Set Your Attendance Status',
     subtitle: 'ATTENDING · TENTATIVE · UNASSIGNED POOL',
     summary:
-      'Start in the left panel by clicking Attending—or Tentative if you are not 100% sure you can make it. Times are always shown in your own local timezone.',
+      'Once you are viewing an op, click Attending—or Tentative if you are not 100% sure you can make it. Times are always shown in your own local timezone.',
     bullets: [
       'You start in the Unassigned Pool until you bring a ship or claim an open seat.',
       'Tentative players appear in purple so the host knows you might need a backup, and you can still pick the role you are aiming for.',
       'Check Op Roster Summary on the left anytime for a quick list of who is filling each role.',
     ],
-    accent: 'olive',
+    accent: 'orange',
     icon: Users,
   },
   {
-    idx: '02',
+    idx: '03',
     tab: 'events',
-    tag: 'STEP 02 // CREW UP',
+    tag: 'STEP 03 // CREW UP',
     targetSelector: '[data-tour="planner-field"]',
     title: 'Click Any Ship to Claim a Seat',
     subtitle: 'INSPECT STATIONS · SIGN UP · ZOOM BACK OUT',
@@ -58,13 +74,13 @@ export const PLANNER_TOUR_STEPS: PlannerTourStep[] = [
       'Click empty space or press Esc to return to the full fleet view.',
       'Scroll your mousewheel to zoom in or out, and drag the background to pan around.',
     ],
-    accent: 'orange',
+    accent: 'olive',
     icon: Crosshair,
   },
   {
-    idx: '03',
+    idx: '04',
     tab: 'events',
-    tag: 'STEP 03 // BRING A SHIP OR SQUAD',
+    tag: 'STEP 04 // BRING A SHIP OR SQUAD',
     targetSelector: '[data-tour="planner-deploy"]',
     title: 'Deploy Your Ship or Join a Squad',
     subtitle: 'ADD SHIP · DOCK ON CARRIERS · DRAG TO ARRANGE',
@@ -75,24 +91,8 @@ export const PLANNER_TOUR_STEPS: PlannerTourStep[] = [
       'Running on foot? Click Join Squad on any ground or assault squad bucket.',
       'Drag ships or squads around to organize your personal view—it only changes your screen.',
     ],
-    accent: 'olive',
-    icon: Rocket,
-  },
-  {
-    idx: '04',
-    tab: 'events',
-    tag: 'STEP 04 // HOSTING & SHARING',
-    targetSelector: '[data-tour="planner-host-actions"]',
-    title: 'Host Your Own Op & Share to Discord',
-    subtitle: 'PLAN NEW OP · INVITE LINKS · OP CARD',
-    summary:
-      'Click Plan New Op to schedule a mission, set what ships or crew you need, and automatically post to your org Discord channel.',
-    bullets: [
-      'Use Copy Share Link to invite org mates or outside allies—anyone signed in with the link can join.',
-      'Click Op Card anytime to copy a clean visual fleet & roster summary straight into Discord (Ctrl+V).',
-    ],
     accent: 'orange',
-    icon: CalendarRange,
+    icon: Rocket,
   },
 ];
 
@@ -127,10 +127,6 @@ export function TourOverlay({ stepIndex, onChangeStep, onClose }: TourOverlayPro
         }`}
       >
       <div className="relative border border-[#B5C244]/85 bg-[#14161B]/98 shadow-[0_0_0_1px_rgba(157,169,56,0.22),0_18px_48px_rgba(0,0,0,0.75)] backdrop-blur-md">
-        <span className="pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 border-[#DCE67A]" />
-        <span className="pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 border-[#DCE67A]" />
-        <span className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b-2 border-l-2 border-[#DCE67A]" />
-        <span className="pointer-events-none absolute -right-px -bottom-px h-3 w-3 border-r-2 border-b-2 border-[#DCE67A]" />
 
         <div className="ref-strip">
           <div className="flex items-center gap-2">

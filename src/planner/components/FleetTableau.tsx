@@ -544,14 +544,18 @@ export function FleetTableau({
   );
 
   /** Fits and centers the entire fleet + squad formation cleanly inside the viewport */
-  const fitFormationToViewport = (animate = true) => {
+  const fitFormationToViewport = (
+    animate = true,
+    overrideBounds?: { minX: number; minY: number; maxX: number; maxY: number },
+  ) => {
     const el = viewportRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    const contentW = Math.max(200, bounds.maxX - bounds.minX);
-    const contentH = Math.max(200, bounds.maxY - bounds.minY);
+    const b = overrideBounds ?? bounds;
+    const contentW = Math.max(200, b.maxX - b.minX);
+    const contentH = Math.max(200, b.maxY - b.minY);
     const padX = 56;
     const padY = 48;
 
@@ -559,8 +563,8 @@ export function FleetTableau({
     const scaleY = (rect.height - padY * 2) / contentH;
     const fitZoom = Math.max(0.42, Math.min(0.96, Math.round(Math.min(scaleX, scaleY) * 100) / 100));
 
-    const centerX = (bounds.minX + bounds.maxX) / 2;
-    const centerY = (bounds.minY + bounds.maxY) / 2;
+    const centerX = (b.minX + b.maxX) / 2;
+    const centerY = (b.minY + b.maxY) / 2;
     const nextPanX = Math.round(rect.width / 2 - centerX * fitZoom);
     const nextPanY = Math.round(rect.height / 2 - centerY * fitZoom);
 
@@ -770,7 +774,13 @@ export function FleetTableau({
         : 'FLEET OVERVIEW — CLICK ANY SHIP TO INSPECT';
 
   return (
-    <div className="ref-panel relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="relative flex h-full min-h-0 flex-1 flex-col border border-[#525D70]/70 bg-[#17191E]">
+      <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-1.5">
+        <div className="ref-hatch-olive h-3.5 flex-1" />
+        <span className="font-display shrink-0 text-base font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
+          FLEET FIELD
+        </span>
+      </div>
       {/* Tableau Top Control Strip */}
       <div className="ref-strip z-10 shrink-0 flex-wrap">
         <div className="flex items-center gap-2">
@@ -782,21 +792,18 @@ export function FleetTableau({
 
         <div className="flex items-center gap-1.5">
           <div className="hidden overflow-hidden rounded-[2px] border border-[#525D70] sm:flex">
-            {(['auto', 'compact', 'detailed'] as const).map((m) => (
+            {(['auto', 'detailed'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
-                onClick={() => {
-                  setDetailOverride(m);
-                  if (m === 'compact') setFocusedShipId(null);
-                }}
+                onClick={() => setDetailOverride(m)}
                 className={`px-2 py-0.5 text-[9px] uppercase transition ${
                   detailOverride === m
                     ? 'bg-[#9DA938] font-bold text-[#121316]'
                     : 'bg-[#1D2027] text-[#B8C0CC] hover:text-white'
                 }`}
               >
-                {m === 'compact' ? 'Overview' : m === 'detailed' ? 'All Callouts' : 'Dynamic'}
+                {m === 'detailed' ? 'All Callouts' : 'Dynamic'}
               </button>
             ))}
           </div>
@@ -838,8 +845,17 @@ export function FleetTableau({
             <button
               type="button"
               onClick={() => {
+                setFocusedShipId(null);
+                preFocusCameraRef.current = null;
                 setLocalPositions({});
-                requestAnimationFrame(() => fitFormationToViewport(true));
+                const fresh = computeFormationLayout(
+                  event.ships,
+                  event.squads,
+                  shipTemplates,
+                  detailOverride === 'detailed',
+                  {},
+                );
+                fitFormationToViewport(true, fresh.bounds);
               }}
               title="Reset your local dragged ship & squad arrangement"
               className="ref-btn-steel font-mono-tech inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] uppercase"

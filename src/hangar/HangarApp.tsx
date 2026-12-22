@@ -246,7 +246,7 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
         onClearNotifications={handleClearNotifications}
       />
 
-      <main className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col px-4 py-4 sm:px-6">
+      <main className="flex w-full flex-1 flex-col px-4 py-4 sm:px-5">
         {loadError && (
           <div className="mb-4 rounded-[2px] border border-[#963830] bg-[#2B1517] px-4 py-2.5 font-mono-tech text-xs text-[#FFD5D1]">
             {loadError}

@@ -781,6 +781,7 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
             onChangeStockpile={handleChangeStockpile}
             onClearStockpile={handleClearStockpile}
             onGoToLogbook={() => setMode('logbook')}
+            onNavigate={onNavigate}
           />
         ) : mode === 'miners' ? (
           <MinersBpsTab

@@ -72,7 +72,7 @@ OrgForge would not be possible without the amazing *Star Citizen* open-source an
 
 - **[StarCitizenWiki / scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data)** — Game-file extracted blueprints, crafting recipes, starmap hierarchy, 3D coordinates, and jump points powering Production Center and Cargo Route Planner.
 - **[Tesseract.js](https://github.com/naptha/tesseract.js)** — Open-source client-side WebAssembly OCR engine enabling 100% private, zero-server contract screenshot ingest.
-- **Mr Kraken's StarStrings** — Popular community localization pack supported cleanly by the Cargo OCR parser (including `[!]` high-risk cargo flags).
+- **[Mr Kraken's StarStrings](https://github.com/MrKraken/StarStrings)** — Popular community localization pack supported cleanly by the Cargo OCR parser (including `[!]` high-risk cargo flags).
 - **[Erkul Games](https://www.erkul.games/)** — Community DPS & ship loadout calculator linked directly from Hangar and Org Fleet cards.
 - **Community Pilots & Testers** — Thanks to everyone who tested contracts across Stanton, Pyro, and Nyx and helped scout the new Nyx I surface sites.
 
