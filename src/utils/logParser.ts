@@ -328,7 +328,7 @@ async function scanLargeLogFile(
   };
 }
 
-export function isSupportedLogFile(file: File): boolean {
+function isSupportedLogFile(file: File): boolean {
   const lower = file.name.toLowerCase();
   return SUPPORTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }

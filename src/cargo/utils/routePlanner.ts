@@ -80,7 +80,7 @@ function getJumpLinkCoords(from: StarSystem, to: StarSystem) {
  * Estimates travel cost (distance in Mm + weighted transit minutes) between two locations.
  * Accounts for planetary/moon clustering, atmospheric descent/ascent penalties, and Jump Gates.
  */
-export function estimateLegTransit(
+function estimateLegTransit(
   from: CargoLocation,
   to: CargoLocation,
 ): { distanceMm: number; estMinutes: number; jumps: number } {
@@ -457,11 +457,15 @@ export function planCargoRoute(
   }
 
   // Second pass: backfill dropoffStopIndex & destColorIndex onto pickup actions
+  const resolvedByLegId = new Map<string, ResolvedLeg>();
+  for (const r of resolved) {
+    resolvedByLegId.set(r.leg.id, r);
+  }
   for (const stop of rawStops) {
     for (const act of stop.actions) {
       if (act.kind === 'pickup') {
         act.dropoffStopIndex = dropoffStopIndexByLeg.get(act.legId);
-        const legObj = resolved.find((r) => r.leg.id === act.legId);
+        const legObj = resolvedByLegId.get(act.legId);
         if (legObj) {
           act.destColorIndex = destColorByLocId.get(legObj.dest.id) ?? 0;
         }
@@ -690,32 +694,19 @@ export function optimizeContractSelection(
     }
   }
 
-  let bestSubset: CargoContract[] = [];
-  let bestRoute: PlannedRoute | null = null;
-  let bestScore = -Infinity;
+  type ScoredCandidate = {
+    subset: CargoContract[];
+    route: PlannedRoute;
+    score: number;
+  };
 
-  // Check if at least one multi-contract (2+) feasible stack exists so 'shortest' (Optimize Route)
-  // optimizes stacking instead of trivially picking a single contract.
-  let hasMultiContractFeasible = false;
-  if (mode === 'shortest') {
-    for (const subset of candidates) {
-      if (subset.length < 2) continue;
-      const r = planCargoRoute(subset, ship, startLocationId);
-      if (
-        !r.overCapacity &&
-        !r.boxTooLarge &&
-        r.surfaceWarningStops.length === 0 &&
-        (!noCargoOverlap || r.overlappingCommodities.length === 0) &&
-        r.stops.length > 0
-      ) {
-        hasMultiContractFeasible = true;
-        break;
-      }
-    }
-  }
+  let best: ScoredCandidate | null = null;
+  let bestMulti: ScoredCandidate | null = null;
+  let bestSingle: ScoredCandidate | null = null;
 
   for (const subset of candidates) {
-    if (mode === 'shortest' && hasMultiContractFeasible && subset.length < 2) {
+    // In 'shortest' mode, once a feasible multi-contract (2+) stack is found, skip singletons
+    if (mode === 'shortest' && bestMulti !== null && subset.length < 2) {
       continue;
     }
 
@@ -758,12 +749,22 @@ export function optimizeContractSelection(
       score = valuePerMin * (0.55 + 0.65 * contractsPerStop) * (0.65 + 0.35 * compactness) * jumpFactor;
     }
 
-    if (score > bestScore) {
-      bestScore = score;
-      bestSubset = subset;
-      bestRoute = r;
+    if (mode === 'shortest') {
+      if (subset.length >= 2) {
+        if (!bestMulti || score > bestMulti.score) {
+          bestMulti = { subset, route: r, score };
+        }
+      } else if (!bestSingle || score > bestSingle.score) {
+        bestSingle = { subset, route: r, score };
+      }
+    } else if (!best || score > best.score) {
+      best = { subset, route: r, score };
     }
   }
+
+  const winner = mode === 'shortest' ? (bestMulti ?? bestSingle) : best;
+  const bestSubset = winner?.subset ?? [];
+  const bestRoute = winner?.route ?? null;
 
   if (!bestRoute || bestSubset.length === 0) {
     return {

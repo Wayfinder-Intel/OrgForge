@@ -1,13 +1,36 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
-import App from './App';
-import { CargoApp } from './cargo/CargoApp';
-import { HangarApp } from './hangar/HangarApp';
-import { PlannerApp } from './planner/PlannerApp';
 import { HubPage } from './suite/HubPage';
 
+const App = lazy(() => import('./App'));
+const CargoApp = lazy(() => import('./cargo/CargoApp').then((m) => ({ default: m.CargoApp })));
+const HangarApp = lazy(() => import('./hangar/HangarApp').then((m) => ({ default: m.HangarApp })));
+const PlannerApp = lazy(() =>
+  import('./planner/PlannerApp').then((m) => ({ default: m.PlannerApp })),
+);
+
 type ActiveRoute = 'hub' | 'production' | 'planner' | 'hangar' | 'cargo';
+
+function RouteLoadingFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#121316] px-4 text-[#E6E8EC]">
+      <div className="ref-panel w-full max-w-xs overflow-hidden">
+        <div className="ref-strip">
+          <span>// ORGFORGE</span>
+          <span className="text-[#DCE67A]">SYNC</span>
+        </div>
+        <div className="ref-hatch-olive h-1 w-full opacity-85" />
+        <div className="flex items-center gap-3 px-4 py-4">
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#3B4352] border-t-[#9DA938]" />
+          <span className="font-mono-tech text-[11px] tracking-[0.12em] text-[#B8C0CC] uppercase">
+            Initializing module…
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function resolveRoute(pathname: string): ActiveRoute {
   if (pathname.startsWith('/planner')) return 'planner';
@@ -51,19 +74,35 @@ function OrgForgeRouter() {
   }, [activeRoute]);
 
   if (activeRoute === 'planner') {
-    return <PlannerApp onNavigate={navigate} />;
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <PlannerApp onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (activeRoute === 'production') {
-    return <App onNavigate={navigate} />;
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <App onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (activeRoute === 'hangar') {
-    return <HangarApp onNavigate={navigate} />;
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <HangarApp onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (activeRoute === 'cargo') {
-    return <CargoApp onNavigate={navigate} />;
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <CargoApp onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   return <HubPage onNavigate={navigate} />;

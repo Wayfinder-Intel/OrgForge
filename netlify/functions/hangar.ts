@@ -1,7 +1,6 @@
 import type { HangarOwnership, HangarShipEntry, PilotHangar } from '../../src/hangar/types/hangar';
-import { SEED_SHIP_TEMPLATES } from '../../src/planner/data/seedData';
-import type { ShipPin, ShipRoleTag, ShipTemplate } from '../../src/planner/types/planner';
 import { jsonResponse, readSessionFromRequest } from './_lib/session';
+import { loadShipTemplates } from './_lib/ships';
 import {
   COLLECTIONS,
   findOrCreateDiscordUser,
@@ -10,30 +9,6 @@ import {
   parseJsonArray,
   queryAll,
 } from './_lib/wixServer';
-
-const PLANNER_SHIPS_COLLECTION = process.env.WIX_COLLECTION_PLANNER_SHIPS || 'PlannerShips';
-const ARCHITECTS_CONFIG_SHIP_ID = '__config_architects__';
-
-function mapWixShipDoc(doc: Record<string, unknown>): (ShipTemplate & { _deleted?: boolean }) | null {
-  const shipId = String(doc.shipId ?? '').trim();
-  if (!shipId || shipId === ARCHITECTS_CONFIG_SHIP_ID) return null;
-  return {
-    id: shipId,
-    name: String(doc.name ?? 'Unknown Ship'),
-    manufacturer: String(doc.manufacturer ?? 'Unknown'),
-    roleTags: parseJsonArray<ShipRoleTag>(doc.roleTags, ['Fighter']),
-    wireframeUrl: String(doc.wireframeUrl ?? ''),
-    pins: parseJsonArray<ShipPin>(doc.pins, []),
-    verified: Boolean(doc.verified),
-    defaultCarrierCapacity:
-      doc.defaultCarrierCapacity !== undefined && doc.defaultCarrierCapacity !== null
-        ? Number(doc.defaultCarrierCapacity) || undefined
-        : undefined,
-    sourceFile: doc.sourceFile ? String(doc.sourceFile) : undefined,
-    updatedAt: String(doc.updatedAt ?? doc._updatedDate ?? new Date().toISOString()),
-    _deleted: Boolean(doc.deleted),
-  };
-}
 
 function sanitizeShips(raw: unknown): HangarShipEntry[] {
   if (!Array.isArray(raw)) return [];
@@ -79,40 +54,15 @@ function mapUserDocToHangar(doc: Record<string, unknown>): PilotHangar {
   };
 }
 
-async function loadVerifiedShips(
-  wixClient: ReturnType<typeof getWixServerClient>,
-): Promise<ShipTemplate[]> {
-  try {
-    const rawShipDocs = await queryAll(wixClient, PLANNER_SHIPS_COLLECTION);
-    const shipMap = new Map<string, ShipTemplate>();
-    for (const seed of SEED_SHIP_TEMPLATES) {
-      shipMap.set(seed.id, seed);
-    }
-    for (const doc of rawShipDocs) {
-      const mapped = mapWixShipDoc(doc);
-      if (!mapped) continue;
-      if (mapped._deleted) {
-        shipMap.delete(mapped.id);
-      } else {
-        const { _deleted: _unused, ...clean } = mapped;
-        shipMap.set(clean.id, clean);
-      }
-    }
-    return Array.from(shipMap.values());
-  } catch {
-    return SEED_SHIP_TEMPLATES;
-  }
-}
-
 export default async function handler(req: Request): Promise<Response> {
-  const session = readSessionFromRequest(req);
-  const wixClient = getWixServerClient();
-
   try {
+    const session = readSessionFromRequest(req);
+    const wixClient = getWixServerClient();
+
     if (req.method === 'GET') {
       const url = new URL(req.url);
       const requestedOrgId = (url.searchParams.get('orgId') || '').trim();
-      const shipTemplates = await loadVerifiedShips(wixClient);
+      const shipTemplates = await loadShipTemplates(wixClient);
 
       if (!session) {
         return jsonResponse({ shipTemplates, orgHangars: [], myHangar: null });
@@ -179,6 +129,7 @@ export default async function handler(req: Request): Promise<Response> {
 
         const updatedDoc = await wixClient.items.update(COLLECTIONS.users, {
           ...userDoc,
+          _id: userDoc._id,
           hangarShips: JSON.stringify(cleanShips),
           hangarUpdatedAt: nowIso,
         });
@@ -193,9 +144,6 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: 'Method not allowed' }, 405);
   } catch (err) {
     console.error('[api/hangar] Error:', err);
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Hangar request failed.' },
-      500,
-    );
+    return jsonResponse({ error: 'Hangar request failed.' }, 500);
   }
 }

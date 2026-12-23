@@ -59,6 +59,8 @@ function levenshtein(a: string, b: string): number {
   const n = b.length;
   if (m === 0) return n;
   if (n === 0) return m;
+  const maxLen = Math.max(m, n);
+  if (Math.abs(m - n) / maxLen > 0.35) return maxLen;
   const prev = new Array<number>(n + 1);
   const curr = new Array<number>(n + 1);
   for (let j = 0; j <= n; j++) prev[j] = j;
@@ -82,6 +84,19 @@ const INDEXED_LOCATIONS = CARGO_LOCATIONS.map((loc) => {
 const LOCATION_BY_ID = new Map<string, CargoLocation>(
   CARGO_LOCATIONS.map((l) => [l.id, l]),
 );
+
+const LOCATION_BY_LOWER_NAME = new Map<string, CargoLocation>();
+const LOCATION_BY_SYSTEM_AND_LOWER_NAME = new Map<string, CargoLocation>();
+for (const loc of CARGO_LOCATIONS) {
+  const lower = loc.name.toLowerCase();
+  if (!LOCATION_BY_LOWER_NAME.has(lower)) {
+    LOCATION_BY_LOWER_NAME.set(lower, loc);
+  }
+  const sysKey = `${loc.system}:${lower}`;
+  if (!LOCATION_BY_SYSTEM_AND_LOWER_NAME.has(sysKey)) {
+    LOCATION_BY_SYSTEM_AND_LOWER_NAME.set(sysKey, loc);
+  }
+}
 
 export function getLocationById(id: string | null | undefined): CargoLocation | null {
   if (!id) return null;
@@ -113,11 +128,10 @@ export function matchCargoLocation(raw: string): LocationMatchResult | null {
   // 0a. Jump Point station aliases (e.g. "Nyx - Pyro Jump Point" -> Pyro Gateway in Nyx)
   for (const [alias, target] of Object.entries(JUMP_POINT_ALIASES)) {
     if (normRaw === alias || normRaw.includes(alias)) {
+      const lowerName = target.name.toLowerCase();
       const found =
-        CARGO_LOCATIONS.find(
-          (l) => l.name.toLowerCase() === target.name.toLowerCase() && l.system === target.system,
-        ) ??
-        CARGO_LOCATIONS.find((l) => l.name.toLowerCase() === target.name.toLowerCase());
+        LOCATION_BY_SYSTEM_AND_LOWER_NAME.get(`${target.system}:${lowerName}`) ??
+        LOCATION_BY_LOWER_NAME.get(lowerName);
       if (found) return { location: found, score: 1, matchedVia: 'alias' };
     }
   }
@@ -130,9 +144,7 @@ export function matchCargoLocation(raw: string): LocationMatchResult | null {
     const bodyKey = normalizeLocationName(nearBodyMatch[1]);
     const anchorName = BODY_ANCHOR_NAMES[bodyKey];
     if (anchorName) {
-      const anchor = CARGO_LOCATIONS.find(
-        (l) => l.name.toLowerCase() === anchorName.toLowerCase(),
-      );
+      const anchor = LOCATION_BY_LOWER_NAME.get(anchorName.toLowerCase());
       if (anchor) return { location: anchor, score: 0.9, matchedVia: 'alias' };
     }
     // Otherwise match any location orbiting/on that planet or moon (prefer orbital/city)
@@ -155,9 +167,7 @@ export function matchCargoLocation(raw: string): LocationMatchResult | null {
   // 1. Spaceport -> LandingZone aliases (e.g., "Teasa Spaceport in Lorville" -> Lorville)
   for (const [alias, target] of Object.entries(SPACEPORT_ALIASES)) {
     if (normCleaned.includes(alias) || normStripped.includes(alias)) {
-      const found = CARGO_LOCATIONS.find(
-        (l) => l.name.toLowerCase() === target.toLowerCase(),
-      );
+      const found = LOCATION_BY_LOWER_NAME.get(target.toLowerCase());
       if (found) return { location: found, score: 1, matchedVia: 'alias' };
     }
   }
@@ -191,6 +201,8 @@ export function matchCargoLocation(raw: string): LocationMatchResult | null {
       continue;
     }
 
+    if (best && best.score >= 0.9) continue;
+
     const d1 = levenshtein(normStripped, entry.norm);
     const s1 = 1 - d1 / Math.max(normStripped.length, entry.norm.length, 1);
     const d2 = levenshtein(normStripped, entry.noCode);
@@ -207,7 +219,7 @@ export function matchCargoLocation(raw: string): LocationMatchResult | null {
       /\bshubin\b[\s\S]*\b[a-z]{3}\s*-\s*\d{3}\b/i.test(raw) ||
       /\bcovalex\s+(?:hub|center|central|main\s+site|complex)\s+[a-z0-9]{6}\b/i.test(raw)
     ) {
-      const nyxI = CARGO_LOCATIONS.find((l) => l.id === 'planet-nyx-i');
+      const nyxI = LOCATION_BY_ID.get('planet-nyx-i');
       if (nyxI) return { location: nyxI, score: 0.78, matchedVia: 'alias' };
     }
   }

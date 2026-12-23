@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
@@ -10,7 +10,6 @@ import {
   Upload,
 } from 'lucide-react';
 import { AboutModal } from './components/AboutModal';
-import { AdminTab } from './components/AdminTab';
 import { AuthOrgGate } from './components/AuthOrgGate';
 import { ClaimedMiningTab } from './components/ClaimedMiningTab';
 import { LogbookTab } from './components/LogbookTab';
@@ -21,14 +20,21 @@ import { OrgsDirectoryModal } from './components/OrgsDirectoryModal';
 import { TopNav } from './components/TopNav';
 import { LiveSpotlightTour, TUTORIAL_STEPS } from './components/TutorialOverlay';
 import { WishlistTab } from './components/WishlistTab';
+import { SEED_CATALOG } from './data/seedData';
+import {
+  TOUR_SAMPLE_CRAFTER_SCORES,
+  TOUR_SAMPLE_MINERS,
+  TOUR_SAMPLE_ORDERS,
+  TOUR_SAMPLE_STOCKPILE,
+  TOUR_SAMPLE_USERNAME,
+  TOUR_SAMPLE_WISHLIST,
+} from './data/tourSampleData';
 import {
   addWishlistEntry,
   claimOrder,
   clearNotifications,
-  confirmOrderDelivery,
   createOrder,
   createOrg,
-  deleteOrder,
   getAuthSession,
   getLocalStockpile,
   getOrgBoardData,
@@ -50,6 +56,10 @@ import {
   unclaimOrder,
   updateOrderStatus,
 } from './data/wixStore';
+
+const AdminTab = lazy(() =>
+  import('./components/AdminTab').then((m) => ({ default: m.AdminTab })),
+);
 import type {
   AuthSession,
   BlueprintItem,
@@ -106,12 +116,16 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
 
   const handleTourStepChange = (nextIndex: number) => {
     const clamped = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, nextIndex));
+    const nextMode = TUTORIAL_STEPS[clamped].mode;
+    const switchedTab = nextMode !== mode;
     setTourStepIndex(clamped);
-    setMode(TUTORIAL_STEPS[clamped].mode);
+    setMode(nextMode);
     if (clamped === TUTORIAL_STEPS.length - 1) {
       markTourSeen();
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (switchedTab) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => {
     try {
@@ -153,10 +167,17 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   const [wishlist, setWishlist] = useState<WishlistEntry[]>([]);
   const [crafterScores, setCrafterScores] = useState<Record<string, number>>({});
   const [stockpile, setStockpile] = useState<StockpileMap>({});
+  const [tourPreviewStockpile, setTourPreviewStockpile] =
+    useState<StockpileMap>(TOUR_SAMPLE_STOCKPILE);
 
   const [loadingSession, setLoadingSession] = useState(true);
   const [loadingBoard, setLoadingBoard] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [pollWarning, setPollWarning] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const boardAbortRef = useRef<AbortController | null>(null);
+  const boardReqIdRef = useRef(0);
 
   const backendMode = getStoreMode();
   const activeOrg =
@@ -164,6 +185,8 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
     session.memberOrgs[0] ??
     null;
   const activeOrgId = activeOrg?.id ?? '';
+  const userDiscordId = session.user?.discordId ?? '';
+  const userBanned = Boolean(session.user?.banned);
   const canManageActiveOrg = Boolean(
     session.user &&
       !session.user.banned &&
@@ -172,25 +195,61 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
         activeOrg.ownerDiscordId === session.user.discordId ||
         (activeOrg.adminDiscordIds ?? []).includes(session.user.discordId)),
   );
+  const isBanned = Boolean(session.user?.banned);
+  const hasActiveOrg = Boolean(session.user && !isBanned && activeOrgId);
+  const currentUsername = session.user?.username ?? '';
 
-  const refreshSession = useCallback(async () => {
-    setLoadError(null);
+  const isTourActive = tourStepIndex !== null;
+  const activeTourMode = isTourActive
+    ? TUTORIAL_STEPS[tourStepIndex]?.mode ?? mode
+    : mode;
+  const tabHasEmptyData =
+    (activeTourMode === 'orders' && miners.length === 0) ||
+    (activeTourMode === 'wishlist' && wishlist.length === 0) ||
+    (activeTourMode === 'logbook' && orders.length === 0) ||
+    (activeTourMode === 'claimed' && !orders.some((o) => Boolean(o.assignedCrafter))) ||
+    (activeTourMode === 'miners' && miners.length === 0);
+  const usingSampleTourData = isTourActive && (!hasActiveOrg || tabHasEmptyData);
+
+  const effectiveCatalog = catalog.length > 0 ? catalog : SEED_CATALOG;
+  const effectiveMiners = usingSampleTourData ? TOUR_SAMPLE_MINERS : miners;
+  const effectiveOrders = usingSampleTourData ? TOUR_SAMPLE_ORDERS : orders;
+  const effectiveWishlist = usingSampleTourData ? TOUR_SAMPLE_WISHLIST : wishlist;
+  const effectiveCrafterScores = usingSampleTourData ? TOUR_SAMPLE_CRAFTER_SCORES : crafterScores;
+  const effectiveStockpile = usingSampleTourData ? tourPreviewStockpile : stockpile;
+  const effectiveUsername = usingSampleTourData ? TOUR_SAMPLE_USERNAME : currentUsername;
+  const effectiveHasActiveOrg = usingSampleTourData ? true : hasActiveOrg;
+
+  const refreshSession = useCallback(async (silent = false) => {
+    if (!silent) setLoadError(null);
     try {
       const s = await getAuthSession();
       setSession(s);
+      setPollWarning(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load OrgForge session.');
+      const msg = err instanceof Error ? err.message : 'Failed to load OrgForge session.';
+      if (silent) {
+        setPollWarning(`Background session refresh failed: ${msg}`);
+      } else {
+        setLoadError(msg);
+      }
     } finally {
-      setLoadingSession(false);
+      if (!silent) setLoadingSession(false);
     }
   }, []);
 
   const refreshBoard = useCallback(async (orgId: string) => {
     if (!orgId) return;
+    boardAbortRef.current?.abort();
+    const controller = new AbortController();
+    boardAbortRef.current = controller;
+    const reqId = ++boardReqIdRef.current;
+
     setLoadingBoard(true);
     setLoadError(null);
     try {
-      const data = await getOrgBoardData(orgId);
+      const data = await getOrgBoardData(orgId, { signal: controller.signal });
+      if (controller.signal.aborted || reqId !== boardReqIdRef.current) return;
       setCatalog(data.catalog);
       setMiners(data.miners);
       setOrders(data.orders);
@@ -198,50 +257,79 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
       setCrafterScores(data.crafterScores ?? {});
       setStockpile(getLocalStockpile());
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load org board data.');
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === 'AbortError')
+      ) {
+        return;
+      }
+      if (reqId === boardReqIdRef.current) {
+        setLoadError(err instanceof Error ? err.message : 'Failed to load org board data.');
+      }
     } finally {
-      setLoadingBoard(false);
+      if (reqId === boardReqIdRef.current) {
+        setLoadingBoard(false);
+      }
     }
   }, []);
 
   const refreshPublicCatalog = useCallback(async () => {
+    boardAbortRef.current?.abort();
+    const controller = new AbortController();
+    boardAbortRef.current = controller;
+    const reqId = ++boardReqIdRef.current;
+
     setLoadingBoard(true);
     setLoadError(null);
     try {
-      const publicCatalog = await getPublicCatalogData();
+      const publicCatalog = await getPublicCatalogData({ signal: controller.signal });
+      if (controller.signal.aborted || reqId !== boardReqIdRef.current) return;
       setCatalog(publicCatalog);
       setMiners([]);
       setOrders([]);
       setWishlist([]);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load blueprint catalog.');
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === 'AbortError')
+      ) {
+        return;
+      }
+      if (reqId === boardReqIdRef.current) {
+        setLoadError(err instanceof Error ? err.message : 'Failed to load blueprint catalog.');
+      }
     } finally {
-      setLoadingBoard(false);
+      if (reqId === boardReqIdRef.current) {
+        setLoadingBoard(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void refreshSession();
+    void refreshSession(false);
+    return () => {
+      boardAbortRef.current?.abort();
+    };
   }, [refreshSession]);
 
   // Light background poll for fresh notifications while signed in
   useEffect(() => {
-    if (!session.user || session.user.banned) return;
+    if (!userDiscordId || userBanned) return;
     const interval = window.setInterval(() => {
-      void refreshSession();
+      void refreshSession(true);
     }, 60_000);
     return () => window.clearInterval(interval);
-  }, [session.user, refreshSession]);
+  }, [userDiscordId, userBanned, refreshSession]);
 
   useEffect(() => {
     if (loadingSession) return;
-    if (session.user?.banned) return;
-    if (session.user && activeOrgId) {
+    if (userBanned) return;
+    if (userDiscordId && activeOrgId) {
       void refreshBoard(activeOrgId);
     } else {
       void refreshPublicCatalog();
     }
-  }, [loadingSession, session.user, activeOrgId, refreshBoard, refreshPublicCatalog]);
+  }, [loadingSession, userDiscordId, userBanned, activeOrgId, refreshBoard, refreshPublicCatalog]);
 
   // Automatically accept ?invite=<code> once signed in
   useEffect(() => {
@@ -302,10 +390,15 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   }
 
   async function handleLogout() {
-    await logoutSession();
-    setMode('orders');
-    setOrgModalOpen(false);
-    await refreshSession();
+    try {
+      setActionError(null);
+      await logoutSession();
+      setMode('orders');
+      setOrgModalOpen(false);
+      await refreshSession();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to sign out.');
+    }
   }
 
   async function handleJoinOrg(orgId: string, password: string) {
@@ -319,11 +412,29 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   }
 
   async function handleSwitchOrg(orgId: string) {
-    await switchOrg(orgId);
-    await refreshSession();
+    try {
+      setActionError(null);
+      await switchOrg(orgId);
+      await refreshSession();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to switch organization.');
+    }
   }
 
   async function handleSaveMiner(input: RegisterMinerInput): Promise<MinerProfile> {
+    if (usingSampleTourData) {
+      const existing = TOUR_SAMPLE_MINERS.find(
+        (m) => m.name.toLowerCase() === input.name.trim().toLowerCase(),
+      );
+      return (
+        existing ?? {
+          id: 'tour-miner-preview',
+          name: input.name.trim() || TOUR_SAMPLE_USERNAME,
+          blueprintIds: input.blueprintIds,
+          updatedAt: new Date().toISOString(),
+        }
+      );
+    }
     const saved = await registerMiner(input, activeOrgId);
     setMiners((prev) => {
       const idx = prev.findIndex((m) => m.id === saved.id);
@@ -342,6 +453,7 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   }
 
   async function handleRemoveMinerBlueprint(minerId: string, blueprintId: string) {
+    if (usingSampleTourData) return;
     const updated = await removeMinerBlueprint(minerId, blueprintId, activeOrgId);
     setMiners((prev) => prev.map((m) => (m.id === minerId ? updated : m)));
     if (activeOrgId) {
@@ -350,16 +462,13 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   }
 
   async function handleCreateOrder(input: CreateOrderInput) {
+    if (usingSampleTourData) return;
     const created = await createOrder({ ...input, orgId: activeOrgId });
     setOrders((prev) => [created, ...prev]);
   }
 
-  async function handleDeleteOrder(orderId: string) {
-    await deleteOrder(orderId, activeOrgId);
-    setOrders((prev) => prev.filter((o) => o.id !== orderId));
-  }
-
   async function handleAddWishlist(input: CreateWishlistInput) {
+    if (usingSampleTourData) return;
     const created = await addWishlistEntry({ ...input, orgId: activeOrgId });
     setWishlist((prev) => {
       if (prev.some((w) => w.id === created.id)) return prev;
@@ -368,6 +477,7 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   }
 
   async function handleRemoveWishlist(entryId: string) {
+    if (usingSampleTourData) return;
     await removeWishlistEntry(entryId, activeOrgId);
     setWishlist((prev) => prev.filter((w) => w.id !== entryId));
   }
@@ -379,11 +489,13 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   }
 
   async function handleClaimOrder(orderId: string, crafterId: string) {
+    if (usingSampleTourData) return;
     const updated = await claimOrder(orderId, crafterId, activeOrgId);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
   }
 
   async function handleUnclaimOrder(orderId: string) {
+    if (usingSampleTourData) return;
     const updated = await unclaimOrder(orderId, activeOrgId);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
   }
@@ -394,19 +506,16 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
     assignedCrafter?: string,
     meta?: { pickupLocation?: string; crafterNote?: string },
   ) {
+    if (usingSampleTourData) return;
     const updated = await updateOrderStatus(orderId, status, assignedCrafter, activeOrgId, meta);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
   }
 
-  async function handleConfirmDelivery(orderId: string, thumbsUp: boolean) {
-    const updated = await confirmOrderDelivery(orderId, thumbsUp, activeOrgId);
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
-    if (updated.thumbsUpGiven && activeOrgId) {
-      void refreshBoard(activeOrgId);
-    }
-  }
-
   function handleChangeStockpile(key: string, amount: number) {
+    if (usingSampleTourData) {
+      setTourPreviewStockpile((prev) => ({ ...prev, [key]: Math.max(0, amount) }));
+      return;
+    }
     setStockpile((prev) => {
       const next = { ...prev, [key]: Math.max(0, amount) };
       saveLocalStockpile(next);
@@ -415,6 +524,10 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   }
 
   function handleClearStockpile() {
+    if (usingSampleTourData) {
+      setTourPreviewStockpile({});
+      return;
+    }
     setStockpile({});
     saveLocalStockpile({});
   }
@@ -426,30 +539,49 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
   }
 
   async function handleMarkNotificationsRead(ids?: string[]) {
-    const updated = await markNotificationsRead(ids);
-    setSession((prev) =>
-      prev.user ? { ...prev, user: { ...prev.user, notifications: updated } } : prev,
-    );
+    try {
+      setActionError(null);
+      const updated = await markNotificationsRead(ids);
+      setSession((prev) =>
+        prev.user ? { ...prev, user: { ...prev.user, notifications: updated } } : prev,
+      );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to mark notifications read.');
+    }
   }
 
   async function handleClearNotifications() {
-    const updated = await clearNotifications();
-    setSession((prev) =>
-      prev.user ? { ...prev, user: { ...prev.user, notifications: updated } } : prev,
-    );
+    try {
+      setActionError(null);
+      const updated = await clearNotifications();
+      setSession((prev) =>
+        prev.user ? { ...prev, user: { ...prev.user, notifications: updated } } : prev,
+      );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to clear notifications.');
+    }
   }
 
-  const isBanned = Boolean(session.user?.banned);
-  const hasActiveOrg = Boolean(session.user && !isBanned && activeOrgId);
-  const currentUsername = session.user?.username ?? '';
-  const totalActiveCount = orders.filter((o) => o.status !== 'Delivered').length;
-  const unclaimedActiveCount = orders.filter(
-    (o) => o.status !== 'Delivered' && !o.assignedCrafter,
-  ).length;
-  const claimedActiveCount = orders.filter(
-    (o) => o.status !== 'Delivered' && Boolean(o.assignedCrafter),
-  ).length;
-  const uniqueWishlistedBpCount = new Set(wishlist.map((w) => w.blueprintId)).size;
+  const { totalActiveCount, unclaimedActiveCount, claimedActiveCount } = useMemo(() => {
+    let total = 0;
+    let unclaimed = 0;
+    let claimed = 0;
+    for (const o of effectiveOrders) {
+      if (o.status === 'Delivered') continue;
+      total += 1;
+      if (o.assignedCrafter) claimed += 1;
+      else unclaimed += 1;
+    }
+    return {
+      totalActiveCount: total,
+      unclaimedActiveCount: unclaimed,
+      claimedActiveCount: claimed,
+    };
+  }, [effectiveOrders]);
+  const uniqueWishlistedBpCount = useMemo(
+    () => new Set(effectiveWishlist.map((w) => w.blueprintId)).size,
+    [effectiveWishlist],
+  );
 
   const tabGateDescriptions: Record<Exclude<DashboardMode, 'orders' | 'admin'>, { title: string; body: string }> = {
     wishlist: {
@@ -503,10 +635,36 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
         wishlistCount={uniqueWishlistedBpCount}
         unclaimedActiveCount={unclaimedActiveCount}
         claimedActiveCount={claimedActiveCount}
-        minerCount={miners.length}
+        minerCount={effectiveMiners.length}
       />
 
       <main data-tour="prod-workspace" className="w-full flex-1 px-4 py-5 sm:px-6">
+        {pollWarning && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+            <span>{pollWarning}</span>
+            <button
+              type="button"
+              onClick={() => setPollWarning(null)}
+              className="text-amber-300 hover:text-white"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {actionError && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+            <span>{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-rose-300 hover:text-white"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {inviteNotice && (
           <div
             className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
@@ -580,14 +738,23 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
             </button>
           </div>
         ) : mode === 'admin' && session.isAdmin ? (
-          <AdminTab
-            catalog={catalog}
-            onSyncCatalog={handleSyncCatalog}
-            onBlueprintUpdated={(updated) =>
-              setCatalog((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+          <Suspense
+            fallback={
+              <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-slate-400">
+                <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+                <p className="text-xs">Loading Admin Console...</p>
+              </div>
             }
-            onOrgsOrUsersChanged={() => void refreshSession()}
-          />
+          >
+            <AdminTab
+              catalog={catalog}
+              onSyncCatalog={handleSyncCatalog}
+              onBlueprintUpdated={(updated) =>
+                setCatalog((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+              }
+              onOrgsOrUsersChanged={() => void refreshSession()}
+            />
+          </Suspense>
         ) : loadingBoard && catalog.length === 0 ? (
           <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-slate-400">
             <Loader2 className="h-7 w-7 animate-spin text-sky-400" />
@@ -595,7 +762,7 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
           </div>
         ) : mode === 'orders' ? (
           <div className="space-y-5">
-            {!session.user ? (
+            {!usingSampleTourData && !session.user ? (
               <section className="ref-panel overflow-hidden">
                 <div className="ref-strip">
                   <span>// ORGFORGE OVERVIEW · PRODUCTION &amp; FABRICATION</span>
@@ -670,14 +837,14 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
                   </div>
                 </div>
               </section>
-            ) : joiningInvite ? (
+            ) : !usingSampleTourData && joiningInvite ? (
               <div className="ref-panel flex items-center justify-center gap-3 p-8 text-xs text-[#9DA938]">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <span className="font-mono-tech uppercase">
                   Accepting org invite link (no password required)...
                 </span>
               </div>
-            ) : !hasActiveOrg ? (
+            ) : !usingSampleTourData && session.user && !hasActiveOrg ? (
               <div className="ref-panel overflow-hidden">
                 <div className="ref-strip">
                   <span>// STATION ASSIGNMENT REQUIRED</span>
@@ -706,24 +873,19 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
             ) : null}
 
             <OrdersTab
-              catalog={catalog}
-              miners={miners}
-              orders={orders}
-              wishlist={wishlist}
-              currentUsername={currentUsername}
-              currentUserDiscordId={session.user?.discordId}
-              crafterScores={crafterScores}
-              hasActiveOrg={hasActiveOrg}
+              catalog={effectiveCatalog}
+              miners={effectiveMiners}
+              wishlist={effectiveWishlist}
+              currentUsername={effectiveUsername}
+              crafterScores={effectiveCrafterScores}
+              hasActiveOrg={effectiveHasActiveOrg}
               onOpenOrgModal={() => setOrgModalOpen(true)}
-              onRegisterUsername={(name) => handleLocalSignIn(name)}
               onCreateOrder={handleCreateOrder}
-              onDeleteOrder={handleDeleteOrder}
-              onConfirmDelivery={handleConfirmDelivery}
               onAddWishlist={handleAddWishlist}
               onGoToWishlistTab={() => setMode('wishlist')}
             />
           </div>
-        ) : !hasActiveOrg ? (
+        ) : !effectiveHasActiveOrg ? (
           <div className="mx-auto my-8 max-w-xl rounded-xl border border-slate-800 bg-slate-900 p-6 text-center">
             <h2 className="text-lg font-semibold text-slate-100">
               {mode !== 'admin' ? tabGateDescriptions[mode].title : 'OrgForge'}
@@ -758,19 +920,19 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
           </div>
         ) : mode === 'wishlist' ? (
           <WishlistTab
-            catalog={catalog}
-            miners={miners}
-            wishlist={wishlist}
-            currentUsername={currentUsername}
+            catalog={effectiveCatalog}
+            miners={effectiveMiners}
+            wishlist={effectiveWishlist}
+            currentUsername={effectiveUsername}
             onRemoveWishlistEntry={handleRemoveWishlist}
             onGoToOrdersTab={() => setMode('orders')}
           />
         ) : mode === 'logbook' ? (
           <LogbookTab
-            catalog={catalog}
-            miners={miners}
-            orders={orders}
-            currentUsername={currentUsername}
+            catalog={effectiveCatalog}
+            miners={effectiveMiners}
+            orders={effectiveOrders}
+            currentUsername={effectiveUsername}
             onClaimOrder={handleClaimOrder}
             onUnclaimOrder={handleUnclaimOrder}
             onGoToClaimedTab={() => setMode('claimed')}
@@ -778,25 +940,26 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
           />
         ) : mode === 'claimed' ? (
           <ClaimedMiningTab
-            catalog={catalog}
-            miners={miners}
-            orders={orders}
-            currentUsername={currentUsername}
-            crafterScores={crafterScores}
-            stockpile={stockpile}
+            catalog={effectiveCatalog}
+            miners={effectiveMiners}
+            orders={effectiveOrders}
+            currentUsername={effectiveUsername}
+            crafterScores={effectiveCrafterScores}
+            stockpile={effectiveStockpile}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUnclaimOrder={handleUnclaimOrder}
             onChangeStockpile={handleChangeStockpile}
             onClearStockpile={handleClearStockpile}
             onGoToLogbook={() => setMode('logbook')}
             onNavigate={onNavigate}
+            isPreview={usingSampleTourData}
           />
         ) : mode === 'miners' ? (
           <MinersBpsTab
-            catalog={catalog}
-            miners={miners}
-            wishlist={wishlist}
-            currentUsername={currentUsername}
+            catalog={effectiveCatalog}
+            miners={effectiveMiners}
+            wishlist={effectiveWishlist}
+            currentUsername={effectiveUsername}
             onSaveMiner={handleSaveMiner}
             onRemoveMinerBlueprint={handleRemoveMinerBlueprint}
           />
@@ -858,10 +1021,12 @@ export function App({ onNavigate }: { onNavigate?: (path: string) => void } = {}
         <LiveSpotlightTour
           stepIndex={tourStepIndex}
           isSignedIn={Boolean(session.user)}
+          sampleDataActive={usingSampleTourData}
           onChangeStep={handleTourStepChange}
           onClose={() => {
             if (tourStepIndex > 0) markTourSeen();
             setTourStepIndex(null);
+            setTourPreviewStockpile(TOUR_SAMPLE_STOCKPILE);
           }}
           onOpenAuth={() => setSignInModalOpen(true)}
         />

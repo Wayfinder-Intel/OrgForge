@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Minus, Plus, Rocket, RotateCcw, Trash2, Users } from 'lucide-react';
 import type { EventShip, EventSquad, PlannerEvent, ShipTemplate, TeamType } from '../types/planner';
 import { getShipHullDimensions, ShipBlueprintCard } from './ShipBlueprintCard';
@@ -9,6 +9,7 @@ interface FleetTableauProps {
   shipTemplates: ShipTemplate[];
   currentUserId: string;
   isHostOrAdmin: boolean;
+  disablePersistLayout?: boolean;
   onClaimOrLeaveSlot: (eventShipId: string, slotId: string) => void;
   onToggleSlotClosed: (eventShipId: string, slotId: string) => void;
   onSetAllSlotsClosed: (eventShipId: string, closeAll: boolean) => void;
@@ -466,6 +467,7 @@ export function FleetTableau({
   shipTemplates,
   currentUserId,
   isHostOrAdmin,
+  disablePersistLayout = false,
   onClaimOrLeaveSlot,
   onToggleSlotClosed,
   onSetAllSlotsClosed,
@@ -485,7 +487,7 @@ export function FleetTableau({
   const [detailOverride, setDetailOverride] = useState<ZoomDetailOverride>('auto');
   const [focusedShipId, setFocusedShipId] = useState<string | null>(null);
   const [localPositions, setLocalPositions] = useState<LocalPositionsMap>(() =>
-    loadLocalPositions(event.id),
+    disablePersistLayout ? {} : loadLocalPositions(event.id),
   );
   const [draggingItemId, setDraggingItemId] = useState<string | null>(null);
 
@@ -506,19 +508,16 @@ export function FleetTableau({
   transformRef.current = { zoom, pan };
 
   useEffect(() => {
-    setLocalPositions(loadLocalPositions(event.id));
-  }, [event.id]);
-
-  useEffect(() => {
+    if (disablePersistLayout) return;
     saveLocalPositions(event.id, localPositions);
-  }, [event.id, localPositions]);
+  }, [event.id, localPositions, disablePersistLayout]);
 
   const tentativeUserIds = useMemo(
     () => new Set(event.attendees.filter((a) => a.status === 'tentative').map((a) => a.userId)),
     [event.attendees],
   );
 
-  const restorePreFocusCamera = () => {
+  const restorePreFocusCamera = useCallback(() => {
     setSmoothCamera(true);
     setFocusedShipId(null);
     if (preFocusCameraRef.current) {
@@ -529,7 +528,7 @@ export function FleetTableau({
       setZoom(event.ships.length > 3 ? 0.72 : 0.88);
       setPan({ x: 40, y: 36 });
     }
-  };
+  }, [event.ships.length]);
 
   const { anchors, squadAnchors, bounds } = useMemo(
     () =>
@@ -543,59 +542,60 @@ export function FleetTableau({
     [event.ships, event.squads, shipTemplates, detailOverride, localPositions],
   );
 
+  const boundsRef = useRef(bounds);
+  boundsRef.current = bounds;
+
   /** Fits and centers the entire fleet + squad formation cleanly inside the viewport */
-  const fitFormationToViewport = (
-    animate = true,
-    overrideBounds?: { minX: number; minY: number; maxX: number; maxY: number },
-  ) => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+  const fitFormationToViewport = useCallback(
+    (
+      animate = true,
+      overrideBounds?: { minX: number; minY: number; maxX: number; maxY: number },
+    ) => {
+      const el = viewportRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
 
-    const b = overrideBounds ?? bounds;
-    const contentW = Math.max(200, b.maxX - b.minX);
-    const contentH = Math.max(200, b.maxY - b.minY);
-    const padX = 56;
-    const padY = 48;
+      const b = overrideBounds ?? boundsRef.current;
+      const contentW = Math.max(200, b.maxX - b.minX);
+      const contentH = Math.max(200, b.maxY - b.minY);
+      const padX = 56;
+      const padY = 48;
 
-    const scaleX = (rect.width - padX * 2) / contentW;
-    const scaleY = (rect.height - padY * 2) / contentH;
-    const fitZoom = Math.max(0.42, Math.min(0.96, Math.round(Math.min(scaleX, scaleY) * 100) / 100));
+      const scaleX = (rect.width - padX * 2) / contentW;
+      const scaleY = (rect.height - padY * 2) / contentH;
+      const fitZoom = Math.max(0.42, Math.min(0.96, Math.round(Math.min(scaleX, scaleY) * 100) / 100));
 
-    const centerX = (b.minX + b.maxX) / 2;
-    const centerY = (b.minY + b.maxY) / 2;
-    const nextPanX = Math.round(rect.width / 2 - centerX * fitZoom);
-    const nextPanY = Math.round(rect.height / 2 - centerY * fitZoom);
+      const centerX = (b.minX + b.maxX) / 2;
+      const centerY = (b.minY + b.maxY) / 2;
+      const nextPanX = Math.round(rect.width / 2 - centerX * fitZoom);
+      const nextPanY = Math.round(rect.height / 2 - centerY * fitZoom);
 
-    setSmoothCamera(animate);
-    setZoom(fitZoom);
-    setPan({ x: nextPanX, y: nextPanY });
-  };
+      setSmoothCamera(animate);
+      setZoom(fitZoom);
+      setPan({ x: nextPanX, y: nextPanY });
+    },
+    [],
+  );
 
   // Auto-fit the tableau whenever switching events or adding/removing ships & squads (when not inspecting a ship)
   useEffect(() => {
     if (focusedShipId) return;
     const raf = requestAnimationFrame(() => fitFormationToViewport(true));
     return () => cancelAnimationFrame(raf);
-  }, [event.id, event.ships.length, event.squads.length]);
-
-  // Reset focus when switching events
-  useEffect(() => {
-    setFocusedShipId(null);
-    preFocusCameraRef.current = null;
-  }, [event.id]);
+  }, [event.id, event.ships.length, event.squads.length, focusedShipId, fitFormationToViewport]);
 
   // Escape key collapses any focused ship back to default/last camera view
   useEffect(() => {
+    if (!focusedShipId) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && focusedShipId) {
+      if (e.key === 'Escape') {
         restorePreFocusCamera();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusedShipId]);
+  }, [focusedShipId, restorePreFocusCamera]);
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -1198,6 +1198,7 @@ function SquadStagingBucket({
 
   return (
     <div
+      data-tour="planner-squad"
       onClick={(e) => e.stopPropagation()}
       className="relative w-[360px] rounded-[2px] border border-dashed border-[#C86428]/55 bg-[#12151B]/80 p-4 pt-3.5 backdrop-blur-xs select-none"
     >

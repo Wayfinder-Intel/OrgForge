@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Loader2, LogIn, ShieldBan, UserPlus, Warehouse } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Compass, Loader2, LogIn, ShieldBan, UserPlus, Warehouse } from 'lucide-react';
 import { AboutModal } from '../components/AboutModal';
 import { AuthOrgGate } from '../components/AuthOrgGate';
 import { OrgAdminModal } from '../components/OrgAdminModal';
@@ -18,6 +18,11 @@ import {
 } from '../data/wixStore';
 import type { AuthSession } from '../types/ops';
 import { computeOrgFleetStats, getHangarBootstrap, saveMyHangar } from './data/hangarStore';
+import {
+  buildHangarTourSampleData,
+  TOUR_SAMPLE_ORG_NAME,
+  TOUR_SAMPLE_PILOT_NAME,
+} from './data/tourSampleData';
 import type { HangarBootstrapData, HangarShipEntry, HangarTab } from './types/hangar';
 import { HANGAR_TOUR_STEPS, HangarTourOverlay } from './components/HangarTourOverlay';
 import { MyHangarTab } from './components/MyHangarTab';
@@ -48,12 +53,20 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
 
+  const hangarAbortRef = useRef<AbortController | null>(null);
+  const hangarReqIdRef = useRef(0);
+  const pendingShipsRef = useRef<HangarShipEntry[] | null>(null);
+  const saveInFlightRef = useRef(false);
+  const activeSavesRef = useRef(0);
+  const saveStatusTimerRef = useRef<number | null>(null);
+
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [orgAdminModalOpen, setOrgAdminModalOpen] = useState(false);
   const [orgsDirectoryOpen, setOrgsDirectoryOpen] = useState(false);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
-  const [tourOpen, setTourOpen] = useState(false);
-  const [tourStep, setTourStep] = useState(0);
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const [tourSampleMyShips, setTourSampleMyShips] = useState<HangarShipEntry[] | null>(null);
+  const preTourTabRef = useRef<HangarTab>('my-hangar');
   const [tourSeen, setTourSeen] = useState<boolean>(() => {
     try {
       return localStorage.getItem('orgforge.hangar.tourSeen.v1') === '1';
@@ -61,6 +74,8 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
       return false;
     }
   });
+
+  const tourOpen = tourStep !== null;
 
   const markTourSeen = () => {
     setTourSeen(true);
@@ -75,6 +90,19 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
     const step = HANGAR_TOUR_STEPS[nextIndex];
     if (step) setActiveTab(step.tab);
     setTourStep(nextIndex);
+  };
+
+  const handleStartTour = () => {
+    preTourTabRef.current = activeTab;
+    setTourSampleMyShips(null);
+    handleTourStepChange(0);
+    markTourSeen();
+  };
+
+  const handleCloseTour = () => {
+    setTourStep(null);
+    setTourSampleMyShips(null);
+    setActiveTab(preTourTabRef.current);
   };
 
   const backendMode = getStoreMode();
@@ -105,15 +133,31 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
 
   const refreshHangar = useCallback(
     async (orgId: string, user: AuthSession['user']) => {
+      hangarAbortRef.current?.abort();
+      const controller = new AbortController();
+      hangarAbortRef.current = controller;
+      const reqId = ++hangarReqIdRef.current;
+
       setLoadingHangar(true);
       setLoadError(null);
       try {
-        const data = await getHangarBootstrap(orgId, user);
+        const data = await getHangarBootstrap(orgId, user, controller.signal);
+        if (controller.signal.aborted || reqId !== hangarReqIdRef.current) return;
         setBootstrap(data);
       } catch (err) {
-        setLoadError(err instanceof Error ? err.message : 'Failed to load Hangar data.');
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
+          return;
+        }
+        if (reqId === hangarReqIdRef.current) {
+          setLoadError(err instanceof Error ? err.message : 'Failed to load Hangar data.');
+        }
       } finally {
-        setLoadingHangar(false);
+        if (reqId === hangarReqIdRef.current) {
+          setLoadingHangar(false);
+        }
       }
     },
     [],
@@ -124,53 +168,95 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
   }, [refreshSession]);
 
   useEffect(() => {
+    return () => {
+      hangarAbortRef.current?.abort();
+      if (saveStatusTimerRef.current !== null) {
+        window.clearTimeout(saveStatusTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (loadingSession || session.user?.banned) return;
     void refreshHangar(activeOrgId, session.user);
   }, [loadingSession, session.user, activeOrgId, refreshHangar]);
 
   const handleSaveMyHangar = async (nextShips: HangarShipEntry[]) => {
-    if (!session.user) return;
-    setSaving(true);
+    const user = session.user;
+    if (!user) return;
+
+    if (saveStatusTimerRef.current !== null) {
+      window.clearTimeout(saveStatusTimerRef.current);
+      saveStatusTimerRef.current = null;
+    }
     setSaveStatus(null);
-    // Optimistic update
+    setLoadError(null);
+
+    // Optimistic update immediately
     setBootstrap((prev) => {
       const updatedMine = {
-        discordId: session.user!.discordId,
-        username: session.user!.username,
-        avatarUrl: session.user!.avatarUrl,
+        discordId: user.discordId,
+        username: user.username,
+        avatarUrl: user.avatarUrl,
         ships: nextShips,
         updatedAt: new Date().toISOString(),
       };
-      const existsInOrg = prev.orgHangars.some(
-        (h) => h.discordId === session.user!.discordId,
-      );
+      const existsInOrg = prev.orgHangars.some((h) => h.discordId === user.discordId);
       return {
         ...prev,
         myHangar: updatedMine,
         orgHangars: existsInOrg
-          ? prev.orgHangars.map((h) =>
-              h.discordId === session.user!.discordId ? updatedMine : h,
-            )
+          ? prev.orgHangars.map((h) => (h.discordId === user.discordId ? updatedMine : h))
           : [...prev.orgHangars, updatedMine],
       };
     });
 
+    // Coalesce rapid consecutive saves: always flush the latest ships snapshot sequentially
+    pendingShipsRef.current = nextShips;
+    if (saveInFlightRef.current) {
+      return;
+    }
+
+    saveInFlightRef.current = true;
     try {
-      const saved = await saveMyHangar(nextShips, session.user);
-      setBootstrap((prev) => ({
-        ...prev,
-        myHangar: saved,
-        orgHangars: prev.orgHangars.map((h) =>
-          h.discordId === saved.discordId ? saved : h,
-        ),
-      }));
-      setSaveStatus('SAVED');
-      window.setTimeout(() => setSaveStatus(null), 2000);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to save Hangar.');
-      void refreshHangar(activeOrgId, session.user);
+      while (pendingShipsRef.current !== null) {
+        const snapshot = pendingShipsRef.current;
+        pendingShipsRef.current = null;
+        activeSavesRef.current += 1;
+        setSaving(true);
+        try {
+          const saved = await saveMyHangar(snapshot, user);
+          // Only apply server response if no newer local edit arrived while in-flight
+          if (pendingShipsRef.current === null) {
+            setBootstrap((prev) => ({
+              ...prev,
+              myHangar: saved,
+              orgHangars: prev.orgHangars.map((h) =>
+                h.discordId === saved.discordId ? saved : h,
+              ),
+            }));
+            setSaveStatus('SAVED');
+            if (saveStatusTimerRef.current !== null) {
+              window.clearTimeout(saveStatusTimerRef.current);
+            }
+            saveStatusTimerRef.current = window.setTimeout(() => {
+              setSaveStatus(null);
+              saveStatusTimerRef.current = null;
+            }, 2000);
+          }
+        } catch (err) {
+          pendingShipsRef.current = null;
+          setLoadError(err instanceof Error ? err.message : 'Failed to save Hangar.');
+          void refreshHangar(activeOrgId, user);
+        } finally {
+          activeSavesRef.current = Math.max(0, activeSavesRef.current - 1);
+          if (activeSavesRef.current === 0) {
+            setSaving(false);
+          }
+        }
+      }
     } finally {
-      setSaving(false);
+      saveInFlightRef.current = false;
     }
   };
 
@@ -191,29 +277,85 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
   };
 
   const handleSwitchOrg = async (orgId: string) => {
-    await switchOrg(orgId);
-    await refreshSession();
+    try {
+      setLoadError(null);
+      await switchOrg(orgId);
+      await refreshSession();
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to switch organization.');
+    }
   };
 
   const handleLogout = async () => {
-    await logoutSession();
-    setOrgModalOpen(false);
-    setOrgAdminModalOpen(false);
-    await refreshSession();
+    try {
+      setLoadError(null);
+      await logoutSession();
+      setOrgModalOpen(false);
+      setOrgAdminModalOpen(false);
+      await refreshSession();
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to sign out.');
+    }
   };
 
   const handleMarkNotificationsRead = async () => {
-    await markNotificationsRead();
-    await refreshSession();
+    try {
+      await markNotificationsRead();
+      await refreshSession();
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to update notifications.');
+    }
   };
 
   const handleClearNotifications = async () => {
-    await clearNotifications();
-    await refreshSession();
+    try {
+      await clearNotifications();
+      await refreshSession();
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to clear notifications.');
+    }
   };
 
-  const stats = computeOrgFleetStats(bootstrap.orgHangars, bootstrap.shipTemplates);
-  const myShips = bootstrap.myHangar?.ships ?? [];
+  const realStats = computeOrgFleetStats(bootstrap.orgHangars, bootstrap.shipTemplates);
+  const realMyShips = bootstrap.myHangar?.ships ?? [];
+
+  const sampleBootstrap = useMemo(
+    () => buildHangarTourSampleData(bootstrap.shipTemplates),
+    [bootstrap.shipTemplates],
+  );
+
+  // During the guided tour, use an in-memory sample fleet whenever the user is signed out
+  // or has an empty personal hangar / org fleet so every spotlight target is live.
+  const usingSampleMyHangar =
+    tourOpen && (!session.user || Boolean(session.user.banned) || realMyShips.length === 0);
+  const usingSampleOrgFleet =
+    tourOpen &&
+    (!session.user || Boolean(session.user.banned) || !activeOrg || realStats.totalHulls === 0);
+  const usingSampleTourData =
+    activeTab === 'org-fleet' ? usingSampleOrgFleet : usingSampleMyHangar;
+
+  const displayedTemplates =
+    usingSampleMyHangar || usingSampleOrgFleet
+      ? sampleBootstrap.shipTemplates
+      : bootstrap.shipTemplates;
+  const displayedMyShips = usingSampleMyHangar
+    ? (tourSampleMyShips ?? sampleBootstrap.myHangar?.ships ?? [])
+    : realMyShips;
+  const displayedOrgHangars = usingSampleOrgFleet
+    ? sampleBootstrap.orgHangars
+    : bootstrap.orgHangars;
+  const displayedStats = computeOrgFleetStats(displayedOrgHangars, displayedTemplates);
+  const displayedOrgName = usingSampleOrgFleet
+    ? TOUR_SAMPLE_ORG_NAME
+    : (activeOrg?.name ?? 'Org');
+  const displayedPilotName = usingSampleMyHangar
+    ? (session.user?.username ?? TOUR_SAMPLE_PILOT_NAME)
+    : (session.user?.username ?? TOUR_SAMPLE_PILOT_NAME);
+
+  // Ephemeral in-memory save handler during sample tour preview (never persists to API or localStorage)
+  const handleTourSampleSave = async (nextShips: HangarShipEntry[]) => {
+    setTourSampleMyShips(nextShips);
+  };
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -226,15 +368,11 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
         activeOrgId={activeOrgId}
         canManageActiveOrg={canManageActiveOrg}
         backendMode={backendMode}
-        orgHullCount={stats.totalHulls}
-        myShipCount={myShips.length}
+        orgHullCount={displayedStats.totalHulls}
+        myShipCount={displayedMyShips.length}
         notifications={session.user?.notifications ?? []}
         tourSeen={tourSeen}
-        onStartTour={() => {
-          handleTourStepChange(0);
-          setTourOpen(true);
-          markTourSeen();
-        }}
+        onStartTour={handleStartTour}
         onNavigate={onNavigate}
         onSwitchOrg={handleSwitchOrg}
         onOpenOrgModal={() => setOrgModalOpen(true)}
@@ -249,16 +387,23 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
 
       <main className="flex w-full flex-1 flex-col px-4 py-4 sm:px-5">
         {loadError && (
-          <div className="mb-4 rounded-[2px] border border-[#963830] bg-[#2B1517] px-4 py-2.5 font-mono-tech text-xs text-[#FFD5D1]">
-            {loadError}
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-[2px] border border-[#963830] bg-[#2B1517] px-4 py-2.5 font-mono-tech text-xs text-[#FFD5D1]">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={() => setLoadError(null)}
+              className="text-[10px] underline uppercase hover:text-white"
+            >
+              Dismiss
+            </button>
           </div>
         )}
 
-        {loadingSession ? (
+        {loadingSession && !tourOpen ? (
           <div className="flex items-center justify-center py-24">
             <Loader2 className="h-6 w-6 animate-spin text-[#89A7C7]" />
           </div>
-        ) : session.user?.banned ? (
+        ) : !tourOpen && session.user?.banned ? (
           <div className="ref-panel mx-auto max-w-md p-6 text-center">
             <ShieldBan className="mx-auto mb-3 h-8 w-8 text-[#F09A93]" />
             <h2 className="font-display text-lg font-bold tracking-wider uppercase">
@@ -268,7 +413,7 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
               {session.user.bannedReason || 'Your OrgForge access has been suspended.'}
             </p>
           </div>
-        ) : !session.user ? (
+        ) : !tourOpen && !session.user ? (
           <div className="ref-panel mx-auto max-w-lg overflow-hidden">
             <div className="ref-strip">
               <span>// ORGFORGE · FLEET HANGAR REGISTRY</span>
@@ -283,7 +428,7 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
                 Register the ships and vehicles you own, see your org&apos;s combined fleet by hull
                 or pilot, export shareable PNG Fleet Cards, and deploy directly into Ops Planner.
               </p>
-              <div className="mt-5 flex justify-center">
+              <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                 {backendMode === 'netlify-wix' ? (
                   <a
                     href={`/api/auth/discord?returnTo=${encodeURIComponent('/hangar')}`}
@@ -302,10 +447,18 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
                     Sign In (Local Preview)
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={handleStartTour}
+                  className="ref-btn-steel font-mono-tech inline-flex items-center gap-2 px-4 py-2.5 text-xs uppercase"
+                >
+                  <Compass className="h-4 w-4" />
+                  Take Guided Tour
+                </button>
               </div>
             </div>
           </div>
-        ) : !activeOrg && activeTab === 'org-fleet' ? (
+        ) : !tourOpen && !activeOrg && activeTab === 'org-fleet' ? (
           <div className="ref-panel mx-auto max-w-lg p-6 text-center">
             <UserPlus className="mx-auto mb-3 h-8 w-8 text-[#9DA938]" />
             <h2 className="font-display text-lg font-bold tracking-wider uppercase">
@@ -332,25 +485,27 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
               </button>
             </div>
           </div>
-        ) : loadingHangar && bootstrap.shipTemplates.length === 0 ? (
+        ) : loadingHangar && displayedTemplates.length === 0 ? (
           <div className="flex items-center justify-center py-24">
             <Loader2 className="h-6 w-6 animate-spin text-[#89A7C7]" />
           </div>
         ) : activeTab === 'org-fleet' ? (
           <OrgFleetTab
-            orgName={activeOrg?.name ?? 'Org'}
-            orgHangars={bootstrap.orgHangars}
-            shipTemplates={bootstrap.shipTemplates}
+            orgName={displayedOrgName}
+            orgHangars={displayedOrgHangars}
+            shipTemplates={displayedTemplates}
             onSwitchToMyHangar={() => setActiveTab('my-hangar')}
+            tourFocusStep={tourStep}
           />
         ) : (
           <MyHangarTab
-            pilotName={session.user.username}
-            shipTemplates={bootstrap.shipTemplates}
-            ships={myShips}
-            saving={saving}
-            saveStatus={saveStatus}
-            onSave={handleSaveMyHangar}
+            pilotName={displayedPilotName}
+            shipTemplates={displayedTemplates}
+            ships={displayedMyShips}
+            saving={usingSampleMyHangar ? false : saving}
+            saveStatus={usingSampleMyHangar ? null : saveStatus}
+            onSave={usingSampleMyHangar ? handleTourSampleSave : handleSaveMyHangar}
+            tourFocusStep={tourStep}
           />
         )}
       </main>
@@ -395,11 +550,18 @@ export function HangarApp({ onNavigate }: HangarAppProps) {
 
       {aboutModalOpen && <AboutModal onClose={() => setAboutModalOpen(false)} />}
 
-      {tourOpen && (
+      {tourStep !== null && (
         <HangarTourOverlay
           stepIndex={tourStep}
           onChangeStep={handleTourStepChange}
-          onClose={() => setTourOpen(false)}
+          onClose={handleCloseTour}
+          sampleDataActive={usingSampleTourData}
+          isSignedIn={Boolean(session.user)}
+          backendMode={backendMode}
+          onSignIn={() => {
+            handleCloseTour();
+            setOrgModalOpen(true);
+          }}
         />
       )}
     </div>

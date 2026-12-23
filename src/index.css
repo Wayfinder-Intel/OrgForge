@@ -22,12 +22,19 @@
     background-color: #121316;
     color: #e6e8ec;
     min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     /* Matte SC Refinery console screen: subtle dusty graphite + warm top header sheen */
     background-image:
       linear-gradient(180deg, rgba(145, 58, 42, 0.16) 0px, rgba(18, 19, 22, 0) 140px),
       radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.025) 1px, transparent 0);
     background-size: 100% 100%, 20px 20px;
-    background-attachment: fixed;
   }
 }
 

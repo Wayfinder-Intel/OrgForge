@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { OrgManageData, OrgMemberInfo } from '../../src/types/ops';
 import {
+  MAX_ORG_PASSWORD_LENGTH,
   getAdminDiscordIds,
   hashOrgPassword,
   isAdminDiscordId,
@@ -23,8 +24,11 @@ import {
   parseJsonArray,
   pushUserNotifications,
   queryAll,
+  queryByField,
   reconcileOrphanedOrgOrders,
   sendOrgDiscordWebhook,
+  toWixInsertRecord,
+  type WixDocument,
 } from './_lib/wixServer';
 
 interface OrgsPostBody {
@@ -59,26 +63,42 @@ function generateInviteCode(): string {
 }
 
 function getOrgRole(
-  orgDoc: Record<string, unknown>,
+  orgDoc: WixDocument,
   discordId: string,
   globalAdmin: boolean,
+  userOrgIds: string[],
 ): { isFounder: boolean; isOrgAdmin: boolean; canManage: boolean } {
+  const orgId = String(orgDoc._id ?? '');
+  const isMember = Boolean(orgId && userOrgIds.includes(orgId));
   const ownerId = String(orgDoc.ownerDiscordId ?? '');
   const adminIds = parseJsonArray<string>(orgDoc.adminDiscordIds, []);
-  const isFounder = Boolean(discordId && ownerId === discordId);
-  const isOrgAdmin = Boolean(discordId && adminIds.includes(discordId));
+  const isFounder = Boolean(discordId && ownerId === discordId && (isMember || globalAdmin));
+  const isOrgAdmin = Boolean(discordId && adminIds.includes(discordId) && (isMember || globalAdmin));
   return {
     isFounder,
     isOrgAdmin,
-    canManage: isFounder || isOrgAdmin || globalAdmin,
+    canManage: globalAdmin || (isMember && (isFounder || isOrgAdmin)),
   };
+}
+
+async function isActiveOrgMember(
+  wixClient: ReturnType<typeof getWixServerClient>,
+  orgId: string,
+  targetDiscordId: string,
+): Promise<boolean> {
+  if (!orgId || !targetDiscordId) return false;
+  const userDocs = await queryByField(wixClient, COLLECTIONS.users, 'discordId', targetDiscordId);
+  return userDocs
+    .map(mapOrgUser)
+    .some((u) => u.discordId === targetDiscordId && !u.banned && u.orgIds.includes(orgId));
 }
 
 async function buildOrgManageData(
   wixClient: ReturnType<typeof getWixServerClient>,
-  orgDoc: Record<string, unknown> & { _id: string },
+  orgDoc: WixDocument,
   callerDiscordId: string,
   globalAdmin: boolean,
+  callerOrgIds: string[],
 ): Promise<OrgManageData> {
   // Ensure inviteCode exists
   let inviteCode = String(orgDoc.inviteCode ?? '').trim();
@@ -89,14 +109,14 @@ async function buildOrgManageData(
       ...orgDoc,
       _id: orgDoc._id,
       inviteCode,
-    })) as Record<string, unknown> & { _id: string };
+    })) as WixDocument;
   }
 
   const [userDocs, minerDocs, orderDocs, wishlistDocs, catalogDocs] = await Promise.all([
     queryAll(wixClient, COLLECTIONS.users),
     queryAll(wixClient, COLLECTIONS.miners),
-    queryAll(wixClient, COLLECTIONS.orders),
-    queryAll(wixClient, COLLECTIONS.wishlist),
+    queryByField(wixClient, COLLECTIONS.orders, 'orgId', latestOrgDoc._id),
+    queryByField(wixClient, COLLECTIONS.wishlist, 'orgId', latestOrgDoc._id),
     queryAll(wixClient, COLLECTIONS.catalog),
   ]);
 
@@ -109,9 +129,10 @@ async function buildOrgManageData(
         m.discordId,
         Math.max(bpByDiscord.get(m.discordId) ?? 0, m.blueprintIds.length),
       );
+    } else {
+      const key = m.name.trim().toLowerCase();
+      bpByName.set(key, Math.max(bpByName.get(key) ?? 0, m.blueprintIds.length));
     }
-    const key = m.name.trim().toLowerCase();
-    bpByName.set(key, Math.max(bpByName.get(key) ?? 0, m.blueprintIds.length));
   }
 
   const org = mapOrgSummary(latestOrgDoc);
@@ -156,8 +177,9 @@ async function buildOrgManageData(
   const coveredBpSet = new Set<string>();
   for (const m of miners) {
     if (
-      (m.discordId && memberDiscordSet.has(m.discordId)) ||
-      memberNameSet.has(m.name.trim().toLowerCase())
+      m.discordId
+        ? memberDiscordSet.has(m.discordId)
+        : memberNameSet.has(m.name.trim().toLowerCase())
     ) {
       for (const bpId of m.blueprintIds) coveredBpSet.add(bpId);
     }
@@ -197,7 +219,12 @@ async function buildOrgManageData(
     .slice(0, 6);
 
   const totalCatalogCount = dedupeCatalog(catalogDocs.map(mapCatalogItem)).length;
-  const { isFounder, canManage } = getOrgRole(latestOrgDoc, callerDiscordId, globalAdmin);
+  const { isFounder, canManage } = getOrgRole(
+    latestOrgDoc,
+    callerDiscordId,
+    globalAdmin,
+    callerOrgIds,
+  );
 
   return {
     org: { ...org, memberCount: members.length },
@@ -232,31 +259,48 @@ export default async function handler(req: Request): Promise<Response> {
         if (!session) {
           return jsonResponse({ error: 'Sign in with Discord first.' }, 401);
         }
+        const { user } = await findOrCreateDiscordUser(
+          wixClient,
+          session.discordId,
+          session.username,
+          session.avatarUrl,
+        );
+        if (user.banned) {
+          return jsonResponse(
+            { error: 'Your account has been suspended by an administrator.' },
+            403,
+          );
+        }
+
         const orgId = (url.searchParams.get('orgId') || '').trim();
         if (!orgId) {
           return jsonResponse({ error: 'orgId is required.' }, 400);
         }
-        const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as
-          | (Record<string, unknown> & { _id: string })
-          | null;
+        const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as WixDocument | null;
         if (!orgDoc) {
           return jsonResponse({ error: 'Org not found.' }, 404);
         }
         const globalAdmin = isAdminDiscordId(session.discordId);
-        const { canManage } = getOrgRole(orgDoc, session.discordId, globalAdmin);
+        const { canManage } = getOrgRole(orgDoc, session.discordId, globalAdmin, user.orgIds);
         if (!canManage) {
           return jsonResponse(
             { error: 'Only the Org Founder or Org Admins can manage this org.' },
             403,
           );
         }
-        const data = await buildOrgManageData(wixClient, orgDoc, session.discordId, globalAdmin);
+        const data = await buildOrgManageData(
+          wixClient,
+          orgDoc,
+          session.discordId,
+          globalAdmin,
+          user.orgIds,
+        );
         return jsonResponse(data);
       }
 
       const orgDocs = await queryAll(wixClient, COLLECTIONS.orgs);
       const allOrgs = orgDocs
-        .map(mapOrgSummary)
+        .map((doc) => mapOrgSummary(doc))
         .sort((a, b) => a.name.localeCompare(b.name));
       return jsonResponse({ orgs: allOrgs });
     }
@@ -286,11 +330,17 @@ export default async function handler(req: Request): Promise<Response> {
     if (body.action === 'create') {
       const cleanName = (body.name || '').trim();
       const cleanPassword = (body.password || '').trim();
-      if (!cleanName || cleanName.length < 2) {
-        return jsonResponse({ error: 'Org name must be at least 2 characters.' }, 400);
+      if (!cleanName || cleanName.length < 2 || cleanName.length > 80) {
+        return jsonResponse({ error: 'Org name must be between 2 and 80 characters.' }, 400);
       }
       if (!cleanPassword || cleanPassword.length < 4) {
         return jsonResponse({ error: 'Org password must be at least 4 characters.' }, 400);
+      }
+      if (cleanPassword.length > MAX_ORG_PASSWORD_LENGTH) {
+        return jsonResponse(
+          { error: `Org password must be at most ${MAX_ORG_PASSWORD_LENGTH} characters.` },
+          400,
+        );
       }
 
       const existingOrgs = await queryAll(wixClient, COLLECTIONS.orgs);
@@ -304,15 +354,18 @@ export default async function handler(req: Request): Promise<Response> {
         );
       }
 
-      const createdOrgDoc = (await wixClient.items.insert(COLLECTIONS.orgs, {
-        title: cleanName,
-        name: cleanName,
-        passwordHash: hashOrgPassword(cleanPassword),
-        ownerDiscordId: session.discordId,
-        adminDiscordIds: [],
-        inviteCode: generateInviteCode(),
-        createdAt: new Date().toISOString(),
-      } as never)) as Record<string, unknown> & { _id: string };
+      const createdOrgDoc = (await wixClient.items.insert(
+        COLLECTIONS.orgs,
+        toWixInsertRecord({
+          title: cleanName,
+          name: cleanName,
+          passwordHash: hashOrgPassword(cleanPassword),
+          ownerDiscordId: session.discordId,
+          adminDiscordIds: [],
+          inviteCode: generateInviteCode(),
+          createdAt: new Date().toISOString(),
+        }),
+      )) as WixDocument;
 
       const org = mapOrgSummary(createdOrgDoc);
       const nextOrgIds = Array.from(new Set([...user.orgIds, org.id]));
@@ -351,10 +404,11 @@ export default async function handler(req: Request): Promise<Response> {
       if (!orgId) {
         return jsonResponse({ error: 'Select an org to join.' }, 400);
       }
+      if (password.length > MAX_ORG_PASSWORD_LENGTH) {
+        return jsonResponse({ error: 'Incorrect org password.' }, 403);
+      }
 
-      const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as
-        | (Record<string, unknown> & { _id: string })
-        | null;
+      const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as WixDocument | null;
       if (!orgDoc) {
         return jsonResponse({ error: 'Selected org was not found.' }, 404);
       }
@@ -460,6 +514,29 @@ export default async function handler(req: Request): Promise<Response> {
 
     if (body.action === 'leave') {
       const orgId = (body.orgId || '').trim();
+      if (!orgId) {
+        return jsonResponse({ error: 'orgId is required.' }, 400);
+      }
+
+      const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as WixDocument | null;
+      if (orgDoc) {
+        const ownerId = String(orgDoc.ownerDiscordId ?? '');
+        if (ownerId && ownerId === user.discordId) {
+          return jsonResponse(
+            { error: 'The Org Founder cannot leave until ownership is transferred to another member.' },
+            400,
+          );
+        }
+        const adminIds = parseJsonArray<string>(orgDoc.adminDiscordIds, []);
+        if (adminIds.includes(user.discordId)) {
+          await wixClient.items.update(COLLECTIONS.orgs, {
+            ...orgDoc,
+            _id: orgDoc._id,
+            adminDiscordIds: adminIds.filter((id) => id !== user.discordId),
+          });
+        }
+      }
+
       const nextOrgIds = user.orgIds.filter((id) => id !== orgId);
       const nextActive =
         user.activeOrgId === orgId ? (nextOrgIds[0] ?? '') : (user.activeOrgId ?? '');
@@ -478,13 +555,11 @@ export default async function handler(req: Request): Promise<Response> {
     if (!orgId) {
       return jsonResponse({ error: 'orgId is required.' }, 400);
     }
-    const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as
-      | (Record<string, unknown> & { _id: string })
-      | null;
+    const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as WixDocument | null;
     if (!orgDoc) {
       return jsonResponse({ error: 'Org not found.' }, 404);
     }
-    const roleInfo = getOrgRole(orgDoc, session.discordId, globalAdmin);
+    const roleInfo = getOrgRole(orgDoc, session.discordId, globalAdmin, user.orgIds);
     if (!roleInfo.canManage) {
       return jsonResponse(
         { error: 'Only the Org Founder or Org Admins can manage this org.' },
@@ -497,9 +572,15 @@ export default async function handler(req: Request): Promise<Response> {
         ...orgDoc,
         _id: orgDoc._id,
         inviteCode: generateInviteCode(),
-      })) as Record<string, unknown> & { _id: string };
+      })) as WixDocument;
 
-      const data = await buildOrgManageData(wixClient, updatedOrg, session.discordId, globalAdmin);
+      const data = await buildOrgManageData(
+        wixClient,
+        updatedOrg,
+        session.discordId,
+        globalAdmin,
+        user.orgIds,
+      );
       return jsonResponse(data);
     }
 
@@ -508,9 +589,10 @@ export default async function handler(req: Request): Promise<Response> {
       if (!targetUserId) {
         return jsonResponse({ error: 'userId is required.' }, 400);
       }
-      const targetDoc = (await wixClient.items.get(COLLECTIONS.users, targetUserId)) as
-        | (Record<string, unknown> & { _id: string })
-        | null;
+      const targetDoc = (await wixClient.items.get(
+        COLLECTIONS.users,
+        targetUserId,
+      )) as WixDocument | null;
       if (!targetDoc) {
         return jsonResponse({ error: 'Member not found.' }, 404);
       }
@@ -548,12 +630,18 @@ export default async function handler(req: Request): Promise<Response> {
           ...orgDoc,
           _id: orgDoc._id,
           adminDiscordIds: adminIds.filter((id) => id !== targetUser.discordId),
-        })) as Record<string, unknown> & { _id: string };
+        })) as WixDocument;
       }
 
       await reconcileOrphanedOrgOrders(wixClient, [orgId]);
 
-      const data = await buildOrgManageData(wixClient, latestOrgDoc, session.discordId, globalAdmin);
+      const data = await buildOrgManageData(
+        wixClient,
+        latestOrgDoc,
+        session.discordId,
+        globalAdmin,
+        user.orgIds,
+      );
       return jsonResponse(data);
     }
 
@@ -571,6 +659,15 @@ export default async function handler(req: Request): Promise<Response> {
       if (targetDiscordId === String(orgDoc.ownerDiscordId ?? '')) {
         return jsonResponse({ error: 'The Org Founder already has full control.' }, 400);
       }
+      if (body.isOrgAdmin) {
+        const activeMember = await isActiveOrgMember(wixClient, orgId, targetDiscordId);
+        if (!activeMember) {
+          return jsonResponse(
+            { error: 'Target user must be an active member of this org.' },
+            400,
+          );
+        }
+      }
       const currentAdmins = parseJsonArray<string>(orgDoc.adminDiscordIds, []);
       const nextAdmins = body.isOrgAdmin
         ? Array.from(new Set([...currentAdmins, targetDiscordId]))
@@ -580,9 +677,15 @@ export default async function handler(req: Request): Promise<Response> {
         ...orgDoc,
         _id: orgDoc._id,
         adminDiscordIds: nextAdmins,
-      })) as Record<string, unknown> & { _id: string };
+      })) as WixDocument;
 
-      const data = await buildOrgManageData(wixClient, updatedOrg, session.discordId, globalAdmin);
+      const data = await buildOrgManageData(
+        wixClient,
+        updatedOrg,
+        session.discordId,
+        globalAdmin,
+        user.orgIds,
+      );
       return jsonResponse(data);
     }
 
@@ -599,10 +702,21 @@ export default async function handler(req: Request): Promise<Response> {
         return jsonResponse({ error: 'That member is already the Org Founder.' }, 400);
       }
 
+      const activeMember = await isActiveOrgMember(wixClient, orgId, targetDiscordId);
+      if (!activeMember) {
+        return jsonResponse(
+          { error: 'Target user must be an active member of this org.' },
+          400,
+        );
+      }
+
       // Keep previous founder as an Org Admin, remove new founder from adminDiscordIds
       const currentAdmins = parseJsonArray<string>(orgDoc.adminDiscordIds, []);
       const nextAdmins = Array.from(
-        new Set([...currentAdmins.filter((id) => id !== targetDiscordId), ...(prevOwner ? [prevOwner] : [])]),
+        new Set([
+          ...currentAdmins.filter((id) => id !== targetDiscordId),
+          ...(prevOwner ? [prevOwner] : []),
+        ]),
       );
 
       const updatedOrg = (await wixClient.items.update(COLLECTIONS.orgs, {
@@ -610,9 +724,15 @@ export default async function handler(req: Request): Promise<Response> {
         _id: orgDoc._id,
         ownerDiscordId: targetDiscordId,
         adminDiscordIds: nextAdmins,
-      })) as Record<string, unknown> & { _id: string };
+      })) as WixDocument;
 
-      const data = await buildOrgManageData(wixClient, updatedOrg, session.discordId, globalAdmin);
+      const data = await buildOrgManageData(
+        wixClient,
+        updatedOrg,
+        session.discordId,
+        globalAdmin,
+        user.orgIds,
+      );
       return jsonResponse(data);
     }
 
@@ -650,6 +770,12 @@ export default async function handler(req: Request): Promise<Response> {
         if (cleanPw.length < 4) {
           return jsonResponse({ error: 'Org password must be at least 4 characters.' }, 400);
         }
+        if (cleanPw.length > MAX_ORG_PASSWORD_LENGTH) {
+          return jsonResponse(
+            { error: `Org password must be at most ${MAX_ORG_PASSWORD_LENGTH} characters.` },
+            400,
+          );
+        }
         nextPasswordHash = hashOrgPassword(cleanPw);
       }
 
@@ -660,9 +786,15 @@ export default async function handler(req: Request): Promise<Response> {
         logoUrl: nextLogoUrl,
         discordWebhookUrl: nextWebhook,
         passwordHash: nextPasswordHash,
-      })) as Record<string, unknown> & { _id: string };
+      })) as WixDocument;
 
-      const data = await buildOrgManageData(wixClient, updatedOrg, session.discordId, globalAdmin);
+      const data = await buildOrgManageData(
+        wixClient,
+        updatedOrg,
+        session.discordId,
+        globalAdmin,
+        user.orgIds,
+      );
       return jsonResponse(data);
     }
 
@@ -679,6 +811,7 @@ export default async function handler(req: Request): Promise<Response> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: 'OrgForge',
+          allowed_mentions: { parse: [], users: [] },
           embeds: [
             {
               title: '✅ #OrgForge Webhook Connected!',
@@ -690,8 +823,9 @@ export default async function handler(req: Request): Promise<Response> {
         }),
       });
       if (!res.ok) {
+        console.error('[orgs] Discord test webhook failed with HTTP status:', res.status);
         return jsonResponse(
-          { error: `Discord returned HTTP ${res.status}. Double-check the webhook URL.` },
+          { error: 'Discord webhook test failed. Double-check the webhook URL.' },
           502,
         );
       }
@@ -700,9 +834,7 @@ export default async function handler(req: Request): Promise<Response> {
 
     return jsonResponse({ error: 'Unsupported org action.' }, 400);
   } catch (err) {
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Org operation failed.' },
-      500,
-    );
+    console.error('[orgs] Error:', err);
+    return jsonResponse({ error: 'Org operation failed.' }, 500);
   }
 }

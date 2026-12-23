@@ -244,6 +244,18 @@ export function MinersBpsTab({
     );
   }
 
+  async function handleRemoveBlueprint(minerId: string, blueprintId: string) {
+    setError(null);
+    setSaveSuccess(null);
+    try {
+      await onRemoveMinerBlueprint(minerId, blueprintId);
+      setSelectedBlueprintIds((prev) => prev.filter((id) => id !== blueprintId));
+      setNewlyFoundIds((prev) => prev.filter((id) => id !== blueprintId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove blueprint.');
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -282,7 +294,10 @@ export function MinersBpsTab({
       {/* Left: Streamlined Log Sync & Your Blueprints */}
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 xl:col-span-7">
         {/* Card 1: Local Log Sync */}
-        <section className="relative border border-[#9DA938]/55 bg-[#17191E] shadow-[0_0_16px_rgba(157,169,56,0.06)]">
+        <section
+          data-tour="prod-miners-scanner"
+          className="relative border border-[#9DA938]/55 bg-[#17191E] shadow-[0_0_16px_rgba(157,169,56,0.06)]"
+        >
 
           <div className="px-4 pt-3.5 pb-2">
             <div className="flex items-center gap-3.5">
@@ -571,7 +586,10 @@ export function MinersBpsTab({
 
       {/* Right: Org Blueprint Coverage */}
       <aside className="xl:col-span-5">
-        <div className="relative border border-[#525D70]/70 bg-[#17191E]">
+        <div
+          data-tour="prod-miners-coverage"
+          className="relative border border-[#525D70]/70 bg-[#17191E]"
+        >
 
           <div className="px-4 pt-3.5 pb-2">
             <div className="flex items-center gap-3.5">
@@ -642,7 +660,7 @@ export function MinersBpsTab({
                                 <button
                                   type="button"
                                   title={`Remove ${item.name} from your blueprints`}
-                                  onClick={() => void onRemoveMinerBlueprint(holder.id, item.id)}
+                                  onClick={() => void handleRemoveBlueprint(holder.id, item.id)}
                                   className="text-[#DCE67A]/70 hover:text-[#DF857D]"
                                 >
                                   <X className="h-3 w-3" />

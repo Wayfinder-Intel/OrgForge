@@ -1,4 +1,4 @@
-import { createWorker, PSM, type Worker } from 'tesseract.js';
+import type { PSM as TesseractPSM, Worker } from 'tesseract.js';
 import type { CargoContract, CargoLeg } from '../types/cargo';
 import { matchCargoLocation } from './locationMatcher';
 
@@ -15,28 +15,68 @@ export interface ContractOcrResult {
   elapsedMs: number;
 }
 
-let cachedWorkerPromise: Promise<Worker> | null = null;
+const OCR_IDLE_TIMEOUT_MS = 60_000;
 
-async function getOcrWorker(onProgress?: (u: OcrProgressUpdate) => void): Promise<Worker> {
+let cachedWorkerPromise: Promise<{ worker: Worker; PSM: typeof TesseractPSM }> | null = null;
+let activeProgressCb: ((u: OcrProgressUpdate) => void) | null = null;
+let idleTerminateTimer: ReturnType<typeof setTimeout> | null = null;
+let scanQueue: Promise<unknown> = Promise.resolve();
+
+function clearIdleTimer() {
+  if (idleTerminateTimer !== null) {
+    clearTimeout(idleTerminateTimer);
+    idleTerminateTimer = null;
+  }
+}
+
+function scheduleIdleTerminate() {
+  clearIdleTimer();
+  idleTerminateTimer = setTimeout(() => {
+    idleTerminateTimer = null;
+    void terminateOcrWorker();
+  }, OCR_IDLE_TIMEOUT_MS);
+}
+
+export async function terminateOcrWorker(): Promise<void> {
+  clearIdleTimer();
+  const pending = cachedWorkerPromise;
+  cachedWorkerPromise = null;
+  if (!pending) return;
+  try {
+    const { worker } = await pending;
+    await worker.terminate();
+  } catch {
+    // Ignore errors from a worker that failed to initialize or already terminated
+  }
+}
+
+async function getOcrWorker(): Promise<{ worker: Worker; PSM: typeof TesseractPSM }> {
   if (!cachedWorkerPromise) {
-    onProgress?.({
+    activeProgressCb?.({
       stage: 'loading',
       percent: 10,
       message: 'Initializing local Tesseract OCR engine (first run downloads ~4MB lang pack)...',
     });
-    cachedWorkerPromise = createWorker('eng', 1, {
-      logger: (m) => {
-        if (m.status === 'loading language traineddata' || m.status === 'recognizing text') {
-          onProgress?.({
-            stage: m.status === 'recognizing text' ? 'pass1' : 'loading',
-            percent: Math.min(95, Math.round((m.progress || 0) * 100)),
-            message:
-              m.status === 'recognizing text'
-                ? 'Reading contract text...'
-                : 'Loading OCR language model...',
-          });
-        }
-      },
+    cachedWorkerPromise = (async () => {
+      const { createWorker, PSM } = await import('tesseract.js');
+      const worker = await createWorker('eng', 1, {
+        logger: (m) => {
+          if (m.status === 'loading language traineddata' || m.status === 'recognizing text') {
+            activeProgressCb?.({
+              stage: m.status === 'recognizing text' ? 'pass1' : 'loading',
+              percent: Math.min(95, Math.round((m.progress || 0) * 100)),
+              message:
+                m.status === 'recognizing text'
+                  ? 'Reading contract text...'
+                  : 'Loading OCR language model...',
+            });
+          }
+        },
+      });
+      return { worker, PSM };
+    })().catch((err) => {
+      cachedWorkerPromise = null;
+      throw err;
     });
   }
   return cachedWorkerPromise;
@@ -369,112 +409,143 @@ export function extractContractMeta(fullText: string): {
   return { title, contractor, rewardAuec, maxContainerScu, isHandCarryBox };
 }
 
-/**
- * Runs 2-pass client-side OCR on a Star Citizen contract screenshot:
- * Pass 1: Full screenshot -> Reward, Max Crate SCU, Title, and "PRIMARY OBJECTIVES" bounding box.
- * Pass 2: Cropped single-column PSM-6 pass on the PRIMARY OBJECTIVES panel for crisp wrapped lines.
- */
-export async function scanContractScreenshot(
+async function runContractOcrScan(
   imageBlob: Blob,
   onProgress?: (u: OcrProgressUpdate) => void,
 ): Promise<ContractOcrResult> {
   const t0 = performance.now();
-  const img = await loadImageElement(imageBlob);
-  const worker = await getOcrWorker(onProgress);
+  clearIdleTimer();
+  activeProgressCb = onProgress ?? null;
 
-  onProgress?.({ stage: 'pass1', percent: 25, message: 'Pass 1/2: Locating contract details & objectives...' });
-  const pass1Scale = img.naturalWidth < 1600 ? 1.4 : 1;
-  const pass1Canvas = preprocessRegionToCanvas(img, undefined, pass1Scale);
+  let pass1Canvas: HTMLCanvasElement | null = null;
+  let pass2Canvas: HTMLCanvasElement | null = null;
 
-  await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
-  const pass1 = await worker.recognize(pass1Canvas, {}, { blocks: true });
-  const fullText = pass1.data.text || '';
-  const meta = extractContractMeta(fullText);
+  try {
+    const img = await loadImageElement(imageBlob);
+    const { worker, PSM } = await getOcrWorker();
 
-  // Locate PRIMARY OBJECTIVES header in pass 1
-  const words = flattenWords(pass1.data.blocks);
-  let objHeader: { x0: number; y1: number } | null = null;
-  let acceptY: number | null = null;
+    onProgress?.({ stage: 'pass1', percent: 25, message: 'Pass 1/2: Locating contract details & objectives...' });
+    const pass1Scale = img.naturalWidth < 1600 ? 1.4 : 1;
+    pass1Canvas = preprocessRegionToCanvas(img, undefined, pass1Scale);
 
-  for (let i = 0; i < words.length; i++) {
-    const t = words[i].text.trim().toUpperCase();
-    const next = words[i + 1]?.text?.trim().toUpperCase() ?? '';
-    if (t === 'PRIMARY' && next.startsWith('OBJECT')) {
-      objHeader = {
-        x0: words[i].bbox.x0 / pass1Scale,
-        y1: words[i].bbox.y1 / pass1Scale,
-      };
-    }
-    if (t === 'ACCEPT' && next.startsWith('OFFER')) {
-      acceptY = words[i].bbox.y0 / pass1Scale;
-    }
-  }
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
+    const pass1 = await worker.recognize(pass1Canvas, {}, { blocks: true });
+    const fullText = pass1.data.text || '';
+    const meta = extractContractMeta(fullText);
 
-  let legs: CargoLeg[] = [];
-  let combinedRawText = fullText;
-  let finalConfidence = pass1.data.confidence || 0;
+    // Locate PRIMARY OBJECTIVES header in pass 1
+    const words = flattenWords(pass1.data.blocks);
+    let objHeader: { x0: number; y1: number } | null = null;
+    let acceptY: number | null = null;
 
-  if (objHeader) {
-    onProgress?.({ stage: 'pass2', percent: 65, message: 'Pass 2/2: Reading Primary Objectives column...' });
-    const cropX = Math.max(0, objHeader.x0 - 32);
-    const cropY = Math.max(0, objHeader.y1 - 4);
-    const cropW = img.naturalWidth - cropX;
-    const cropH = (acceptY ? Math.max(120, acceptY - cropY - 8) : img.naturalHeight - cropY);
-
-    const pass2Canvas = preprocessRegionToCanvas(
-      img,
-      { x: cropX, y: cropY, w: cropW, h: cropH },
-      1.75,
-    );
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-    const pass2 = await worker.recognize(pass2Canvas);
-    const objText = pass2.data.text || '';
-    combinedRawText = `${fullText}\n\n--- PRIMARY OBJECTIVES (PASS 2) ---\n${objText}`;
-    finalConfidence = Math.round(((pass1.data.confidence || 0) + (pass2.data.confidence || 0)) / 2);
-    legs = parseObjectivesLines(objText.split(/\r?\n/));
-  }
-
-  // Fallback to pass 1 full text if pass 2 found nothing
-  if (legs.length === 0) {
-    legs = parseObjectivesLines(fullText.split(/\r?\n/));
-  }
-
-  // Delivery & Courier contracts omit SCU counts on PRIMARY OBJECTIVES and state box size
-  // in DETAILS (e.g. "can carry 1 SCU cargo containers", "lift up to .25 SCU boxes"), or are
-  // hand-carry package/blackbox missions (1/8 SCU = 0.125 SCU).
-  if (meta.maxContainerScu && meta.maxContainerScu > 0) {
-    for (const leg of legs) {
-      if (leg.scu <= 0) {
-        leg.scu = meta.maxContainerScu;
+    for (let i = 0; i < words.length; i++) {
+      const t = words[i].text.trim().toUpperCase();
+      const next = words[i + 1]?.text?.trim().toUpperCase() ?? '';
+      if (t === 'PRIMARY' && next.startsWith('OBJECT')) {
+        objHeader = {
+          x0: words[i].bbox.x0 / pass1Scale,
+          y1: words[i].bbox.y1 / pass1Scale,
+        };
+      }
+      if (t === 'ACCEPT' && next.startsWith('OFFER')) {
+        acceptY = words[i].bbox.y0 / pass1Scale;
       }
     }
-  } else if (meta.isHandCarryBox) {
-    for (const leg of legs) {
-      if (leg.scu <= 0) {
-        leg.scu = 0.125;
+
+    let legs: CargoLeg[] = [];
+    let combinedRawText = fullText;
+    let finalConfidence = pass1.data.confidence || 0;
+
+    if (objHeader) {
+      onProgress?.({ stage: 'pass2', percent: 65, message: 'Pass 2/2: Reading Primary Objectives column...' });
+      const cropX = Math.max(0, objHeader.x0 - 32);
+      const cropY = Math.max(0, objHeader.y1 - 4);
+      const cropW = img.naturalWidth - cropX;
+      const cropH = (acceptY ? Math.max(120, acceptY - cropY - 8) : img.naturalHeight - cropY);
+
+      pass2Canvas = preprocessRegionToCanvas(
+        img,
+        { x: cropX, y: cropY, w: cropW, h: cropH },
+        1.75,
+      );
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+      const pass2 = await worker.recognize(pass2Canvas);
+      const objText = pass2.data.text || '';
+      combinedRawText = `${fullText}\n\n--- PRIMARY OBJECTIVES (PASS 2) ---\n${objText}`;
+      finalConfidence = Math.round(((pass1.data.confidence || 0) + (pass2.data.confidence || 0)) / 2);
+      legs = parseObjectivesLines(objText.split(/\r?\n/));
+    }
+
+    // Fallback to pass 1 full text if pass 2 found nothing
+    if (legs.length === 0) {
+      legs = parseObjectivesLines(fullText.split(/\r?\n/));
+    }
+
+    // Delivery & Courier contracts omit SCU counts on PRIMARY OBJECTIVES and state box size
+    // in DETAILS (e.g. "can carry 1 SCU cargo containers", "lift up to .25 SCU boxes"), or are
+    // hand-carry package/blackbox missions (1/8 SCU = 0.125 SCU).
+    if (meta.maxContainerScu && meta.maxContainerScu > 0) {
+      for (const leg of legs) {
+        if (leg.scu <= 0) {
+          leg.scu = meta.maxContainerScu;
+        }
+      }
+    } else if (meta.isHandCarryBox) {
+      for (const leg of legs) {
+        if (leg.scu <= 0) {
+          leg.scu = 0.125;
+        }
       }
     }
+
+    onProgress?.({ stage: 'parsing', percent: 100, message: 'Done' });
+
+    const contract: CargoContract = {
+      id: `ctr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: meta.title,
+      contractor: meta.contractor,
+      rewardAuec: meta.rewardAuec,
+      maxContainerScu: meta.maxContainerScu,
+      source: 'ocr',
+      legs,
+      createdAt: new Date().toISOString(),
+    };
+
+    return {
+      contract,
+      rawText: combinedRawText,
+      confidence: finalConfidence,
+      elapsedMs: Math.round(performance.now() - t0),
+    };
+  } finally {
+    if (pass1Canvas) {
+      pass1Canvas.width = 0;
+      pass1Canvas.height = 0;
+    }
+    if (pass2Canvas) {
+      pass2Canvas.width = 0;
+      pass2Canvas.height = 0;
+    }
+    activeProgressCb = null;
+    if (cachedWorkerPromise) {
+      scheduleIdleTerminate();
+    }
   }
+}
 
-  onProgress?.({ stage: 'parsing', percent: 100, message: 'Done' });
-
-  const contract: CargoContract = {
-    id: `ctr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    title: meta.title,
-    contractor: meta.contractor,
-    rewardAuec: meta.rewardAuec,
-    maxContainerScu: meta.maxContainerScu,
-    source: 'ocr',
-    legs,
-    createdAt: new Date().toISOString(),
-  };
-
-  return {
-    contract,
-    rawText: combinedRawText,
-    confidence: finalConfidence,
-    elapsedMs: Math.round(performance.now() - t0),
-  };
+/**
+ * Runs 2-pass client-side OCR on a Star Citizen contract screenshot:
+ * Pass 1: Full screenshot -> Reward, Max Crate SCU, Title, and "PRIMARY OBJECTIVES" bounding box.
+ * Pass 2: Cropped single-column PSM-6 pass on the PRIMARY OBJECTIVES panel for crisp wrapped lines.
+ * Serialized through a promise queue mutex so concurrent calls never collide on worker state.
+ */
+export function scanContractScreenshot(
+  imageBlob: Blob,
+  onProgress?: (u: OcrProgressUpdate) => void,
+): Promise<ContractOcrResult> {
+  const next = scanQueue.then(() => runContractOcrScan(imageBlob, onProgress));
+  scanQueue = next.catch(() => {});
+  return next;
 }
 
 function legSignature(leg: CargoLeg): string {

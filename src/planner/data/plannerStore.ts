@@ -19,7 +19,7 @@ export function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function slugify(text: string): string {
+function slugify(text: string): string {
   const base = text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -32,8 +32,13 @@ export function loadPlannerState(): PlannerState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialSeedState();
-    const parsed = JSON.parse(raw) as PlannerState;
-    if (!Array.isArray(parsed.shipTemplates) || !Array.isArray(parsed.events)) {
+    const parsed = JSON.parse(raw) as PlannerState | null;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      !Array.isArray(parsed.shipTemplates) ||
+      !Array.isArray(parsed.events)
+    ) {
       return createInitialSeedState();
     }
     // Backfill verified flag on older templates and auto-ingest any newly added
@@ -69,6 +74,8 @@ export function loadPlannerState(): PlannerState {
     parsed.architectUserIds = Array.isArray(parsed.architectUserIds)
       ? parsed.architectUserIds
       : [];
+    parsed.notifications = Array.isArray(parsed.notifications) ? parsed.notifications : [];
+    parsed.webhookLogs = Array.isArray(parsed.webhookLogs) ? parsed.webhookLogs : [];
     return parsed;
   } catch {
     return createInitialSeedState();
@@ -78,8 +85,8 @@ export function loadPlannerState(): PlannerState {
 export function savePlannerState(state: PlannerState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage quota errors in local sim
+  } catch (err) {
+    console.warn('[plannerStore] Failed to save planner state to localStorage:', err);
   }
 }
 

@@ -43,6 +43,7 @@ interface EventsTabProps {
   webhookLogs: DiscordWebhookLog[];
   myHangarShips?: HangarShipEntry[];
   orgShipCounts?: Record<string, number>;
+  disablePersistLayout?: boolean;
   onOpenCreateEvent: () => void;
   onOpenEditEvent: (event: PlannerEvent) => void;
   onSetAttendance: (eventId: string, status: AttendanceStatus) => void;
@@ -175,6 +176,7 @@ export function EventsTab({
   webhookLogs,
   myHangarShips = [],
   orgShipCounts = {},
+  disablePersistLayout = false,
   onOpenCreateEvent,
   onOpenEditEvent,
   onSetAttendance,
@@ -497,32 +499,34 @@ export function EventsTab({
         </div>
 
         <div data-tour="planner-host-actions" className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={generatingCard}
-            onClick={() => void handleOpenManifestCard()}
-            className="ref-btn-steel font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] uppercase disabled:opacity-50"
-          >
-            <ImageIcon className="h-3.5 w-3.5 text-[#9DA938]" />
-            {generatingCard ? 'Rendering...' : 'Op Card'}
-          </button>
-          <button
-            type="button"
-            onClick={handleCopyInvite}
-            className="ref-btn-steel font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] uppercase"
-          >
-            {copiedLink ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-[#9DA938]" />
-                Invite Link Copied
-              </>
-            ) : (
-              <>
-                <Link2 className="h-3.5 w-3.5 text-[#F2A679]" />
-                Copy Share Link
-              </>
-            )}
-          </button>
+          <div data-tour="planner-share" className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={generatingCard}
+              onClick={() => void handleOpenManifestCard()}
+              className="ref-btn-steel font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] uppercase disabled:opacity-50"
+            >
+              <ImageIcon className="h-3.5 w-3.5 text-[#9DA938]" />
+              {generatingCard ? 'Rendering...' : 'Op Card'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyInvite}
+              className="ref-btn-steel font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] uppercase"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#9DA938]" />
+                  Invite Link Copied
+                </>
+              ) : (
+                <>
+                  <Link2 className="h-3.5 w-3.5 text-[#F2A679]" />
+                  Copy Share Link
+                </>
+              )}
+            </button>
+          </div>
           <button
             type="button"
             onClick={onOpenCreateEvent}
@@ -593,7 +597,7 @@ export function EventsTab({
               )}
 
               {/* Op Roster Summary: Who has signed up for what role */}
-              <div className="border-t border-[#262C36] pt-2.5">
+              <div data-tour="planner-roster" className="border-t border-[#262C36] pt-2.5">
                 <div className="font-mono-tech mb-1.5 flex items-center justify-between text-[9px] font-semibold tracking-[0.1em] text-[#8B929E] uppercase">
                   <span>// OP ROSTER SUMMARY</span>
                   <span className="text-[#9DA938]">{assignedIds.size} ASSIGNED</span>
@@ -811,7 +815,7 @@ export function EventsTab({
           </div>
 
           {/* Attending (Unassigned) Pool */}
-          <div className="ref-panel shrink-0 overflow-hidden">
+          <div data-tour="planner-unassigned" className="ref-panel shrink-0 overflow-hidden">
             <div className="ref-strip-dark">
               <span className="inline-flex items-center gap-1.5">
                 <Users className="h-3 w-3 text-[#C86428]" />
@@ -882,10 +886,12 @@ export function EventsTab({
         {/* VIEWPORT-LOCKED OPEN FLEET FIELD */}
         <div data-tour="planner-field" className="min-h-0 min-w-0 h-full">
         <FleetTableau
+          key={activeEvent.id}
           event={activeEvent}
           shipTemplates={shipTemplates}
           currentUserId={currentUser.id}
           isHostOrAdmin={isHostOrAdmin}
+          disablePersistLayout={disablePersistLayout}
           onClaimOrLeaveSlot={requestClaimOrLeaveSlot}
           onToggleSlotClosed={(shipId, slotId) =>
             onToggleSlotClosed(activeEvent.id, shipId, slotId)

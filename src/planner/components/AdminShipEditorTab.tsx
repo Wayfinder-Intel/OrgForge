@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -65,6 +65,35 @@ export function AdminShipEditorTab({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showSaveToast = useCallback((msg: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setSaveToast(msg);
+    toastTimerRef.current = window.setTimeout(() => {
+      setSaveToast(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (draft === null && shipTemplates.length > 0) {
+      const first = shipTemplates[0];
+      setSelectedId(first.id);
+      setDraft(structuredClone(first));
+      setSelectedPinId(first.pins[0]?.id ?? null);
+    }
+  }, [draft, shipTemplates]);
 
   const pendingShips = shipTemplates.filter((s) => !s.verified);
   const pendingCount = pendingShips.length;
@@ -179,7 +208,7 @@ export function AdminShipEditorTab({
 
   const handleSave = (overrideVerified?: boolean, advanceToNextPending = false) => {
     if (!draft || !draft.name.trim()) return;
-    const pins = draft.pins.length > 0 ? draft.pins : [];
+    const pins = draft.pins.length > 0 ? [...draft.pins] : [];
     if (!pins.some((p) => p.isPilot) && pins[0]) {
       pins[0] = { ...pins[0], isPilot: true };
     }
@@ -196,21 +225,19 @@ export function AdminShipEditorTab({
       const nextPending = shipTemplates.find((s) => !s.verified && s.id !== saved.id);
       if (nextPending) {
         selectShip(nextPending);
-        setSaveToast(`Published "${saved.name}" → Loaded next pending`);
-        setTimeout(() => setSaveToast(null), 2600);
+        showSaveToast(`Published "${saved.name}" → Loaded next pending`);
         return;
       }
     }
 
     setDraft(saved);
-    setSaveToast(
+    showSaveToast(
       overrideVerified === true
         ? `Verified & Published "${saved.name}"`
         : overrideVerified === false
           ? `Moved "${saved.name}" back to Pending`
           : `Saved "${saved.name}" (${pins.length} pins)`,
     );
-    setTimeout(() => setSaveToast(null), 2600);
   };
 
   const handleExportJson = () => {
@@ -225,19 +252,49 @@ export function AdminShipEditorTab({
     URL.revokeObjectURL(url);
   };
 
+  const isValidImportedTemplate = (item: unknown): item is ShipTemplate => {
+    if (!item || typeof item !== 'object') return false;
+    const t = item as Record<string, unknown>;
+    if (typeof t.id !== 'string' || !t.id.trim()) return false;
+    if (typeof t.name !== 'string' || !t.name.trim()) return false;
+    if (!Array.isArray(t.pins)) return false;
+    return t.pins.every((pin) => {
+      if (!pin || typeof pin !== 'object') return false;
+      const p = pin as Record<string, unknown>;
+      return (
+        typeof p.id === 'string' &&
+        typeof p.label === 'string' &&
+        typeof p.x === 'number' &&
+        Number.isFinite(p.x) &&
+        typeof p.y === 'number' &&
+        Number.isFinite(p.y)
+      );
+    });
+  };
+
   const handleImportJson = (file: File) => {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result));
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          onImportShips(parsed as ShipTemplate[]);
-          setSaveToast(`Imported ${parsed.length} ship templates`);
-          setTimeout(() => setSaveToast(null), 2600);
+        const parsed: unknown = JSON.parse(String(reader.result));
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          showSaveToast('Invalid JSON catalog file (expected non-empty array)');
+          return;
         }
+        const validTemplates = parsed.filter(isValidImportedTemplate);
+        if (validTemplates.length === 0) {
+          showSaveToast('No valid ship templates found in JSON file');
+          return;
+        }
+        onImportShips(validTemplates);
+        const skipped = parsed.length - validTemplates.length;
+        showSaveToast(
+          skipped > 0
+            ? `Imported ${validTemplates.length} templates (${skipped} invalid skipped)`
+            : `Imported ${validTemplates.length} ship templates`,
+        );
       } catch {
-        setSaveToast('Invalid JSON catalog file');
-        setTimeout(() => setSaveToast(null), 2600);
+        showSaveToast('Invalid JSON catalog file');
       }
     };
     reader.readAsText(file);

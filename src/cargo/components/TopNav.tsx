@@ -1,15 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
-  BookmarkCheck,
   Building2,
   Check,
   CheckCheck,
-  CheckCircle2,
   ChevronDown,
   Copy,
-  Hammer,
-  Hand,
   LogIn,
   LogOut,
   Plus,
@@ -21,33 +17,9 @@ import {
 import type { OrgSummary, OrgUser, UserNotification } from '../../types/ops';
 import type { StoreBackendMode } from '../../data/wixStore';
 import { APP_VERSION, GITHUB_FEEDBACK_URL } from '../../components/AboutModal';
+import { renderNotifIcon } from '../../components/notifIcon';
 import { SuiteSwitcherDropdown } from '../../suite/SuiteSwitcherDropdown';
-
-function formatRelativeTime(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'Just now';
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
-}
-
-function renderNotifIcon(kind: UserNotification['kind']) {
-  switch (kind) {
-    case 'order_claimed':
-      return <Hand className="h-3.5 w-3.5 text-[#9DA938]" />;
-    case 'order_crafted':
-      return <Hammer className="h-3.5 w-3.5 text-[#F2A679]" />;
-    case 'order_delivered':
-      return <CheckCircle2 className="h-3.5 w-3.5 text-[#DCE67A]" />;
-    case 'wishlist_unlocked':
-      return <BookmarkCheck className="h-3.5 w-3.5 text-[#DCE67A]" />;
-    default:
-      return <Bell className="h-3.5 w-3.5 text-[#8B929E]" />;
-  }
-}
+import { formatRelativeTime } from '../../utils/timeFormat';
 
 interface CargoTopNavProps {
   user: OrgUser | null;

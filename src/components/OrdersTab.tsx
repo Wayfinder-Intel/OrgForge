@@ -13,7 +13,6 @@ import {
 import type {
   BlueprintCategoryGroup,
   BlueprintItem,
-  CraftingOrder,
   CreateOrderInput,
   CreateWishlistInput,
   MinerProfile,
@@ -27,17 +26,12 @@ import { formatBlueprintMeta } from '../utils/blueprintCopy';
 interface OrdersTabProps {
   catalog: BlueprintItem[];
   miners: MinerProfile[];
-  orders: CraftingOrder[];
   wishlist: WishlistEntry[];
   currentUsername: string;
-  currentUserDiscordId?: string;
   crafterScores?: Record<string, number>;
   hasActiveOrg?: boolean;
   onOpenOrgModal?: () => void;
-  onRegisterUsername: (username: string) => Promise<void>;
   onCreateOrder: (input: CreateOrderInput) => Promise<void>;
-  onDeleteOrder: (orderId: string) => Promise<void>;
-  onConfirmDelivery?: (orderId: string, thumbsUp: boolean) => Promise<void>;
   onAddWishlist: (input: CreateWishlistInput) => Promise<void>;
   onGoToWishlistTab: () => void;
 }
@@ -122,6 +116,11 @@ export function OrdersTab({
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
 
+  const catalogById = useMemo(
+    () => new Map(catalog.map((item) => [item.id, item])),
+    [catalog],
+  );
+
   const holdersByBlueprint = useMemo(() => {
     const map = new Map<string, MinerProfile[]>();
     for (const item of catalog) {
@@ -136,7 +135,6 @@ export function OrdersTab({
   }, [catalog, miners]);
 
   const recentOrgBlueprints = useMemo(() => {
-    const catalogById = new Map(catalog.map((item) => [item.id, item]));
     // Compute each blueprint's FIRST unlock across the whole org (earliest holder updatedAt)
     // so a second orgmate syncing an already-owned blueprint does not mark it as NEW.
     const firstUnlockByBp = new Map<
@@ -181,7 +179,7 @@ export function OrdersTab({
           a.blueprint.name.localeCompare(b.blueprint.name),
       )
       .slice(0, 6);
-  }, [catalog, miners, holdersByBlueprint]);
+  }, [catalogById, miners, holdersByBlueprint]);
 
   useEffect(() => {
     if (heroIndex >= recentOrgBlueprints.length && recentOrgBlueprints.length > 0) {
@@ -280,7 +278,9 @@ export function OrdersTab({
     return map;
   }, [wishlist]);
 
-  const selectedBlueprint = catalog.find((item) => item.id === selectedBlueprintId) ?? null;
+  const selectedBlueprint = selectedBlueprintId
+    ? catalogById.get(selectedBlueprintId) ?? null
+    : null;
   const selectedHolders = selectedBlueprint
     ? holdersByBlueprint.get(selectedBlueprint.id) ?? []
     : [];
@@ -369,7 +369,10 @@ export function OrdersTab({
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* Left: Craftable Master Blueprint Catalog Browser */}
       <section className="space-y-4 lg:col-span-8">
-        <div className="relative border border-[#525D70]/70 bg-[#17191E]">
+        <div
+          data-tour="prod-orders-catalog"
+          className="relative border border-[#525D70]/70 bg-[#17191E]"
+        >
 
           {/* Unified Top Header matching SETUP & NEW */}
           <div className="px-4 pt-3.5 pb-2">
@@ -787,7 +790,10 @@ export function OrdersTab({
 
       {/* Right: Cohesive SC Production Work-Order Setup Console (modeled on ARC-L2 SETUP) */}
       <aside className="space-y-4 lg:col-span-4">
-        <div className="relative border border-[#9AA2AF]/75 bg-[#15171C] shadow-[0_0_0_1px_rgba(230,232,236,0.08),0_12px_28px_rgba(0,0,0,0.45)]">
+        <div
+          data-tour="prod-orders-setup"
+          className="relative border border-[#9AA2AF]/75 bg-[#15171C] shadow-[0_0_0_1px_rgba(230,232,236,0.08),0_12px_28px_rgba(0,0,0,0.45)]"
+        >
 
           {/* Unified Top Header */}
           <div className="px-4 pt-3.5 pb-2">

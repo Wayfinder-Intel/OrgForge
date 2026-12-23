@@ -5,19 +5,6 @@ export interface FallbackBlueprintCopy {
   recommendedFor: string[];
 }
 
-const CLASS_ABBREV: Record<string, string> = {
-  military: 'Mil',
-  mil: 'Mil',
-  industrial: 'Ind',
-  ind: 'Ind',
-  stealth: 'Stl',
-  stl: 'Stl',
-  civilian: 'Civ',
-  civ: 'Civ',
-  competition: 'Comp',
-  comp: 'Comp',
-};
-
 const CLASS_FULL: Record<string, ComponentClass> = {
   military: 'Military',
   mil: 'Military',
@@ -30,40 +17,6 @@ const CLASS_FULL: Record<string, ComponentClass> = {
   competition: 'Competition',
   comp: 'Competition',
 };
-
-const GRADE_LETTER_MAP: Record<string, string> = {
-  '1': 'A',
-  '2': 'B',
-  '3': 'C',
-  '4': 'D',
-  a: 'A',
-  b: 'B',
-  c: 'C',
-  d: 'D',
-};
-
-export function formatComponentSpec(
-  className: string | undefined,
-  size: string | number | undefined,
-  grade: string | number | undefined,
-): string {
-  const cls = className ? CLASS_ABBREV[className.trim().toLowerCase()] : undefined;
-  const sizeMatch = String(size ?? '').match(/(\d+)/);
-  const sizeNum = sizeMatch ? sizeMatch[1] : undefined;
-  const gradeRaw = String(grade ?? '').trim().replace(/^grade\s+/i, '').toLowerCase();
-  const gradeLetter = GRADE_LETTER_MAP[gradeRaw];
-
-  if (cls && sizeNum && gradeLetter) {
-    return `${cls}/${sizeNum}/${gradeLetter}`;
-  }
-  if (sizeNum && gradeLetter) {
-    return `S${sizeNum}/${gradeLetter}`;
-  }
-  if (sizeNum) {
-    return `S${sizeNum}`;
-  }
-  return '';
-}
 
 /**
  * Formats a blueprint's subtitle cleanly in Star Citizen player notation:

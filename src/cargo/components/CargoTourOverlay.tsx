@@ -1,90 +1,96 @@
-import { useState } from 'react';
-import {
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Clipboard,
-  Compass,
-  Navigation,
-  Route,
-  Ship,
-  X,
-} from 'lucide-react';
-import { TourSpotlightBackdrop } from '../../components/TourSpotlightBackdrop';
+import { Clipboard, Navigation, Play, Route, Ship, SlidersHorizontal } from 'lucide-react';
+import { GuidedTourOverlay, type GuidedTourStep } from '../../components/GuidedTourOverlay';
 
-interface CargoTourStep {
-  idx: string;
-  tag: string;
-  targetSelector: string;
-  title: string;
-  subtitle: string;
-  summary: string;
-  bullets: string[];
-  accent: 'olive' | 'orange';
-  icon: typeof Ship;
-}
-
-export const CARGO_TOUR_STEPS: CargoTourStep[] = [
+export const CARGO_TOUR_STEPS: GuidedTourStep[] = [
   {
     idx: '01',
-    tag: 'STEP 01 // PICK HULL',
+    tag: 'PICK HULL',
     targetSelector: '[data-tour="cargo-ship"]',
-    title: 'Choose Your Ship (No Sign-In Needed)',
-    subtitle: 'ALL SHIPS · CUSTOM SCU · OPTIONAL MY HANGAR',
+    secondarySelector: '[data-tour="cargo-telemetry"]',
+    title: 'Pick Your Ship & Start Point',
+    subtitle: 'ALL SHIPS · CUSTOM SCU · OPTIONAL HANGAR',
     summary:
-      'Cargo Route Planner works immediately without signing in. Pick any hauler in All Ships, enter Custom SCU, or optionally sign in with Discord to pull ships from your OrgForge Hangar.',
+      'Works right away without signing in. Choose a hull in All Ships, enter Custom SCU, or sign in to pull ships from your Hangar.',
     bullets: [
-      'Live telemetry watches Peak Hold SCU, Max Crate Fit, and Orbital-Only hulls (e.g. Hull C cannot land at surface outposts).',
-      'Optionally pick a Starting Location so your first leg and deadhead transit are plotted from where you are parked.',
+      'Optionally set a Starting Location so your first leg routes from where you are parked.',
+      'Watch Peak Hold Load and Max Crate Fit up top—warnings flag hold overflows or orbital-only ships.',
     ],
     accent: 'olive',
     icon: Ship,
   },
   {
     idx: '02',
-    tag: 'STEP 02 // INGEST CONTRACTS',
+    tag: 'PASTE CONTRACTS',
     targetSelector: '[data-tour="cargo-ingest"]',
-    title: 'Paste Screenshots with Ctrl+V',
-    subtitle: '100% LOCAL BROWSER OCR · AUTO-MERGE SCROLLED SNIPS',
+    title: 'Paste Contract Screenshots',
+    subtitle: 'PRINTSCREEN OR WIN+SHIFT+S · CTRL+V ANYWHERE',
     summary:
-      'Press PrintScreen (full screen) or Win+Shift+S (snip) on any Star Citizen hauling, Covalex delivery, courier, or package recovery contract, then press Ctrl+V anywhere on this page. Screenshots never leave your PC.',
+      'Take a screenshot of any Star Citizen hauling or courier contract and press Ctrl+V anywhere on the page. OCR runs 100% locally in your browser.',
     bullets: [
-      'Reads pickups, drop-offs, SCU volumes (including .25 & 0.125 SCU hand-carry packages), rewards, and max container sizes.',
-      'Long scrolling contract? Just scroll down and paste a second snip—overlapping legs merge automatically without doubling the payout.',
-      'You can also drag-and-drop or browse image files in Panel 02.',
+      'Reads pickups, drop-offs, SCU counts, payouts, and max container size automatically.',
+      'Long contract? Scroll down and paste a second snip—overlapping legs merge without doubling the payout.',
     ],
     accent: 'orange',
     icon: Clipboard,
   },
   {
     idx: '03',
-    tag: 'STEP 03 // INSPECT MAPS & CULL',
-    targetSelector: '[data-tour="cargo-maps"], [data-tour="cargo-pool"]',
-    title: 'Read Color Halos, Deadhead Legs & Clusters',
-    subtitle: 'ZOOM & PAN · HOVER SYNC · OPTIMIZE / NO MIX',
+    tag: 'SHAPE YOUR RUN',
+    targetSelector: '[data-tour="cargo-pool"]',
+    title: 'Toggle Contracts or Auto-Optimize',
+    subtitle: 'CONTRACT POOL · OPTIMIZE · NO MIX',
     summary:
-      'Every visited star system gets its own interactive starmap. Toggle contracts on/off in Panel 03 to shape your run before committing.',
+      'Check or uncheck contracts in your pool to build a clean run, or click any row to inspect and fix a location.',
     bullets: [
-      'Outer halos match each contract’s color on the left and split into halves/thirds/quarters on shared hubs. Hover a contract or a map dot to cross-highlight both sides.',
-      'Solid olive lines mean cargo is onboard; dotted grey lines mean an empty zero-profit deadhead leg—easy to spot and cull.',
-      'Scroll to zoom & drag to pan any map. Click a 2× / 3× planet cluster to zoom in and fan out surface stops into a neat planet bubble.',
-      'Use Optimize to prune far-flung detours, or No Mix to guarantee duplicate commodities (like two Hydrogen jobs) are never in your hold at the same time.',
+      'Click Optimize to automatically drop far-flung detours and fit your active ship.',
+      'Click No Mix to avoid carrying duplicate commodities for two contracts at the same time.',
     ],
     accent: 'olive',
-    icon: Route,
+    icon: SlidersHorizontal,
   },
   {
     idx: '04',
-    tag: 'STEP 04 // FLY THE RUN',
-    targetSelector: '[data-tour="cargo-flight-plan"]',
-    title: 'Hit SET ROUTE & GO to Track Progress',
-    subtitle: 'TICK OFF ON MAP OR LIST · LIVE CASH EARNED',
+    tag: 'READ STARMAP',
+    targetSelector: '[data-tour="cargo-maps"]',
+    title: 'Inspect Your Route on the Starmap',
+    subtitle: 'LOADED VS DEADHEAD · HOVER SYNC · ZOOM & PAN',
     summary:
-      'Once your route looks clean, click SET ROUTE & GO to lock in your interactive Flight Plan checklist.',
+      'Each visited star system renders an interactive map so you can spot empty detours before launching.',
     bullets: [
-      'Tick off completed stops in the Flight Plan OR by clicking stop dots directly on the starmaps.',
-      'Completed contracts automatically grey out in Panel 03 while your Cash Earned counter ticks up live.',
-      'Watch for ▲ COLLECT (hand-carry package, not freight elevator) and ⚠ Keep Separate (duplicate commodity carried for 2+ contracts at once).',
+      'Solid olive lines = loaded cargo leg; dotted grey lines = empty deadhead jump.',
+      'Hover any contract or stop dot to highlight both sides—color halos match each contract.',
+      'Scroll to zoom, drag to pan, and click 2× / 3× planet clusters to fan out surface stops.',
+    ],
+    accent: 'orange',
+    icon: Route,
+  },
+  {
+    idx: '05',
+    tag: 'LOCK ROUTE',
+    targetSelector: '[data-tour="cargo-set-route"]',
+    title: 'Hit SET ROUTE & GO',
+    subtitle: 'LOCK IN YOUR CHECKLIST',
+    summary:
+      'Once your contracts and starmap look right, click SET ROUTE & GO to lock the run and open your interactive Flight Plan.',
+    bullets: [
+      'Turns the payout card into a live Cash Earned counter for your active run.',
+      'Need to tweak contracts mid-prep? Click Locked · Edit anytime to unlock.',
+    ],
+    accent: 'olive',
+    icon: Play,
+  },
+  {
+    idx: '06',
+    tag: 'FLY & CHECK OFF',
+    targetSelector: '[data-tour="cargo-flight-plan"]',
+    secondarySelector: '[data-tour="cargo-telemetry"]',
+    title: 'Tick Off Stops as You Fly',
+    subtitle: 'FLIGHT PLAN · MAP CLICK · LIVE CASH EARNED',
+    summary:
+      'Follow the ordered stops from top to bottom—each stop lists exactly what to load, collect, or drop off.',
+    bullets: [
+      'Click a stop number here—or its dot on the starmap—to check it off and watch Cash Earned tick up.',
+      'Watch for ▲ COLLECT (hand-carry package) and ⚠ Keep Separate (stack by contract color in your hold).',
     ],
     accent: 'orange',
     icon: Navigation,
@@ -95,139 +101,26 @@ interface CargoTourOverlayProps {
   stepIndex: number;
   onChangeStep: (nextIndex: number) => void;
   onClose: () => void;
+  sampleDataActive?: boolean;
 }
 
 export function CargoTourOverlay({
   stepIndex,
   onChangeStep,
   onClose,
+  sampleDataActive = false,
 }: CargoTourOverlayProps) {
-  const [cardAnchor, setCardAnchor] = useState<'top' | 'bottom'>('bottom');
-  const step = CARGO_TOUR_STEPS[stepIndex] ?? CARGO_TOUR_STEPS[0];
-  const Icon = step.icon;
-  const isFirst = stepIndex === 0;
-  const isLast = stepIndex === CARGO_TOUR_STEPS.length - 1;
-
   return (
-    <>
-      <TourSpotlightBackdrop
-        targetSelector={step.targetSelector}
-        accent={step.accent}
-        onCardAnchorChange={setCardAnchor}
-        onClose={onClose}
-        onPrev={!isFirst ? () => onChangeStep(stepIndex - 1) : undefined}
-        onNext={!isLast ? () => onChangeStep(stepIndex + 1) : undefined}
-      />
-      <div
-        role="dialog"
-        aria-label={`Cargo Tour Step ${step.idx}`}
-        className={`fixed inset-x-3 z-50 mx-auto max-w-2xl transition-all duration-200 ${
-          cardAnchor === 'top' ? 'top-20' : 'bottom-4'
-        }`}
-      >
-      <div className="relative border border-[#B5C244]/85 bg-[#14161B]/98 shadow-[0_0_0_1px_rgba(157,169,56,0.22),0_18px_48px_rgba(0,0,0,0.75)] backdrop-blur-md">
-
-        <div className="ref-strip">
-          <div className="flex items-center gap-2">
-            <Compass className="h-3.5 w-3.5 text-[#DCE67A]" />
-            <span>
-              // CARGO TOUR · STEP {step.idx} / 0{CARGO_TOUR_STEPS.length} · {step.tag}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close tour"
-            className="text-[#B8C0CC] transition hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div
-          className={`${step.accent === 'orange' ? 'ref-hatch-orange' : 'ref-hatch-olive'} h-1 w-full opacity-85`}
-        />
-
-        <div className="space-y-3 p-4 sm:p-5">
-          <div className="flex items-start gap-3">
-            <div
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border ${
-                step.accent === 'orange'
-                  ? 'border-[#C86428]/60 bg-[#C86428]/15 text-[#F2A679]'
-                  : 'border-[#9DA938]/60 bg-[#9DA938]/15 text-[#DCE67A]'
-              }`}
-            >
-              <Icon className="h-4.5 w-4.5" />
-            </div>
-            <div>
-              <h3 className="font-display text-base font-bold tracking-wider text-[#ECEEF2] uppercase">
-                {step.title}
-              </h3>
-              <div className="font-mono-tech text-[10px] tracking-wider text-[#8B929E] uppercase">
-                {step.subtitle}
-              </div>
-            </div>
-          </div>
-
-          <p className="text-xs leading-relaxed text-[#D2DCE8]">{step.summary}</p>
-
-          <ul className="space-y-1.5 text-xs text-[#B8C0CC]">
-            {step.bullets.map((b) => (
-              <li key={b} className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9DA938]" />
-                <span>{b}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="flex items-center justify-between gap-2 border-t border-[#252B36] pt-3">
-            <div className="flex items-center gap-1.5">
-              {CARGO_TOUR_STEPS.map((s, i) => (
-                <button
-                  key={s.idx}
-                  type="button"
-                  onClick={() => onChangeStep(i)}
-                  aria-label={`Go to step ${i + 1}`}
-                  className={`h-1.5 rounded-[1px] transition-all ${
-                    i === stepIndex ? 'w-6 bg-[#9DA938]' : 'w-2 bg-[#333B49] hover:bg-[#5A6577]'
-                  }`}
-                />
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isFirst}
-                onClick={() => onChangeStep(Math.max(0, stepIndex - 1))}
-                className="ref-btn-steel font-display inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] uppercase disabled:opacity-35"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                Back
-              </button>
-              {isLast ? (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="ref-btn-olive font-display inline-flex items-center gap-1 px-3.5 py-1.5 text-[11px] uppercase"
-                >
-                  Done
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onChangeStep(Math.min(CARGO_TOUR_STEPS.length - 1, stepIndex + 1))}
-                  className="ref-btn-olive font-display inline-flex items-center gap-1 px-3.5 py-1.5 text-[11px] uppercase"
-                >
-                  Next
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    </>
+    <GuidedTourOverlay
+      tourLabel="CARGO TOUR"
+      ariaLabelPrefix="Cargo Tour"
+      steps={CARGO_TOUR_STEPS}
+      stepIndex={stepIndex}
+      onChangeStep={onChangeStep}
+      onClose={onClose}
+      sampleDataActive={sampleDataActive}
+      showAccentHatch
+      finishLabel="Done"
+    />
   );
 }

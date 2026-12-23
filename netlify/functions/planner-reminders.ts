@@ -1,14 +1,15 @@
 import type { EventAttendee, EventShip } from '../../src/planner/types/planner';
 import {
+  COLLECTIONS,
   formatDiscordUserMention,
   getWixServerClient,
   parseJsonArray,
   queryAll,
   sendOrgDiscordWebhook,
+  type WixDocument,
 } from './_lib/wixServer';
 
-const PLANNER_EVENTS_COLLECTION =
-  process.env.WIX_COLLECTION_PLANNER_EVENTS || 'PlannerEvents';
+const PLANNER_EVENTS_COLLECTION = COLLECTIONS.plannerEvents;
 
 /**
  * Netlify Scheduled Function — runs every 5 minutes in production.
@@ -20,10 +21,33 @@ export const config = {
   schedule: '*/5 * * * *',
 };
 
+async function queryPendingReminderEvents(
+  wixClient: ReturnType<typeof getWixServerClient>,
+): Promise<WixDocument[]> {
+  const query = wixClient.items.query(PLANNER_EVENTS_COLLECTION);
+  if (typeof (query as { ne?: unknown }).ne === 'function') {
+    let page = await query.ne('reminder15Sent', true).limit(1000).find();
+    const all = [...(page.items as WixDocument[])];
+    let safety = 0;
+    while (page.hasNext() && safety < 20) {
+      page = await page.next();
+      all.push(...(page.items as WixDocument[]));
+      safety += 1;
+    }
+    if (page.hasNext()) {
+      console.warn(
+        `[planner-reminders] queryPendingReminderEvents hit pagination cap (20 pages); results may be truncated (loaded ${all.length} items).`,
+      );
+    }
+    return all;
+  }
+  return queryAll(wixClient, PLANNER_EVENTS_COLLECTION);
+}
+
 export default async function handler(): Promise<Response> {
   try {
     const wixClient = getWixServerClient();
-    const eventDocs = await queryAll(wixClient, PLANNER_EVENTS_COLLECTION);
+    const eventDocs = await queryPendingReminderEvents(wixClient);
 
     const nowMs = Date.now();
     const minWindowMs = -2 * 60_000; // 2-minute grace window if cron ticked slightly late
@@ -55,6 +79,7 @@ export default async function handler(): Promise<Response> {
       // Mark sent first to guarantee idempotency across overlapping runs
       await wixClient.items.update(PLANNER_EVENTS_COLLECTION, {
         ...doc,
+        _id: doc._id,
         reminder15Sent: true,
         reminder15SentAt: new Date(nowMs).toISOString(),
       });
@@ -118,9 +143,9 @@ export default async function handler(): Promise<Response> {
     });
   } catch (err) {
     console.error('[planner-reminders] Error:', err);
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Reminder check failed' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } },
-    );
+    return new Response(JSON.stringify({ error: 'Reminder check failed.' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 }

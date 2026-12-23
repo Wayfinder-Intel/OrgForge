@@ -4,8 +4,10 @@ import {
   buildCookieHeader,
   getAdminDiscordIds,
   getRequestOrigin,
+  isSecureOrigin,
   jsonResponse,
   parseCookies,
+  sanitizeReturnTo,
   signSessionToken,
 } from './_lib/session';
 import {
@@ -43,10 +45,8 @@ export default async function handler(req: Request): Promise<Response> {
   const clientId = (process.env.DISCORD_CLIENT_ID || '').trim();
   const clientSecret = (process.env.DISCORD_CLIENT_SECRET || '').trim();
   if (!clientId || !clientSecret) {
-    return jsonResponse(
-      { error: 'DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET are not configured.' },
-      500,
-    );
+    console.error('[auth-callback] DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET are not configured.');
+    return jsonResponse({ error: 'Authentication service is not configured.' }, 500);
   }
 
   const origin = getRequestOrigin(req);
@@ -66,8 +66,9 @@ export default async function handler(req: Request): Promise<Response> {
     });
 
     if (!tokenRes.ok) {
-      const detail = await tokenRes.text();
-      return jsonResponse({ error: `Discord token exchange failed: ${detail}` }, 502);
+      const detail = await tokenRes.text().catch(() => '');
+      console.error('[auth-callback] Discord token exchange failed:', tokenRes.status, detail);
+      return jsonResponse({ error: 'Discord authentication failed. Please try again.' }, 502);
     }
 
     const tokenData = (await tokenRes.json()) as DiscordTokenResponse;
@@ -76,6 +77,7 @@ export default async function handler(req: Request): Promise<Response> {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
     });
     if (!userRes.ok) {
+      console.error('[auth-callback] Failed to fetch Discord user profile:', userRes.status);
       return jsonResponse({ error: 'Failed to fetch Discord user profile.' }, 502);
     }
 
@@ -112,7 +114,7 @@ export default async function handler(req: Request): Promise<Response> {
       }
     }
 
-    const isHttps = origin.startsWith('https://');
+    const isHttps = isSecureOrigin(origin);
     const pendingInvite = (cookies['orgforge_pending_invite'] || '').trim();
     let joinedOrgName = '';
 
@@ -131,7 +133,8 @@ export default async function handler(req: Request): Promise<Response> {
             : [...currentOrgIds, matchedOrgId];
           await wixClient.items.update(COLLECTIONS.users, {
             ...userDoc,
-            orgIds: JSON.stringify(nextOrgIds),
+            _id: userDoc._id,
+            orgIds: nextOrgIds,
             activeOrgId: matchedOrgId,
           });
           joinedOrgName = String(matchedOrg.name ?? matchedOrg.title ?? 'your org');
@@ -148,17 +151,22 @@ export default async function handler(req: Request): Promise<Response> {
     });
 
     const rawReturnTo = (cookies['orgforge_return_to'] || '').trim();
-    const safeReturnTo =
-      rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : '/';
+    const safeReturnTo = sanitizeReturnTo(rawReturnTo, origin, '/');
     const redirectBase = new URL(safeReturnTo, origin);
+    const expectedOrigin = new URL(origin).origin;
+    const safeFinalUrl =
+      redirectBase.origin === expectedOrigin && !redirectBase.pathname.startsWith('//')
+        ? redirectBase
+        : new URL('/', origin);
+
     if (joinedOrgName) {
-      redirectBase.searchParams.set('joinedOrg', joinedOrgName);
+      safeFinalUrl.searchParams.set('joinedOrg', joinedOrgName);
     } else if (pendingInvite) {
-      redirectBase.searchParams.set('invite', pendingInvite);
+      safeFinalUrl.searchParams.set('invite', pendingInvite);
     }
 
     const headers = new Headers();
-    headers.set('Location', redirectBase.pathname + redirectBase.search + redirectBase.hash);
+    headers.set('Location', safeFinalUrl.pathname + safeFinalUrl.search + safeFinalUrl.hash);
     headers.append(
       'Set-Cookie',
       buildCookieHeader(SESSION_COOKIE_NAME, sessionToken, {
@@ -185,9 +193,7 @@ export default async function handler(req: Request): Promise<Response> {
 
     return new Response(null, { status: 302, headers });
   } catch (err) {
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Discord login failed.' },
-      500,
-    );
+    console.error('[auth-callback] Error:', err);
+    return jsonResponse({ error: 'Discord login failed.' }, 500);
   }
 }

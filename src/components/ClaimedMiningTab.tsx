@@ -78,6 +78,7 @@ interface ClaimedMiningTabProps {
   onClearStockpile: () => void;
   onGoToLogbook: () => void;
   onNavigate?: (path: string) => void;
+  isPreview?: boolean;
 }
 
 type BillScope = 'all-claimed' | 'selected-crafter' | 'entire-queue';
@@ -95,6 +96,7 @@ export function ClaimedMiningTab({
   onClearStockpile,
   onGoToLogbook,
   onNavigate,
+  isPreview = false,
 }: ClaimedMiningTabProps) {
   const activeCrafter = useMemo(
     () =>
@@ -128,6 +130,7 @@ export function ClaimedMiningTab({
 
   const [useCscu, setUseCscu] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [craftingPromptOrderId, setCraftingPromptOrderId] = useState<string | null>(null);
   const [pickupInput, setPickupInput] = useState('');
   const [crafterNoteInput, setCrafterNoteInput] = useState('');
@@ -139,7 +142,7 @@ export function ClaimedMiningTab({
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
-      saveHangarKeys(next);
+      if (!isPreview) saveHangarKeys(next);
       return next;
     });
   }
@@ -147,7 +150,7 @@ export function ClaimedMiningTab({
   function clearHangarKeys() {
     const empty = new Set<string>();
     setHangarKeys(empty);
-    saveHangarKeys(empty);
+    if (!isPreview) saveHangarKeys(empty);
   }
 
   const claimedOrders = useMemo(() => {
@@ -243,6 +246,7 @@ export function ClaimedMiningTab({
     meta?: { pickupLocation?: string; crafterNote?: string },
   ) {
     setBusyOrderId(orderId);
+    setActionError(null);
     try {
       await onUpdateOrderStatus(orderId, status, undefined, meta);
       if (craftingPromptOrderId === orderId) {
@@ -250,6 +254,8 @@ export function ClaimedMiningTab({
         setPickupInput('');
         setCrafterNoteInput('');
       }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update order status.');
     } finally {
       setBusyOrderId(null);
     }
@@ -257,8 +263,11 @@ export function ClaimedMiningTab({
 
   async function handleUnclaim(orderId: string) {
     setBusyOrderId(orderId);
+    setActionError(null);
     try {
       await onUnclaimOrder(orderId);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to release order.');
     } finally {
       setBusyOrderId(null);
     }
@@ -590,7 +599,10 @@ export function ClaimedMiningTab({
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
       {/* Left: Active Refinery Work Orders by Crafter */}
       <section className="space-y-4 xl:col-span-7">
-        <div className="relative border border-[#525D70]/70 bg-[#17191E]">
+        <div
+          data-tour="prod-claimed-orders"
+          className="relative border border-[#525D70]/70 bg-[#17191E]"
+        >
           <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
             <div className="ref-hatch-orange h-3.5 flex-1" />
             <span className="font-display text-lg font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">
@@ -649,6 +661,18 @@ export function ClaimedMiningTab({
 
           {/* Seamless Crafter Work Orders Body */}
           <div>
+        {actionError && (
+          <div className="mx-3.5 mt-3 flex items-center justify-between gap-2 rounded-[2px] border border-[#963830] bg-[#963830]/15 px-3 py-2 text-xs text-[#FFD5D1]">
+            <span>{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="font-mono-tech text-[10px] underline uppercase hover:text-white"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {groupedByCrafter.length === 0 ? (
           <div className="p-8 text-center">
             <p className="font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
@@ -898,7 +922,10 @@ export function ClaimedMiningTab({
 
       {/* Right: SC Refinery Materials Yield Manifest */}
       <section className="xl:col-span-5">
-        <div className="relative border border-[#525D70]/70 bg-[#17191E]">
+        <div
+          data-tour="prod-claimed-materials"
+          className="relative border border-[#525D70]/70 bg-[#17191E]"
+        >
           <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
             <div className="ref-hatch-olive h-3.5 flex-1" />
             <span className="font-display text-lg font-medium tracking-[0.12em] text-[#E6E8EC] uppercase">

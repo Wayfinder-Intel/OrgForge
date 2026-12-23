@@ -1,38 +1,13 @@
+import {
+  canvasToBlob,
+  copyPngBlobToClipboard,
+  downloadPngBlob,
+  loadImage,
+  wrapText,
+} from '../../utils/canvasHelpers';
 import type { EventShip, PlannerEvent, ShipTemplate } from '../types/planner';
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
-
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines = 3,
-): string[] {
-  const words = text.trim().split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-
-  for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width <= maxWidth) {
-      current = test;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-      if (lines.length === maxLines - 1) break;
-    }
-  }
-  if (current) lines.push(current);
-  return lines.slice(0, maxLines);
-}
+export { copyPngBlobToClipboard, downloadPngBlob };
 
 /**
  * Orders ships so every carrier is immediately followed by its embarked ships
@@ -272,7 +247,7 @@ export async function generateOpManifestPng(
   if (event.description) {
     ctx.fillStyle = '#B0B8C5';
     ctx.font = '400 14px "Inter", sans-serif';
-    const descLines = wrapText(ctx, event.description, W - pad * 2, 2);
+    const descLines = wrapText(ctx, event.description, W - pad * 2, 2, false);
     for (const line of descLines) {
       ctx.fillText(line, pad, y);
       y += 20;
@@ -444,29 +419,5 @@ export async function generateOpManifestPng(
   ctx.fillText('ORGFORGE // OPS PLANNER', W - pad, H - 23);
   ctx.textAlign = 'left';
 
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error('Failed to generate Op Manifest PNG'));
-    }, 'image/png');
-  });
-}
-
-export async function copyPngBlobToClipboard(blob: Blob): Promise<boolean> {
-  try {
-    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function downloadPngBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  return canvasToBlob(canvas, 'Failed to generate Op Manifest PNG');
 }

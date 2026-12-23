@@ -159,7 +159,7 @@ const SEED_HANGARS: LocalHangarRecord[] = [
   },
 ];
 
-export function uidHangar(prefix = 'hng'): string {
+function uidHangar(prefix = 'hng'): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
@@ -167,10 +167,10 @@ function readLocalHangars(): LocalHangarRecord[] {
   try {
     const raw = window.localStorage.getItem(LOCAL_HANGARS_KEY);
     if (!raw) {
-      window.localStorage.setItem(LOCAL_HANGARS_KEY, JSON.stringify(SEED_HANGARS));
+      writeLocalHangars(SEED_HANGARS);
       return structuredClone(SEED_HANGARS);
     }
-    const parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as LocalHangarRecord[]) : structuredClone(SEED_HANGARS);
   } catch {
     return structuredClone(SEED_HANGARS);
@@ -180,17 +180,18 @@ function readLocalHangars(): LocalHangarRecord[] {
 function writeLocalHangars(records: LocalHangarRecord[]): void {
   try {
     window.localStorage.setItem(LOCAL_HANGARS_KEY, JSON.stringify(records));
-  } catch {
-    // Ignore storage quota errors
+  } catch (err) {
+    console.warn('[hangarStore] Failed to persist hangars to localStorage:', err);
   }
 }
 
 function readLocalOrgMemberIds(orgId: string): Set<string> {
   try {
     const raw = window.localStorage.getItem('orgforge_users_v2');
-    const users = raw ? (JSON.parse(raw) as typeof SEED_USERS) : SEED_USERS;
+    const parsed: unknown = raw ? JSON.parse(raw) : SEED_USERS;
+    const users = Array.isArray(parsed) ? (parsed as typeof SEED_USERS) : SEED_USERS;
     return new Set(
-      users.filter((u) => !u.banned && u.orgIds.includes(orgId)).map((u) => u.discordId),
+      users.filter((u) => !u.banned && Array.isArray(u.orgIds) && u.orgIds.includes(orgId)).map((u) => u.discordId),
     );
   } catch {
     return new Set(SEED_USERS.filter((u) => u.orgIds.includes(orgId)).map((u) => u.discordId));
@@ -200,10 +201,11 @@ function readLocalOrgMemberIds(orgId: string): Set<string> {
 export async function getHangarBootstrap(
   orgId: string,
   currentUser?: { discordId: string; username: string; avatarUrl?: string } | null,
+  signal?: AbortSignal,
 ): Promise<HangarBootstrapData> {
   if (isNetlifyApiMode()) {
     const url = orgId ? `/api/hangar?orgId=${encodeURIComponent(orgId)}` : '/api/hangar';
-    const res = await fetch(url, { credentials: 'include' });
+    const res = await fetch(url, { credentials: 'include', signal });
     if (!res.ok) {
       const err = (await res.json().catch(() => ({}))) as { error?: string };
       throw new Error(err.error || `Failed to load Hangar (${res.status})`);

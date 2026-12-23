@@ -165,6 +165,8 @@ export function FleetMassView({ title, items, emptyMessage }: FleetMassViewProps
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [showLabels, setShowLabels] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const transformRef = useRef({ zoom, pan });
+  transformRef.current = { zoom, pan };
 
   const layout = useMemo(() => computeConcentricFleetLayout(items), [items]);
 
@@ -203,22 +205,30 @@ export function FleetMassView({ title, items, emptyMessage }: FleetMassViewProps
     fitFleet(viewport.width, viewport.height);
   }, [fitFleet, viewport.width, viewport.height]);
 
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.14 : 0.88;
-    const nextZoom = Math.max(0.2, Math.min(5.0, zoom * factor));
-    const ratio = nextZoom / zoom;
-    setPan({
-      x: mx - (mx - pan.x) * ratio,
-      y: my - (my - pan.y) * ratio,
-    });
-    setZoom(nextZoom);
-  };
+
+    const handleNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = el.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const { zoom: oldZoom, pan: oldPan } = transformRef.current;
+      const factor = e.deltaY < 0 ? 1.14 : 0.88;
+      const nextZoom = Math.max(0.2, Math.min(5.0, oldZoom * factor));
+      const ratio = nextZoom / oldZoom;
+      setPan({
+        x: mx - (mx - oldPan.x) * ratio,
+        y: my - (my - oldPan.y) * ratio,
+      });
+      setZoom(nextZoom);
+    };
+
+    el.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleNativeWheel);
+  }, []);
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -314,7 +324,6 @@ export function FleetMassView({ title, items, emptyMessage }: FleetMassViewProps
       {/* Interactive Holotable Canvas */}
       <div
         ref={containerRef}
-        onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -380,6 +389,8 @@ export function FleetMassView({ title, items, emptyMessage }: FleetMassViewProps
                   src={item.template.wireframeUrl}
                   alt={item.template.name}
                   draggable={false}
+                  loading="lazy"
+                  decoding="async"
                   className={`h-full w-full object-contain transition duration-150 ${
                     isActive
                       ? 'opacity-100 drop-shadow-[0_0_12px_rgba(220,230,122,0.7)]'
@@ -431,6 +442,8 @@ export function FleetMassView({ title, items, emptyMessage }: FleetMassViewProps
               <img
                 src={activeShip.template.wireframeUrl}
                 alt={activeShip.template.name}
+                loading="lazy"
+                decoding="async"
                 className="h-10 w-14 shrink-0 object-contain"
               />
               <div>

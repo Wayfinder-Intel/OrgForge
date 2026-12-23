@@ -6,6 +6,7 @@ import type {
 } from '../../src/types/ops';
 import { buildAdminEvents } from '../../src/utils/adminEvents';
 import {
+  MAX_ORG_PASSWORD_LENGTH,
   hashOrgPassword,
   isAdminDiscordId,
   jsonResponse,
@@ -22,7 +23,9 @@ import {
   mapOrgUser,
   mapWishlist,
   queryAll,
+  queryByField,
   reconcileOrphanedOrgOrders,
+  type WixDocument,
 } from './_lib/wixServer';
 
 interface AdminPostBody {
@@ -59,7 +62,7 @@ async function buildAdminOverview(
   ]);
 
   const rawUsers = userDocs.map(mapOrgUser);
-  const rawOrgs = orgDocs.map(mapOrgSummary);
+  const rawOrgs = orgDocs.map((doc) => mapOrgSummary(doc));
   const orders = orderDocs.map(mapOrder);
   const wishlist = wishlistDocs.map(mapWishlist);
   const miners = minerDocs.map(mapMiner);
@@ -73,9 +76,10 @@ async function buildAdminOverview(
         m.discordId,
         Math.max(bpCountByDiscord.get(m.discordId) ?? 0, m.blueprintIds.length),
       );
+    } else {
+      const key = m.name.trim().toLowerCase();
+      bpCountByName.set(key, Math.max(bpCountByName.get(key) ?? 0, m.blueprintIds.length));
     }
-    const key = m.name.trim().toLowerCase();
-    bpCountByName.set(key, Math.max(bpCountByName.get(key) ?? 0, m.blueprintIds.length));
   }
 
   const usernameByDiscord = new Map<string, string>();
@@ -187,7 +191,7 @@ export default async function handler(req: Request): Promise<Response> {
       }
 
       const ban = body.action === 'banUsers';
-      const reason = (body.reason || '').trim();
+      const reason = (body.reason || '').trim().slice(0, 300);
       const userDocs = await queryAll(wixClient, COLLECTIONS.users);
       const idSet = new Set(ids);
       let updatedCount = 0;
@@ -258,12 +262,8 @@ export default async function handler(req: Request): Promise<Response> {
       }
 
       const [userDoc, orgDoc] = await Promise.all([
-        wixClient.items.get(COLLECTIONS.users, userId) as Promise<
-          (Record<string, unknown> & { _id: string }) | null
-        >,
-        wixClient.items.get(COLLECTIONS.orgs, orgId) as Promise<
-          (Record<string, unknown> & { _id: string }) | null
-        >,
+        wixClient.items.get(COLLECTIONS.users, userId) as Promise<WixDocument | null>,
+        wixClient.items.get(COLLECTIONS.orgs, orgId) as Promise<WixDocument | null>,
       ]);
       if (!userDoc) {
         return jsonResponse({ error: 'User not found.' }, 404);
@@ -296,9 +296,10 @@ export default async function handler(req: Request): Promise<Response> {
         return jsonResponse({ error: 'userId and orgId are required.' }, 400);
       }
 
-      const userDoc = (await wixClient.items.get(COLLECTIONS.users, userId)) as
-        | (Record<string, unknown> & { _id: string })
-        | null;
+      const userDoc = (await wixClient.items.get(
+        COLLECTIONS.users,
+        userId,
+      )) as WixDocument | null;
       if (!userDoc) {
         return jsonResponse({ error: 'User not found.' }, 404);
       }
@@ -329,11 +330,12 @@ export default async function handler(req: Request): Promise<Response> {
       // 1. Delete the org record itself
       await wixClient.items.remove(COLLECTIONS.orgs, orgId);
 
-      // 2. Remove orgId from every user's orgIds & activeOrgId
-      const [userDocs, orderDocs, wishlistDocs] = await Promise.all([
+      // 2. Remove orgId from every user's orgIds & activeOrgId, and collect org-scoped records
+      const [userDocs, orderDocs, wishlistDocs, plannerEventDocs] = await Promise.all([
         queryAll(wixClient, COLLECTIONS.users),
-        queryAll(wixClient, COLLECTIONS.orders),
-        queryAll(wixClient, COLLECTIONS.wishlist),
+        queryByField(wixClient, COLLECTIONS.orders, 'orgId', orgId),
+        queryByField(wixClient, COLLECTIONS.wishlist, 'orgId', orgId),
+        queryByField(wixClient, COLLECTIONS.plannerEvents, 'orgId', orgId),
       ]);
 
       for (const doc of userDocs) {
@@ -350,7 +352,7 @@ export default async function handler(req: Request): Promise<Response> {
         });
       }
 
-      // 3. Clean up org-scoped orders and wishlist entries
+      // 3. Clean up org-scoped orders, wishlist entries, and planner events
       for (const order of orderDocs) {
         if (String(order.orgId ?? '') === orgId) {
           await wixClient.items.remove(COLLECTIONS.orders, order._id);
@@ -359,6 +361,11 @@ export default async function handler(req: Request): Promise<Response> {
       for (const entry of wishlistDocs) {
         if (String(entry.orgId ?? '') === orgId) {
           await wixClient.items.remove(COLLECTIONS.wishlist, entry._id);
+        }
+      }
+      for (const evt of plannerEventDocs) {
+        if (String(evt.orgId ?? '') === orgId) {
+          await wixClient.items.remove(COLLECTIONS.plannerEvents, evt._id);
         }
       }
 
@@ -375,10 +382,14 @@ export default async function handler(req: Request): Promise<Response> {
       if (newPassword.length < 4) {
         return jsonResponse({ error: 'New org password must be at least 4 characters.' }, 400);
       }
+      if (newPassword.length > MAX_ORG_PASSWORD_LENGTH) {
+        return jsonResponse(
+          { error: `Org password must be at most ${MAX_ORG_PASSWORD_LENGTH} characters.` },
+          400,
+        );
+      }
 
-      const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as
-        | (Record<string, unknown> & { _id: string })
-        | null;
+      const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as WixDocument | null;
       if (!orgDoc) {
         return jsonResponse({ error: 'Org not found.' }, 404);
       }
@@ -396,8 +407,8 @@ export default async function handler(req: Request): Promise<Response> {
     if (body.action === 'renameOrg') {
       const orgId = (body.orgId || '').trim();
       const newName = (body.newName || '').trim();
-      if (!orgId || newName.length < 2) {
-        return jsonResponse({ error: 'Org name must be at least 2 characters.' }, 400);
+      if (!orgId || newName.length < 2 || newName.length > 80) {
+        return jsonResponse({ error: 'Org name must be between 2 and 80 characters.' }, 400);
       }
 
       const orgDocs = await queryAll(wixClient, COLLECTIONS.orgs);
@@ -406,7 +417,9 @@ export default async function handler(req: Request): Promise<Response> {
         return jsonResponse({ error: 'Org not found.' }, 404);
       }
       const duplicate = orgDocs.find(
-        (o) => o._id !== orgId && String(o.name ?? '').trim().toLowerCase() === newName.toLowerCase(),
+        (o) =>
+          o._id !== orgId &&
+          String(o.name ?? '').trim().toLowerCase() === newName.toLowerCase(),
       );
       if (duplicate) {
         return jsonResponse({ error: `Another org is already named "${newName}".` }, 409);
@@ -459,9 +472,7 @@ export default async function handler(req: Request): Promise<Response> {
 
     return jsonResponse({ error: 'Unsupported admin action.' }, 400);
   } catch (err) {
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Admin request failed.' },
-      500,
-    );
+    console.error('[admin] Error:', err);
+    return jsonResponse({ error: 'Admin request failed.' }, 500);
   }
 }

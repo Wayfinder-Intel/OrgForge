@@ -24,6 +24,16 @@ export function WishlistTab({
   onGoToOrdersTab,
 }: WishlistTabProps) {
   const [viewMode, setViewMode] = useState<WishlistView>('by-blueprint');
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function handleRemoveEntry(entryId: string) {
+    setActionError(null);
+    try {
+      await onRemoveWishlistEntry(entryId);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to remove wishlist entry.');
+    }
+  }
 
   const holdersByBlueprint = useMemo(() => {
     const map = new Map<string, MinerProfile[]>();
@@ -119,7 +129,7 @@ export function WishlistTab({
           </div>
         </div>
 
-        <div className="ref-strip flex-wrap gap-2">
+        <div data-tour="prod-wishlist-controls" className="ref-strip flex-wrap gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <span>// UNOWNED TARGETS ({groupedWishlist.length})</span>
             <div className="inline-flex border border-[#525D70] bg-[#121316]">
@@ -162,7 +172,19 @@ export function WishlistTab({
         </div>
 
         {/* Seamless Wishlist Body */}
-        <div className="p-3.5">
+        <div data-tour="prod-wishlist-list" className="p-3.5">
+      {actionError && (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-[2px] border border-[#963830] bg-[#963830]/15 px-3 py-2 text-xs text-[#FFD5D1]">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="font-mono-tech text-[10px] underline uppercase hover:text-white"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {groupedWishlist.length === 0 ? (
         <div className="p-8 text-center font-mono-tech text-xs tracking-wider text-[#6E7685] uppercase">
           NO SCHEMATICS ON WISHLIST.
@@ -325,7 +347,7 @@ export function WishlistTab({
                           {isMine && (
                             <button
                               type="button"
-                              onClick={() => void onRemoveWishlistEntry(entry.id)}
+                              onClick={() => void handleRemoveEntry(entry.id)}
                               title="Remove your wishlist request"
                               className="shrink-0 text-[#6E7685] hover:text-[#DF857D]"
                             >

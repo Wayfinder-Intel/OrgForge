@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Loader2, LogIn, Shield } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Compass, Loader2, LogIn, Shield } from 'lucide-react';
 import type { AuthSession } from '../types/ops';
 import {
   clearNotifications,
   createOrg,
   getAuthSession,
   getStoreMode,
+  isNetlifyApiMode,
   joinOrg,
   logoutSession,
   markNotificationsRead,
@@ -20,6 +21,11 @@ import { buildOrgOwnershipCounts, getHangarBootstrap } from '../hangar/data/hang
 import type { HangarShipEntry } from '../hangar/types/hangar';
 import type { PlannerEvent, PlannerState, PlannerTab, PlannerUser, ShipTemplate } from './types/planner';
 import { DEMO_USERS } from './data/seedData';
+import {
+  TOUR_SAMPLE_SHIP_TEMPLATES,
+  TOUR_SAMPLE_USER,
+  createTourSampleEvent,
+} from './data/tourSampleData';
 import {
   addCustomTeamSlot,
   addShipToEvent,
@@ -54,7 +60,7 @@ import { getHostOverdueOps } from './utils/opTiming';
 
 const TOUR_SEEN_KEY = 'orgforge_planner_tour_seen_v1';
 const CLEANUP_DISMISSED_KEY = 'orgforge_planner_cleanup_dismissed_v1';
-const USE_LIVE_API = import.meta.env.VITE_USE_NETLIFY_API === 'true';
+const USE_LIVE_API = isNetlifyApiMode();
 
 interface PlannerAppProps {
   onNavigate: (path: string) => void;
@@ -62,6 +68,14 @@ interface PlannerAppProps {
 
 export function PlannerApp({ onNavigate }: PlannerAppProps) {
   const [state, setState] = useState<PlannerState>(() => loadPlannerState());
+  const stateRef = useRef<PlannerState>(state);
+  stateRef.current = state;
+  const mutationEpochRef = useRef(0);
+  const refreshAbortRef = useRef<AbortController | null>(null);
+  const refreshReqIdRef = useRef(0);
+  const eventActionQueuesRef = useRef<Map<string, Promise<Record<string, unknown> | null>>>(
+    new Map(),
+  );
   const [activeTab, setActiveTab] = useState<PlannerTab>('events');
   const [currentUserId, setCurrentUserId] = useState<string>(DEMO_USERS[0].id);
   const [liveUser, setLiveUser] = useState<PlannerUser | null>(null);
@@ -106,6 +120,7 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
     }
   });
   const [tourStepIndex, setTourStepIndex] = useState<number | null>(null);
+  const [tourSampleEvent, setTourSampleEvent] = useState<PlannerEvent | null>(null);
   const [tourSeen, setTourSeen] = useState<boolean>(() => {
     try {
       return localStorage.getItem(TOUR_SEEN_KEY) === 'true';
@@ -127,12 +142,19 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
 
   const refreshLive = useCallback(async (silent = false) => {
     if (!USE_LIVE_API) return;
+    refreshAbortRef.current?.abort();
+    const controller = new AbortController();
+    refreshAbortRef.current = controller;
+    const reqId = ++refreshReqIdRef.current;
+    const epochAtStart = mutationEpochRef.current;
+
     if (!silent) setLoadingLive(true);
     try {
       const params = new URLSearchParams(window.location.search);
       const slug = params.get('event');
       const url = slug ? `/api/planner?event=${encodeURIComponent(slug)}` : '/api/planner';
-      const res = await fetch(url, { credentials: 'include' });
+      const res = await fetch(url, { credentials: 'include', signal: controller.signal });
+      if (controller.signal.aborted || reqId !== refreshReqIdRef.current) return;
       if (res.status === 401) {
         setAuthRequired(true);
         setLiveUser(null);
@@ -149,16 +171,25 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
         events: PlannerEvent[];
         architectUserIds: string[];
       };
+      if (
+        controller.signal.aborted ||
+        reqId !== refreshReqIdRef.current ||
+        mutationEpochRef.current !== epochAtStart
+      ) {
+        return;
+      }
       setAuthRequired(false);
       setApiError(null);
       setLiveUser(data.currentUser);
       setLiveAllUsers(data.allUsers);
-      setState((prev) => ({
-        ...prev,
+      const nextState: PlannerState = {
+        ...stateRef.current,
         shipTemplates: data.shipTemplates,
         events: data.events,
         architectUserIds: data.architectUserIds,
-      }));
+      };
+      stateRef.current = nextState;
+      setState(nextState);
       setSelectedEventId((prevId) => {
         if (slug) {
           const matched = data.events.find((e) => e.slug === slug);
@@ -168,9 +199,15 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
         return data.events[0]?.id ?? '';
       });
     } catch (err) {
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === 'AbortError')
+      ) {
+        return;
+      }
       setApiError(err instanceof Error ? err.message : 'Unable to reach Ops Planner API.');
     } finally {
-      if (!silent) setLoadingLive(false);
+      if (!silent && reqId === refreshReqIdRef.current) setLoadingLive(false);
     }
   }, []);
 
@@ -178,7 +215,10 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
     if (!USE_LIVE_API) return;
     void refreshLive(false);
     const interval = window.setInterval(() => void refreshLive(true), 30_000);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearInterval(interval);
+      refreshAbortRef.current?.abort();
+    };
   }, [refreshLive]);
 
   useEffect(() => {
@@ -211,10 +251,10 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
       setOrgShipCounts({});
       return;
     }
-    let cancelled = false;
-    void getHangarBootstrap(activeOrgForHangar, authSession.user)
+    const controller = new AbortController();
+    void getHangarBootstrap(activeOrgForHangar, authSession.user, controller.signal)
       .then((data) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setMyHangarShips(data.myHangar?.ships ?? []);
         setOrgShipCounts(buildOrgOwnershipCounts(data.orgHangars));
       })
@@ -222,7 +262,7 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
         // Non-critical enhancement for Add Ship picker
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [authSession.user, authSession.memberOrgs]);
 
@@ -269,26 +309,58 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
     await refreshAuth();
   };
 
-  const postPlannerAction = async (payload: Record<string, unknown>) => {
-    if (!USE_LIVE_API) return null;
-    try {
-      const res = await fetch('/api/planner', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(err.error || 'Action failed');
+  const applyLocalState = useCallback((nextState: PlannerState) => {
+    mutationEpochRef.current += 1;
+    stateRef.current = nextState;
+    setState(nextState);
+  }, []);
+
+  const postPlannerAction = useCallback(
+    async (payload: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
+      if (!USE_LIVE_API) return null;
+
+      const execute = async (): Promise<Record<string, unknown> | null> => {
+        try {
+          const res = await fetch('/api/planner', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            const err = (await res.json().catch(() => ({}))) as { error?: string };
+            throw new Error(err.error || 'Action failed');
+          }
+          return (await res.json()) as Record<string, unknown>;
+        } catch (err) {
+          setApiError(err instanceof Error ? err.message : 'Failed to sync change.');
+          void refreshLive(true);
+          return null;
+        }
+      };
+
+      const eventObj = payload.event as { id?: string } | undefined;
+      const eventKey =
+        (typeof eventObj?.id === 'string' && eventObj.id) ||
+        (typeof payload.eventId === 'string' && payload.eventId) ||
+        null;
+
+      if (!eventKey) {
+        return execute();
       }
-      return (await res.json()) as Record<string, unknown>;
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : 'Failed to sync change.');
-      void refreshLive(true);
-      return null;
-    }
-  };
+
+      const prev = eventActionQueuesRef.current.get(eventKey) ?? Promise.resolve(null);
+      const next = prev.catch(() => null).then(() => execute());
+      eventActionQueuesRef.current.set(eventKey, next);
+      void next.finally(() => {
+        if (eventActionQueuesRef.current.get(eventKey) === next) {
+          eventActionQueuesRef.current.delete(eventKey);
+        }
+      });
+      return next;
+    },
+    [refreshLive],
+  );
 
   const currentUser = USE_LIVE_API
     ? (liveUser ?? DEMO_USERS[0])
@@ -304,6 +376,46 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
     } catch {
       // Ignore
     }
+  };
+
+  const needsSampleForTour = (USE_LIVE_API && authRequired) || state.events.length === 0;
+  const usingSampleTourData = tourStepIndex !== null && needsSampleForTour;
+
+  useEffect(() => {
+    if (usingSampleTourData && !tourSampleEvent) {
+      setTourSampleEvent(createTourSampleEvent());
+    }
+  }, [usingSampleTourData, tourSampleEvent]);
+
+  const startTour = () => {
+    setActiveTab('events');
+    if ((USE_LIVE_API && authRequired) || stateRef.current.events.length === 0) {
+      setTourSampleEvent(createTourSampleEvent());
+    } else {
+      setTourSampleEvent(null);
+    }
+    setTourStepIndex(0);
+  };
+
+  const closeTour = () => {
+    if (tourStepIndex !== null && tourStepIndex > 0) markTourSeen();
+    setTourStepIndex(null);
+    setTourSampleEvent(null);
+  };
+
+  const applyTourSampleMutation = (updater: (sampleState: PlannerState) => PlannerState) => {
+    setTourSampleEvent((prev) => {
+      if (!prev) return prev;
+      const tempState: PlannerState = {
+        shipTemplates: TOUR_SAMPLE_SHIP_TEMPLATES,
+        events: [prev],
+        notifications: [],
+        webhookLogs: [],
+        architectUserIds: [],
+      };
+      const next = updater(tempState);
+      return next.events.find((e) => e.id === prev.id) ?? next.events[0] ?? prev;
+    });
   };
 
   const handleSwitchUser = (userId: string) => {
@@ -367,19 +479,21 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
 
   const handleResetDemo = () => {
     const fresh = resetPlannerState();
-    setState(fresh);
+    applyLocalState(fresh);
     setSelectedEventId(fresh.events[0]?.id ?? '');
   };
 
   const handleImportShips = (templates: ShipTemplate[]) => {
-    setState((prev) => {
-      let next = prev;
+    let next = stateRef.current;
+    for (const tpl of templates) {
+      next = upsertShipTemplate(next, tpl);
+    }
+    applyLocalState(next);
+    if (USE_LIVE_API) {
       for (const tpl of templates) {
-        next = upsertShipTemplate(next, tpl);
-        if (USE_LIVE_API) void postPlannerAction({ action: 'saveShip', template: tpl });
+        void postPlannerAction({ action: 'saveShip', template: tpl });
       }
-      return next;
-    });
+    }
   };
 
   const syncUpdatedEvent = (
@@ -406,7 +520,7 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
     );
   }
 
-  if (USE_LIVE_API && authRequired) {
+  if (USE_LIVE_API && authRequired && tourStepIndex === null) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center p-4">
         <div className="ref-panel w-full max-w-md overflow-hidden shadow-2xl">
@@ -433,6 +547,14 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
               </a>
               <button
                 type="button"
+                onClick={startTour}
+                className="ref-btn-steel font-mono-tech inline-flex items-center justify-center gap-2 px-4 py-2 text-[10px] text-[#DCE67A] uppercase"
+              >
+                <Compass className="h-3.5 w-3.5 text-[#9DA938]" />
+                Take Guided Tour (No Sign-In)
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigate('/')}
                 className="ref-btn-steel font-mono-tech px-4 py-2 text-[10px] uppercase"
               >
@@ -445,12 +567,23 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
     );
   }
 
+  const activeSampleEvent = usingSampleTourData ? (tourSampleEvent ?? createTourSampleEvent()) : null;
+  const displayedEvents = activeSampleEvent ? [activeSampleEvent] : state.events;
+  const displayedSelectedEventId = activeSampleEvent ? activeSampleEvent.id : selectedEventId;
+  const displayedShipTemplates = activeSampleEvent ? TOUR_SAMPLE_SHIP_TEMPLATES : state.shipTemplates;
+  const displayedUser = usingSampleTourData && USE_LIVE_API && authRequired ? TOUR_SAMPLE_USER : currentUser;
+  const displayedWebhookLogs = activeSampleEvent ? [] : state.webhookLogs;
+  const signInHref =
+    USE_LIVE_API && authRequired
+      ? `/api/auth/discord?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`
+      : undefined;
+
   return (
     <div className="flex min-h-screen flex-col">
       <TopNav
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        currentUser={currentUser}
+        currentUser={displayedUser}
         authUser={authSession.user}
         memberOrgs={authSession.memberOrgs}
         activeOrgId={activeOrgId}
@@ -470,14 +603,11 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
         onMarkAllRead={() => void handleMarkAllRead()}
         onClearNotifications={() => void handleClearNotifications()}
         onResetDemo={handleResetDemo}
-        onStartTour={() => {
-          setActiveTab('events');
-          setTourStepIndex(0);
-        }}
+        onStartTour={startTour}
         tourSeen={tourSeen}
-        eventCount={state.events.length}
-        shipCount={state.shipTemplates.length}
-        pendingShipCount={state.shipTemplates.filter((s) => !s.verified).length}
+        eventCount={displayedEvents.length}
+        shipCount={displayedShipTemplates.length}
+        pendingShipCount={displayedShipTemplates.filter((s) => !s.verified).length}
       />
 
       {apiError && (
@@ -494,175 +624,231 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
       )}
 
       <main className="flex-1">
-        {activeTab === 'ship-editor' && canEditShips ? (
+        {activeTab === 'ship-editor' && canEditShips && !usingSampleTourData ? (
           <AdminShipEditorTab
             shipTemplates={state.shipTemplates}
             currentUser={currentUser}
             allUsers={allUsers}
             architectUserIds={state.architectUserIds}
             onGrantArchitect={(u) => {
-              setState((prev) => grantArchitectRole(prev, u, currentUser.username));
+              const next = grantArchitectRole(stateRef.current, u, currentUser.username);
+              applyLocalState(next);
               void postPlannerAction({ action: 'grantArchitect', targetUserId: u.id });
             }}
             onRevokeArchitect={(u) => {
-              setState((prev) => revokeArchitectRole(prev, u, currentUser.username));
+              const next = revokeArchitectRole(stateRef.current, u, currentUser.username);
+              applyLocalState(next);
               void postPlannerAction({ action: 'revokeArchitect', targetUserId: u.id });
             }}
             onSaveShip={(tpl) => {
-              setState((prev) => upsertShipTemplate(prev, tpl));
+              const next = upsertShipTemplate(stateRef.current, tpl);
+              applyLocalState(next);
               void postPlannerAction({ action: 'saveShip', template: tpl });
             }}
             onDeleteShip={(id) => {
-              setState((prev) => deleteShipTemplate(prev, id));
+              const next = deleteShipTemplate(stateRef.current, id);
+              applyLocalState(next);
               void postPlannerAction({ action: 'deleteShip', shipId: id });
             }}
             onImportShips={handleImportShips}
           />
         ) : (
           <EventsTab
-            events={state.events}
-            selectedEventId={selectedEventId}
-            onSelectEvent={setSelectedEventId}
-            shipTemplates={state.shipTemplates}
-            currentUser={currentUser}
-            webhookLogs={state.webhookLogs}
-            onOpenCreateEvent={() => setCreateModalOpen(true)}
-            onOpenEditEvent={(evt) => setEditingEvent(evt)}
-            onSetAttendance={(eventId, status) =>
-              setState((prev) => {
-                const next = setAttendance(prev, eventId, currentUser, status);
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            myHangarShips={myHangarShips}
-            orgShipCounts={orgShipCounts}
-            onAddShip={(eventId, tpl, callsign, removeOld, options) =>
-              setState((prev) => {
-                const next = addShipToEvent(
-                  prev,
-                  eventId,
-                  tpl,
-                  currentUser,
-                  callsign,
-                  removeOld,
-                  options,
+            events={displayedEvents}
+            selectedEventId={displayedSelectedEventId}
+            onSelectEvent={(id) => {
+              if (!usingSampleTourData) setSelectedEventId(id);
+            }}
+            shipTemplates={displayedShipTemplates}
+            currentUser={displayedUser}
+            webhookLogs={displayedWebhookLogs}
+            disablePersistLayout={usingSampleTourData}
+            onOpenCreateEvent={() => {
+              if (!usingSampleTourData) setCreateModalOpen(true);
+            }}
+            onOpenEditEvent={(evt) => {
+              if (!usingSampleTourData) setEditingEvent(evt);
+            }}
+            onSetAttendance={(eventId, status) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) => setAttendance(s, eventId, displayedUser, status));
+                return;
+              }
+              const next = setAttendance(stateRef.current, eventId, currentUser, status);
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            myHangarShips={usingSampleTourData ? [] : myHangarShips}
+            orgShipCounts={usingSampleTourData ? {} : orgShipCounts}
+            onAddShip={(eventId, tpl, callsign, removeOld, options) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) =>
+                  addShipToEvent(s, eventId, tpl, displayedUser, callsign, removeOld, options),
                 );
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            onClaimOrLeaveSlot={(eventId, shipId, slotId, removeOld) =>
-              setState((prev) => {
-                const next = claimOrLeaveSlot(
-                  prev,
-                  eventId,
-                  shipId,
-                  slotId,
-                  currentUser,
-                  removeOld,
+                return;
+              }
+              const next = addShipToEvent(
+                stateRef.current,
+                eventId,
+                tpl,
+                currentUser,
+                callsign,
+                removeOld,
+                options,
+              );
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            onClaimOrLeaveSlot={(eventId, shipId, slotId, removeOld) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) =>
+                  claimOrLeaveSlot(s, eventId, shipId, slotId, displayedUser, removeOld),
                 );
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            onToggleSlotClosed={(eventId, shipId, slotId) =>
-              setState((prev) => {
-                const next = toggleSlotClosed(prev, eventId, shipId, slotId);
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            onSetAllSlotsClosed={(eventId, shipId, closeAll) =>
-              setState((prev) => {
-                const next = setAllShipSlotsClosed(prev, eventId, shipId, closeAll);
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            onAddCustomTeam={(eventId, shipId, label, min, max, teamType, description) =>
-              setState((prev) => {
-                const next = addCustomTeamSlot(
-                  prev,
-                  eventId,
-                  shipId,
-                  label,
-                  min,
-                  max,
-                  teamType,
-                  description,
+                return;
+              }
+              const next = claimOrLeaveSlot(
+                stateRef.current,
+                eventId,
+                shipId,
+                slotId,
+                currentUser,
+                removeOld,
+              );
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            onToggleSlotClosed={(eventId, shipId, slotId) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) => toggleSlotClosed(s, eventId, shipId, slotId));
+                return;
+              }
+              const next = toggleSlotClosed(stateRef.current, eventId, shipId, slotId);
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            onSetAllSlotsClosed={(eventId, shipId, closeAll) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) => setAllShipSlotsClosed(s, eventId, shipId, closeAll));
+                return;
+              }
+              const next = setAllShipSlotsClosed(stateRef.current, eventId, shipId, closeAll);
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            onAddCustomTeam={(eventId, shipId, label, min, max, teamType, description) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) =>
+                  addCustomTeamSlot(s, eventId, shipId, label, min, max, teamType, description),
                 );
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            onRemoveCustomTeam={(eventId, shipId, slotId) =>
-              setState((prev) => {
-                const next = removeCustomTeamSlot(prev, eventId, shipId, slotId);
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            onRemoveShip={(eventId, shipId) =>
-              setState((prev) => {
-                const next = removeShipFromEvent(prev, eventId, shipId, currentUser.username);
-                const oldEvt = prev.events.find((e) => e.id === eventId);
-                const oldShip = oldEvt?.ships.find((s) => s.id === shipId);
-                const tpl = prev.shipTemplates.find((t) => t.id === oldShip?.shipTemplateId);
-                const shipLabel = oldShip?.callsign
-                  ? `${tpl?.name ?? 'Ship'} "${oldShip.callsign}"`
-                  : tpl?.name ?? 'Ship';
-                const displacedMap = new Map<string, string>();
-                for (const sl of oldShip?.slots ?? []) {
-                  for (const a of sl.assignees) {
-                    if (a.discordId) displacedMap.set(a.discordId, a.username);
-                  }
+                return;
+              }
+              const next = addCustomTeamSlot(
+                stateRef.current,
+                eventId,
+                shipId,
+                label,
+                min,
+                max,
+                teamType,
+                description,
+              );
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            onRemoveCustomTeam={(eventId, shipId, slotId) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) => removeCustomTeamSlot(s, eventId, shipId, slotId));
+                return;
+              }
+              const next = removeCustomTeamSlot(stateRef.current, eventId, shipId, slotId);
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            onRemoveShip={(eventId, shipId) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) =>
+                  removeShipFromEvent(s, eventId, shipId, displayedUser.username),
+                );
+                return;
+              }
+              const prev = stateRef.current;
+              const next = removeShipFromEvent(prev, eventId, shipId, currentUser.username);
+              const oldEvt = prev.events.find((e) => e.id === eventId);
+              const oldShip = oldEvt?.ships.find((s) => s.id === shipId);
+              const tpl = prev.shipTemplates.find((t) => t.id === oldShip?.shipTemplateId);
+              const shipLabel = oldShip?.callsign
+                ? `${tpl?.name ?? 'Ship'} "${oldShip.callsign}"`
+                : tpl?.name ?? 'Ship';
+              const displacedMap = new Map<string, string>();
+              for (const sl of oldShip?.slots ?? []) {
+                for (const a of sl.assignees) {
+                  if (a.discordId) displacedMap.set(a.discordId, a.username);
                 }
-                const displacedCrew = Array.from(displacedMap.keys()).map((discordId) => ({
-                  discordId,
-                  message: `${shipLabel} was removed from "${oldEvt?.title ?? 'Op'}" by ${currentUser.username}. You were moved back to Attending (Unassigned).`,
-                }));
-                syncUpdatedEvent(next, eventId, displacedCrew);
-                return next;
-              })
-            }
-            onSetCarrierAttachment={(eventId, shipId, carrierId) =>
-              setState((prev) => {
-                const next = setShipCarrierAttachment(prev, eventId, shipId, carrierId);
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            onAddSquad={(eventId, name, min, max, desc, teamType) =>
-              setState((prev) => {
-                const next = addSquadToEvent(
-                  prev,
-                  eventId,
-                  currentUser,
-                  name,
-                  min,
-                  max,
-                  desc,
-                  teamType,
+              }
+              const displacedCrew = Array.from(displacedMap.keys()).map((discordId) => ({
+                discordId,
+                message: `${shipLabel} was removed from "${oldEvt?.title ?? 'Op'}" by ${currentUser.username}. You were moved back to Attending (Unassigned).`,
+              }));
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId, displacedCrew);
+            }}
+            onSetCarrierAttachment={(eventId, shipId, carrierId) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) =>
+                  setShipCarrierAttachment(s, eventId, shipId, carrierId),
                 );
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            onRemoveSquad={(eventId, squadId) =>
-              setState((prev) => {
-                const next = removeSquadFromEvent(prev, eventId, squadId);
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
-            onJoinOrLeaveSquad={(eventId, squadId, removeOld) =>
-              setState((prev) => {
-                const next = joinOrLeaveSquad(prev, eventId, squadId, currentUser, removeOld);
-                syncUpdatedEvent(next, eventId);
-                return next;
-              })
-            }
+                return;
+              }
+              const next = setShipCarrierAttachment(stateRef.current, eventId, shipId, carrierId);
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            onAddSquad={(eventId, name, min, max, desc, teamType) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) =>
+                  addSquadToEvent(s, eventId, displayedUser, name, min, max, desc, teamType),
+                );
+                return;
+              }
+              const next = addSquadToEvent(
+                stateRef.current,
+                eventId,
+                currentUser,
+                name,
+                min,
+                max,
+                desc,
+                teamType,
+              );
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            onRemoveSquad={(eventId, squadId) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) => removeSquadFromEvent(s, eventId, squadId));
+                return;
+              }
+              const next = removeSquadFromEvent(stateRef.current, eventId, squadId);
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
+            onJoinOrLeaveSquad={(eventId, squadId, removeOld) => {
+              if (usingSampleTourData) {
+                applyTourSampleMutation((s) =>
+                  joinOrLeaveSquad(s, eventId, squadId, displayedUser, removeOld),
+                );
+                return;
+              }
+              const next = joinOrLeaveSquad(
+                stateRef.current,
+                eventId,
+                squadId,
+                currentUser,
+                removeOld,
+              );
+              applyLocalState(next);
+              syncUpdatedEvent(next, eventId);
+            }}
           />
         )}
       </main>
@@ -675,8 +861,8 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
             setPrefillDraft(null);
           }}
           onSubmit={(input) => {
-            const res = createEvent(state, currentUser, input);
-            setState(res.state);
+            const res = createEvent(stateRef.current, currentUser, input);
+            applyLocalState(res.state);
             setSelectedEventId(res.created.id);
             setCreateModalOpen(false);
             setPrefillDraft(null);
@@ -685,11 +871,15 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
                 (resp) => {
                   const saved = resp?.event as PlannerEvent | undefined;
                   if (saved?.id) {
-                    setState((prev) => ({
-                      ...prev,
-                      events: prev.events.map((e) => (e.id === res.created.id ? saved : e)),
-                    }));
-                    setSelectedEventId(saved.id);
+                    const prev = stateRef.current;
+                    const existsTemp = prev.events.some((e) => e.id === res.created.id);
+                    const nextEvents = existsTemp
+                      ? prev.events.map((e) => (e.id === res.created.id ? saved : e))
+                      : prev.events.some((e) => e.id === saved.id)
+                        ? prev.events.map((e) => (e.id === saved.id ? saved : e))
+                        : [saved, ...prev.events];
+                    applyLocalState({ ...prev, events: nextEvents });
+                    setSelectedEventId((cur) => (cur === res.created.id || !cur ? saved.id : cur));
                   }
                 },
               );
@@ -703,22 +893,18 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
           initialEvent={editingEvent}
           onClose={() => setEditingEvent(null)}
           onSubmit={(input) => {
-            setState((prev) => {
-              const next = updateEventDetails(prev, editingEvent.id, input);
-              syncUpdatedEvent(next, editingEvent.id);
-              return next;
-            });
+            const next = updateEventDetails(stateRef.current, editingEvent.id, input);
+            applyLocalState(next);
+            syncUpdatedEvent(next, editingEvent.id);
             setEditingEvent(null);
           }}
           onDelete={(notifyAll) => {
             const deletedId = editingEvent.id;
-            setState((prev) => {
-              const next = deleteEvent(prev, deletedId, currentUser.username, notifyAll);
-              if (selectedEventId === deletedId) {
-                setSelectedEventId(next.events[0]?.id ?? '');
-              }
-              return next;
-            });
+            const next = deleteEvent(stateRef.current, deletedId, currentUser.username, notifyAll);
+            applyLocalState(next);
+            if (selectedEventId === deletedId) {
+              setSelectedEventId(next.events[0]?.id ?? '');
+            }
             void postPlannerAction({ action: 'deleteEvent', eventId: deletedId, notifyAll });
             setEditingEvent(null);
           }}
@@ -751,13 +937,16 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
             <PastOpCleanupModal
               events={overdueHostOps}
               onDelete={(deletedId, notifyAll) => {
-                setState((prev) => {
-                  const next = deleteEvent(prev, deletedId, currentUser.username, notifyAll);
-                  if (selectedEventId === deletedId) {
-                    setSelectedEventId(next.events[0]?.id ?? '');
-                  }
-                  return next;
-                });
+                const next = deleteEvent(
+                  stateRef.current,
+                  deletedId,
+                  currentUser.username,
+                  notifyAll,
+                );
+                applyLocalState(next);
+                if (selectedEventId === deletedId) {
+                  setSelectedEventId(next.events[0]?.id ?? '');
+                }
                 void postPlannerAction({ action: 'deleteEvent', eventId: deletedId, notifyAll });
               }}
               onKeep={(eventId) => persistDismissed([eventId])}
@@ -770,10 +959,9 @@ export function PlannerApp({ onNavigate }: PlannerAppProps) {
         <TourOverlay
           stepIndex={tourStepIndex}
           onChangeStep={setTourStepIndex}
-          onClose={() => {
-            if (tourStepIndex > 0) markTourSeen();
-            setTourStepIndex(null);
-          }}
+          onClose={closeTour}
+          sampleDataActive={usingSampleTourData}
+          signInHref={signInHref}
         />
       )}
 

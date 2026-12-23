@@ -1,24 +1,23 @@
-import { useState } from 'react';
 import {
   Bookmark,
   BookOpen,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Compass,
+  FolderOpen,
+  Hammer,
   LogIn,
   Pickaxe,
+  Search,
   ShoppingBag,
   Users,
-  X,
 } from 'lucide-react';
-import { TourSpotlightBackdrop } from './TourSpotlightBackdrop';
+import { GuidedTourOverlay, type GuidedTourStep } from './GuidedTourOverlay';
 import type { DashboardMode } from '../types/ops';
 
 export interface TutorialStep {
   idx: string;
   mode: Exclude<DashboardMode, 'admin'>;
   funcKey: string;
+  targetSelector: string;
+  secondarySelector?: string;
   title: string;
   subtitle: string;
   summary: string;
@@ -31,249 +30,202 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     idx: '01',
     mode: 'orders',
-    funcKey: 'FUNC-01 // ORDERS',
-    title: 'Browse & Place Work Orders',
-    subtitle: 'SCHEMATIC CATALOG · SETUP · NEW FEED',
+    funcKey: 'FUNC-01 // CATALOG',
+    targetSelector: '[data-tour="prod-orders-catalog"]',
+    secondarySelector: '[data-tour="prod-tab-orders"]',
+    title: 'Find a Schematic',
+    subtitle: 'ORDERS · SCHEMATIC CATALOG',
     summary:
-      'Search 460+ Star Citizen schematics in Grid or List view. Owned org blueprints are highlighted in olive-green — click any schematic to load it into the SETUP console.',
+      'Use the search bar or category filters to find the ship component, weapon, or gear you need.',
     bullets: [
-      'High-Q (800+q) is toggled ON by default — flip it off for standard-grade builds.',
-      'Unowned schematics switch the console to WISHLIST mode so you can request them.',
-      'Check the NEW carousel below SETUP to see fresh blueprints your orgmates just synced.',
+      'Green cards are blueprints your org already owns; muted cards are unowned.',
+      'Click any card to load it into the Setup panel on the right.',
     ],
     accent: 'olive',
-    icon: ShoppingBag,
+    icon: Search,
   },
   {
     idx: '02',
+    mode: 'orders',
+    funcKey: 'FUNC-01 // SETUP',
+    targetSelector: '[data-tour="prod-orders-setup"]',
+    secondarySelector: '[data-tour="prod-tab-orders"]',
+    title: 'Configure & Submit Order',
+    subtitle: 'ORDERS · SETUP CONSOLE',
+    summary:
+      'Once a schematic is selected, set your quantity, quality target, and a short note for the crafter.',
+    bullets: [
+      'Leave High-Q (800+q) toggled ON for top-grade mats, or switch it off for a standard build.',
+      'Click Confirm Work Order for owned items, or Add to Wishlist if nobody in your org owns it yet.',
+    ],
+    accent: 'orange',
+    icon: ShoppingBag,
+  },
+  {
+    idx: '03',
     mode: 'wishlist',
     funcKey: 'FUNC-02 // WISHLIST',
-    title: 'Wishlist & Where to Hunt',
-    subtitle: 'UNOWNED TARGETS · HUNT GUIDE',
+    targetSelector: '[data-tour="prod-wishlist-controls"]',
+    secondarySelector: '[data-tour="prod-wishlist-list"]',
+    title: 'Track Missing BPs & Hunt Guide',
+    subtitle: 'WISHLIST · DEMAND & LOOT SOURCES',
     summary:
-      'Track schematics nobody in your org owns yet. Switch to HUNT GUIDE to group missing blueprints by where they drop in Stanton & Pyro.',
+      'See which unowned blueprints your orgmates want most and where to loot them.',
     bullets: [
-      'Multiple orgmates can wishlist the same item so crafters know what is in demand.',
-      'The moment any orgmate syncs a wishlisted blueprint, it auto-converts into an Order Book work order and pings Discord.',
+      'Click Hunt Guide to group missing blueprints by contract or loot source.',
+      'When anyone syncs a wishlisted blueprint, it automatically turns into an Order Book job.',
     ],
     accent: 'orange',
     icon: Bookmark,
   },
   {
-    idx: '03',
+    idx: '04',
     mode: 'logbook',
     funcKey: 'FUNC-03 // ORDER BOOK',
-    title: 'Fair-Share Work Order Queue',
-    subtitle: 'SEQUENTIAL QUEUE · CLAIMING JOBS',
+    targetSelector: '[data-tour="prod-logbook-queue"]',
+    secondarySelector: '[data-tour="prod-tab-logbook"]',
+    title: 'Scan Queue & Claim a Job',
+    subtitle: 'ORDER BOOK · FAIR-SHARE QUEUE',
     summary:
-      'Every open org work order lives here, sorted by Fair-Share priority so new or low-volume requesters stay near the front of the line.',
+      'Open work orders line up here in Fair-Share order so everyone gets a turn.',
     bullets: [
-      'Toggle between SEQUENTIAL (fair-share priority) and BY SCHEMATIC (batch similar builds).',
-      'Crafters who hold the required blueprint can CLAIM ORDER in one click, moving it to Crafter Log.',
+      'Switch between Sequential (fair-share priority) and By Schematic (batch similar builds).',
+      'Click Claim Order on any blueprint you own to move it into your Crafter Log.',
     ],
     accent: 'olive',
     icon: BookOpen,
   },
   {
-    idx: '04',
+    idx: '05',
     mode: 'claimed',
-    funcKey: 'FUNC-04 // CRAFTER LOG',
-    title: 'Crafter Log & Material Needs',
-    subtitle: 'ACTIVE BUILDS · ORE & GEM BILL · OP CARDS',
+    funcKey: 'FUNC-04 // ACTIVE BUILDS',
+    targetSelector: '[data-tour="prod-claimed-orders"]',
+    secondarySelector: '[data-tour="prod-tab-claimed"]',
+    title: 'Move Builds to Pickup',
+    subtitle: 'CRAFTER LOG · ACTIVE WORK ORDERS',
     summary:
-      'Manage your claimed builds from Queued → Claimed → Crafted → Delivered while OrgForge automatically totals every SCU/cSCU of High-Q and Low-Q ore & gems you need.',
+      'Track each claimed job from Claimed → Crafted → Delivered in one place.',
     bullets: [
-      'Click the Globe icon on any mineral for Stanton, Pyro & Nyx mining spots, or the Bag icon when it is already in your hangar.',
-      'Click OP CARD (for mining runs) or CARD (on Crafted/Delivered orders) to copy a shareable PNG straight to Discord.',
-      'Marking an order Crafted with a pickup station @pings the requester in your org Discord.',
+      'Click Mark Crafted to set a pickup station and notify the requester.',
+      'Click Collect / Delivered once the handoff is done, or Release to put a job back in the queue.',
     ],
     accent: 'orange',
+    icon: Hammer,
+  },
+  {
+    idx: '06',
+    mode: 'claimed',
+    funcKey: 'FUNC-04 // MATERIAL BILL',
+    targetSelector: '[data-tour="prod-claimed-materials"]',
+    secondarySelector: '[data-tour="prod-tab-claimed"]',
+    title: 'Check Your Ore & Gem List',
+    subtitle: 'CRAFTER LOG · MATERIAL NEEDS',
+    summary:
+      'All ore and gems needed for your claimed builds are totaled here, split by High-Q and Low-Q.',
+    bullets: [
+      'Click the Globe icon on any mineral to see Stanton, Pyro, and Nyx mining spots.',
+      'Click the Bag icon to cross off materials you already have in your hangar, or type your stockpile.',
+    ],
+    accent: 'olive',
     icon: Pickaxe,
   },
   {
-    idx: '05',
+    idx: '07',
     mode: 'miners',
-    funcKey: 'FUNC-05 // ROSTER & BPS',
-    title: 'Sync Game Logs & Org Coverage',
-    subtitle: 'LOCAL LOGBACKUPS SCANNER · ORG MATRIX',
+    funcKey: 'FUNC-05 // LOG SYNC',
+    targetSelector: '[data-tour="prod-miners-scanner"]',
+    secondarySelector: '[data-tour="prod-tab-miners"]',
+    title: 'Sync Your Star Citizen Logs',
+    subtitle: 'ROSTER & BPS · LOCAL SCANNER',
     summary:
-      'No manual blueprint entry required. Select your Star Citizen logbackups folder to scan unlocked schematics locally in your browser — your files never leave your PC.',
+      'Import your unlocked blueprints automatically without typing them in by hand.',
     bullets: [
-      'Sync is strictly additive — previously saved blueprints are never removed.',
-      'Check ORG COVERAGE on the right to see which orgmates hold each schematic across your roster.',
+      'Click Select logbackups Folder and pick your Star Citizen logbackups directory (files never leave your PC).',
+      'Click Save Profile to add newly detected blueprints to your org roster.',
     ],
     accent: 'olive',
+    icon: FolderOpen,
+  },
+  {
+    idx: '08',
+    mode: 'miners',
+    funcKey: 'FUNC-05 // ORG COVERAGE',
+    targetSelector: '[data-tour="prod-miners-coverage"]',
+    secondarySelector: '[data-tour="prod-tab-miners"]',
+    title: 'Check Who Can Craft What',
+    subtitle: 'ROSTER & BPS · ORG COVERAGE',
+    summary:
+      'Search any schematic to see which orgmates currently hold the blueprint.',
+    bullets: [
+      'Owned schematics list every crafter who has synced that blueprint.',
+      'Use the search bar to spot gaps your org should add to the Wishlist.',
+    ],
+    accent: 'orange',
     icon: Users,
   },
 ];
 
 /* ---------------------------------------------------------------------------
- * OPTION A: Live Spotlight Tour (floating terminal briefing bar that switches
- * tabs in real time and spotlights the active FUNC key)
+ * Live Spotlight Tour (floating terminal briefing bar that switches tabs in
+ * real time and spotlights concrete UI controls inside each tab)
  * ------------------------------------------------------------------------- */
 interface LiveSpotlightTourProps {
   stepIndex: number;
   isSignedIn: boolean;
+  sampleDataActive?: boolean;
   onChangeStep: (nextIndex: number) => void;
   onClose: () => void;
   onOpenAuth?: () => void;
 }
 
+const GUIDED_TUTORIAL_STEPS: GuidedTourStep[] = TUTORIAL_STEPS.map((s) => ({
+  idx: s.idx,
+  tag: s.funcKey,
+  targetSelector: s.targetSelector,
+  secondarySelector: s.secondarySelector,
+  title: s.title,
+  subtitle: s.subtitle,
+  summary: s.summary,
+  bullets: s.bullets,
+  accent: s.accent,
+  icon: s.icon,
+}));
+
 export function LiveSpotlightTour({
   stepIndex,
   isSignedIn,
+  sampleDataActive = false,
   onChangeStep,
   onClose,
   onOpenAuth,
 }: LiveSpotlightTourProps) {
-  const [cardAnchor, setCardAnchor] = useState<'top' | 'bottom'>('bottom');
-  const step = TUTORIAL_STEPS[stepIndex] ?? TUTORIAL_STEPS[0];
-  const Icon = step.icon;
-  const isFirst = stepIndex === 0;
   const isLast = stepIndex === TUTORIAL_STEPS.length - 1;
 
   return (
-    <>
-      <TourSpotlightBackdrop
-        targetSelector={`[data-tour="prod-tab-${step.mode}"]`}
-        secondarySelector="[data-tour='prod-workspace']"
-        accent={step.accent}
-        onCardAnchorChange={setCardAnchor}
-        onClose={onClose}
-        onPrev={!isFirst ? () => onChangeStep(stepIndex - 1) : undefined}
-        onNext={!isLast ? () => onChangeStep(stepIndex + 1) : undefined}
-      />
-      <div
-        role="dialog"
-        aria-label={`Guided Tour Step ${step.idx}`}
-        className={`fixed inset-x-3 z-50 mx-auto max-w-2xl transition-all duration-200 ${
-          cardAnchor === 'top' ? 'top-20' : 'bottom-4'
-        }`}
-      >
-      <div className="relative border border-[#B5C244]/85 bg-[#14161B]/98 shadow-[0_0_0_1px_rgba(157,169,56,0.22),0_18px_48px_rgba(0,0,0,0.75)] backdrop-blur-md">
-
-        <div className="ref-strip">
-          <div className="flex items-center gap-2">
-            <Compass className="h-3.5 w-3.5 text-[#DCE67A]" />
-            <span>
-              // LIVE TOUR · STEP {step.idx} / 0{TUTORIAL_STEPS.length} · {step.funcKey}
-            </span>
-          </div>
+    <GuidedTourOverlay
+      tourLabel="LIVE TOUR"
+      ariaLabelPrefix="Guided Tour"
+      steps={GUIDED_TUTORIAL_STEPS}
+      stepIndex={stepIndex}
+      onChangeStep={onChangeStep}
+      onClose={onClose}
+      finishLabel="Finish Tour"
+      sampleDataActive={sampleDataActive}
+      extraActions={
+        isLast && !isSignedIn && onOpenAuth ? (
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Exit tour"
-            className="ref-btn-steel p-1"
+            onClick={() => {
+              onClose();
+              onOpenAuth();
+            }}
+            className="ref-btn-orange font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
           >
-            <X className="h-3.5 w-3.5" />
+            <LogIn className="h-3.5 w-3.5" />
+            <span>Sign In</span>
           </button>
-        </div>
-
-        <div className="p-4">
-          <div className="flex items-start gap-3">
-            <div
-              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border ${
-                step.accent === 'olive'
-                  ? 'border-[#9DA938]/70 bg-[#9DA938]/15 text-[#DCE67A]'
-                  : 'border-[#C86428]/70 bg-[#C86428]/15 text-[#F2A679]'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="font-mono-tech text-[10px] font-semibold tracking-wider text-[#C86428] uppercase">
-                {step.subtitle}
-              </div>
-              <h3 className="font-display text-lg font-semibold tracking-[0.06em] text-[#F0F2F5] uppercase">
-                {step.title}
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#B8C0CC]">{step.summary}</p>
-              <ul className="mt-2 space-y-1 text-[11px] text-[#8B929E]">
-                {step.bullets.map((b) => (
-                  <li key={b} className="flex items-start gap-2">
-                    <span className="mt-1.5 h-1 w-1 shrink-0 bg-[#9DA938]" />
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
-              {!isSignedIn && step.mode !== 'orders' && (
-                <p className="font-mono-tech mt-2 text-[10px] text-[#DCE67A]">
-                  SIGN IN WITH DISCORD TO UNLOCK THIS WORKSPACE TAB.
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#2B323E] pt-3">
-            {/* Step progress bars */}
-            <div className="flex items-center gap-1.5">
-              {TUTORIAL_STEPS.map((s, i) => (
-                <button
-                  key={s.idx}
-                  type="button"
-                  onClick={() => onChangeStep(i)}
-                  aria-label={`Jump to step ${s.idx}`}
-                  className={`h-1.5 rounded-[1px] transition-all ${
-                    i === stepIndex
-                      ? 'w-7 bg-[#9DA938]'
-                      : i < stepIndex
-                        ? 'w-3.5 bg-[#9DA938]/50'
-                        : 'w-3.5 bg-[#3B4352] hover:bg-[#6E7685]'
-                  }`}
-                />
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {!isFirst && (
-                <button
-                  type="button"
-                  onClick={() => onChangeStep(stepIndex - 1)}
-                  className="ref-btn-steel font-mono-tech inline-flex items-center gap-1 px-3 py-1.5 text-[10px] tracking-wider uppercase"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                  <span>Back</span>
-                </button>
-              )}
-
-              {isLast && !isSignedIn && onOpenAuth && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenAuth();
-                  }}
-                  className="ref-btn-orange font-mono-tech inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-wider uppercase"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  <span>Sign In</span>
-                </button>
-              )}
-
-              {isLast ? (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="ref-btn-olive font-mono-tech inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[10px] tracking-wider uppercase"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Finish Tour</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onChangeStep(stepIndex + 1)}
-                  className="ref-btn-olive font-mono-tech inline-flex items-center gap-1 px-3.5 py-1.5 text-[10px] tracking-wider uppercase"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    </>
+        ) : null
+      }
+    />
   );
 }

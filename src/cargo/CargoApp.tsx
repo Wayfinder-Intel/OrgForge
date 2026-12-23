@@ -39,6 +39,7 @@ import { getHangarBootstrap } from '../hangar/data/hangarStore';
 import type { AuthSession } from '../types/ops';
 import { CARGO_LOCATIONS, type CargoLocation } from './data/cargoLocations';
 import { buildHangarCargoShips, CARGO_SHIP_CATALOG } from './data/cargoShips';
+import { buildSampleContracts } from './data/sampleContracts';
 import { CargoTourOverlay } from './components/CargoTourOverlay';
 import { ContractStopsView } from './components/ContractStopsView';
 import { LocationPicker } from './components/LocationPicker';
@@ -48,6 +49,7 @@ import type { CargoContract, CargoLeg, CargoShipSpec } from './types/cargo';
 import {
   mergeIncomingContract,
   scanContractScreenshot,
+  terminateOcrWorker,
   type OcrProgressUpdate,
 } from './utils/contractOcr';
 import {
@@ -105,6 +107,12 @@ function useAnimatedNumber(target: number, durationMs = 420): number {
   return display;
 }
 
+/** Isolated leaf component so 60fps aUEC counter ticks do not re-render CargoApp */
+function AnimatedAuec({ value }: { value: number }) {
+  const animated = useAnimatedNumber(value);
+  return <>¤ {animated.toLocaleString()}</>;
+}
+
 export function CargoApp({ onNavigate }: CargoAppProps) {
   // Unified OrgForge Suite auth & org session
   const [session, setSession] = useState<AuthSession>({
@@ -119,6 +127,17 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
+  const [usingSampleTourData, setUsingSampleTourData] = useState(false);
+  const tourSnapshotRef = useRef<{
+    shipSource: ShipSourceTab;
+    selectedCatalogId: string;
+    startLocId: string | null;
+    disabledContracts: Record<string, boolean>;
+    expandedContracts: Record<string, boolean>;
+    optimizeSummary: string | null;
+    routeLocked: boolean;
+    completedStops: Record<number, boolean>;
+  } | null>(null);
   const [tourSeen, setTourSeen] = useState<boolean>(() => {
     try {
       return localStorage.getItem('orgforge.cargo.tourSeen.v1') === '1';
@@ -154,6 +173,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
   // Hangar integration
   const [hangarShips, setHangarShips] = useState<CargoShipSpec[]>([]);
   const [hangarLoaded, setHangarLoaded] = useState(false);
+  const initialHangarAutoSelectedRef = useRef(false);
 
   // Active ship selection
   const [shipSource, setShipSource] = useState<ShipSourceTab>('catalog');
@@ -207,6 +227,13 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
     void refreshSession();
   }, [refreshSession]);
 
+  // Terminate idle/active Tesseract OCR worker when leaving CargoApp
+  useEffect(() => {
+    return () => {
+      void terminateOcrWorker();
+    };
+  }, []);
+
   // Load My Hangar cargo ships whenever session/org updates
   useEffect(() => {
     let active = true;
@@ -217,9 +244,12 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
         const myEntries = boot.myHangar?.ships ?? [];
         const cargoCapable = buildHangarCargoShips(myEntries, boot.shipTemplates);
         setHangarShips(cargoCapable);
-        if (cargoCapable.length > 0 && !selectedHangarId) {
-          setSelectedHangarId(cargoCapable[0].id);
-          setShipSource('hangar');
+        if (cargoCapable.length > 0) {
+          setSelectedHangarId((prev) => prev || cargoCapable[0].id);
+          if (!initialHangarAutoSelectedRef.current) {
+            initialHangarAutoSelectedRef.current = true;
+            setShipSource('hangar');
+          }
         }
       } catch {
         // Fallback silently to catalog
@@ -230,7 +260,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
     return () => {
       active = false;
     };
-  }, [activeOrgId, session.user, selectedHangarId]);
+  }, [activeOrgId, session.user]);
 
   // Resolve active ship spec
   const activeShip: CargoShipSpec = useMemo(() => {
@@ -279,10 +309,20 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
     return map;
   }, [contracts]);
 
+  const contractRouteSummaries = useMemo(() => {
+    const map: Record<string, { origins: string[]; dests: string[] }> = {};
+    for (const c of contracts) {
+      map[c.id] = summarizeContractRoute(c);
+    }
+    return map;
+  }, [contracts]);
+
   const route = useMemo(
     () => planCargoRoute(enabledContracts, activeShip, startLocId),
     [enabledContracts, activeShip, startLocId],
   );
+
+  const overlapLegIdSet = useMemo(() => new Set(route.overlapLegIds), [route.overlapLegIds]);
 
   // Track per-contract drop-off completion & live earned aUEC as stops are ticked off
   const { contractProgress, earnedAuec, completedContractCount } = useMemo(() => {
@@ -329,8 +369,6 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
       completedContractCount: doneCount,
     };
   }, [route.stops, enabledContracts, completedStops, routeLocked]);
-
-  const animatedEarnedAuec = useAnimatedNumber(earnedAuec);
 
   const toggleStopCompleted = useCallback((stopIndex: number) => {
     setCompletedStops((prev) => ({
@@ -387,7 +425,8 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
       } else {
         let mergeNote: string | undefined;
         setContracts((prev) => {
-          const merged = mergeIncomingContract(prev, res.contract);
+          const base = usingSampleTourData ? prev.filter((c) => c.source !== 'sample') : prev;
+          const merged = mergeIncomingContract(base, res.contract);
           if (merged.merged) {
             mergeNote =
               merged.addedLegs > 0
@@ -396,6 +435,10 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
           }
           return merged.contracts;
         });
+        if (usingSampleTourData) {
+          setUsingSampleTourData(false);
+          tourSnapshotRef.current = null;
+        }
         setTimeout(() => {
           setLastOcrMeta({
             elapsedMs: res.elapsedMs,
@@ -415,7 +458,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
       setOcrBusy(false);
       setOcrProgress(null);
     }
-  }, []);
+  }, [usingSampleTourData]);
 
   // Global Ctrl+V clipboard paste listener for instant screenshot ingest
   useEffect(() => {
@@ -501,7 +544,79 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
     setContracts((prev) => prev.filter((c) => c.id !== contractId));
   };
 
+  const handleStartTour = () => {
+    if (tourOpen) {
+      setTourStep(0);
+      if (usingSampleTourData) setRouteLocked(false);
+      return;
+    }
+    if (contracts.length === 0) {
+      tourSnapshotRef.current = {
+        shipSource,
+        selectedCatalogId,
+        startLocId,
+        disabledContracts,
+        expandedContracts,
+        optimizeSummary,
+        routeLocked,
+        completedStops,
+      };
+      setUsingSampleTourData(true);
+      setContracts(buildSampleContracts());
+      setDisabledContracts({});
+      setExpandedContracts({});
+      setOptimizeSummary(null);
+      setRouteLocked(false);
+      setCompletedStops({});
+      if (activeShip.scu < 400 || activeShip.maxBoxScu < 16 || activeShip.orbitalOnly) {
+        setShipSource('catalog');
+        setSelectedCatalogId('c2-hercules');
+      }
+    } else {
+      tourSnapshotRef.current = null;
+      setUsingSampleTourData(false);
+    }
+    setTourStep(0);
+    setTourOpen(true);
+    markTourSeen();
+  };
+
+  const handleChangeTourStep = (nextIndex: number) => {
+    setTourStep(nextIndex);
+    if (usingSampleTourData) {
+      if (nextIndex === 5) {
+        setRouteLocked(true);
+      } else if (nextIndex === 4) {
+        setRouteLocked(false);
+      }
+    }
+  };
+
+  const handleCloseTour = () => {
+    setTourOpen(false);
+    if (usingSampleTourData) {
+      const snap = tourSnapshotRef.current;
+      setUsingSampleTourData(false);
+      tourSnapshotRef.current = null;
+      setContracts([]);
+      setDisabledContracts(snap?.disabledContracts ?? {});
+      setExpandedContracts(snap?.expandedContracts ?? {});
+      setOptimizeSummary(snap?.optimizeSummary ?? null);
+      setRouteLocked(snap?.routeLocked ?? false);
+      setCompletedStops(snap?.completedStops ?? {});
+      if (snap) {
+        setShipSource(snap.shipSource);
+        setSelectedCatalogId(snap.selectedCatalogId);
+        setStartLocId(snap.startLocId);
+      }
+    }
+  };
+
   const handleClearAll = () => {
+    if (usingSampleTourData) {
+      setUsingSampleTourData(false);
+      tourSnapshotRef.current = null;
+    }
     setContracts([]);
     setDisabledContracts({});
     setOptimizeSummary(null);
@@ -540,11 +655,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
         contractCount={contracts.length}
         copiedBrief={copiedBrief}
         tourSeen={tourSeen}
-        onStartTour={() => {
-          setTourStep(0);
-          setTourOpen(true);
-          markTourSeen();
-        }}
+        onStartTour={handleStartTour}
         onCopyBrief={() => void handleCopyBrief()}
         onClearAll={handleClearAll}
         onNavigate={onNavigate}
@@ -950,6 +1061,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
                   </button>
                   {!routeLocked ? (
                     <button
+                      data-tour="cargo-set-route"
                       type="button"
                       disabled={route.stops.length === 0}
                       onClick={() => {
@@ -963,6 +1075,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
                     </button>
                   ) : (
                     <button
+                      data-tour="cargo-set-route"
                       type="button"
                       onClick={() => setRouteLocked(false)}
                       className="ref-btn-steel font-display flex min-w-[140px] flex-1 items-center justify-center gap-2 px-3 py-2 text-xs tracking-[0.1em] uppercase"
@@ -1000,7 +1113,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
                   ).length;
                   const isExpanded = expandedContracts[c.id] ?? issueCount > 0;
                   const totalScu = Math.round(c.legs.reduce((s, l) => s + l.scu, 0) * 1000) / 1000;
-                  const routeSummary = summarizeContractRoute(c);
+                  const routeSummary = contractRouteSummaries[c.id] ?? { origins: [], dests: [] };
                   const originLabel =
                     routeSummary.origins.length > 1
                       ? `${routeSummary.origins[0]} +${routeSummary.origins.length - 1}`
@@ -1163,7 +1276,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
         {/* RIGHT COLUMN: Telemetry + Full-Width Per-System Starmaps + Readable Flight Plan */}
         <section className="flex min-w-0 flex-col space-y-4">
           {/* Telemetry KPI Strip */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div data-tour="cargo-telemetry" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div
               className={`ref-panel overflow-hidden ${
                 route.overCapacity ? 'border-[#963830]' : ''
@@ -1241,7 +1354,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
                 {routeLocked ? (
                   <>
                     <div className="mt-1 font-display text-lg font-bold text-[#DCE67A]">
-                      ¤ {animatedEarnedAuec.toLocaleString()}
+                      <AnimatedAuec value={earnedAuec} />
                     </div>
                     <div className="mt-1 h-1 w-full overflow-hidden bg-[#262C36]">
                       <div
@@ -1602,7 +1715,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
                             const color =
                               STOP_COLORS[(act.destColorIndex ?? 0) % STOP_COLORS.length];
                             const contractHex = contractColors[act.contractId] ?? '#DCE67A';
-                            const needsSeparate = route.overlapLegIds.includes(act.legId);
+                            const needsSeparate = overlapLegIdSet.has(act.legId);
                             return (
                               <div
                                 key={`${act.legId}-${act.kind}-${idx}`}
@@ -1725,8 +1838,9 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
       {tourOpen && (
         <CargoTourOverlay
           stepIndex={tourStep}
-          onChangeStep={setTourStep}
-          onClose={() => setTourOpen(false)}
+          onChangeStep={handleChangeTourStep}
+          onClose={handleCloseTour}
+          sampleDataActive={usingSampleTourData}
         />
       )}
     </div>

@@ -15,9 +15,21 @@ import {
   Wrench,
 } from 'lucide-react';
 import { APP_VERSION, GITHUB_FEEDBACK_URL } from '../../components/AboutModal';
+import { renderNotifIcon } from '../../components/notifIcon';
 import { SuiteSwitcherDropdown } from '../../suite/SuiteSwitcherDropdown';
-import type { OrgSummary, OrgUser } from '../../types/ops';
+import type { NotificationKind, OrgSummary, OrgUser } from '../../types/ops';
+import { formatRelativeTime } from '../../utils/timeFormat';
 import type { PlannerNotification, PlannerTab, PlannerUser } from '../types/planner';
+
+function mapPlannerNotifKind(kind: PlannerNotification['kind']): NotificationKind {
+  switch (kind) {
+    case 'ship_removed':
+    case 'event_cancelled':
+      return 'planner_displaced';
+    default:
+      return 'op_update';
+  }
+}
 
 interface TopNavProps {
   activeTab: PlannerTab;
@@ -399,12 +411,18 @@ export function TopNav({
                       userNotifications.map((n) => (
                         <div
                           key={n.id}
-                          className={`p-3 text-xs ${n.read ? 'opacity-65' : 'bg-[#1D2027]/70'}`}
+                          className={`flex items-start gap-2.5 p-3 text-xs ${n.read ? 'opacity-65' : 'bg-[#1D2027]/70'}`}
                         >
-                          <div className="font-mono-tech mb-0.5 text-[10px] font-semibold text-[#F2A679] uppercase">
-                            {n.eventTitle}
+                          {renderNotifIcon(mapPlannerNotifKind(n.kind), 'mt-0.5 shrink-0')}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-mono-tech mb-0.5 text-[10px] font-semibold text-[#F2A679] uppercase">
+                              {n.eventTitle}
+                            </div>
+                            <p className="text-[#D3D8E0]">{n.message}</p>
+                            <span className="font-mono-tech mt-0.5 block text-[10px] text-[#6E7685]">
+                              {formatRelativeTime(n.createdAt)}
+                            </span>
                           </div>
-                          <p className="text-[#D3D8E0]">{n.message}</p>
                         </div>
                       ))
                     )}

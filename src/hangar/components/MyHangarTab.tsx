@@ -28,6 +28,7 @@ interface MyHangarTabProps {
   saving: boolean;
   saveStatus: string | null;
   onSave: (nextShips: HangarShipEntry[]) => Promise<void>;
+  tourFocusStep?: number | null;
 }
 
 export function MyHangarTab({
@@ -37,6 +38,7 @@ export function MyHangarTab({
   saving,
   saveStatus,
   onSave,
+  tourFocusStep = null,
 }: MyHangarTabProps) {
   const [viewMode, setViewMode] = useState<'cards' | 'fleet-view'>('cards');
   const [renderingPng, setRenderingPng] = useState(false);
@@ -46,12 +48,23 @@ export function MyHangarTab({
   const [browseOpen, setBrowseOpen] = useState(false);
   const [browseSearch, setBrowseSearch] = useState('');
   const [browseRole, setBrowseRole] = useState<string>('ALL');
+  const [browseLimit, setBrowseLimit] = useState<number>(24);
   const [editingField, setEditingField] = useState<{
     entryId: string;
     field: 'notes' | 'callsign' | 'erkulUrl';
   } | null>(null);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const quickRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setBrowseLimit(24);
+  }, [browseSearch, browseRole, browseOpen]);
+
+  useEffect(() => {
+    if (tourFocusStep === 1) {
+      setViewMode('cards');
+    }
+  }, [tourFocusStep]);
 
   useEffect(() => {
     if (!quickOpen) return;
@@ -284,6 +297,8 @@ export function MyHangarTab({
                               <img
                                 src={tpl.wireframeUrl}
                                 alt=""
+                                loading="lazy"
+                                decoding="async"
                                 className="h-7 w-10 shrink-0 object-contain opacity-90"
                               />
                               <div className="min-w-0">
@@ -338,7 +353,10 @@ export function MyHangarTab({
               <Plus className="h-3 w-3" />
               Browse All ({shipTemplates.length})
             </button>
+          </div>
 
+          {/* Right: View Switcher + Status + PNG Export */}
+          <div data-tour="hangar-view-export" className="flex flex-wrap items-center gap-2">
             <div className="inline-flex border border-[#525D70] bg-[#121316]">
               <button
                 type="button"
@@ -365,10 +383,6 @@ export function MyHangarTab({
                 Fleet View
               </button>
             </div>
-          </div>
-
-          {/* Right: Status + PNG Export */}
-          <div data-tour="hangar-view-export" className="flex flex-wrap items-center gap-2">
             {saving && (
               <span className="font-mono-tech inline-flex items-center gap-1 text-[10px] text-[#DCE67A]">
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -433,7 +447,7 @@ export function MyHangarTab({
         />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {myOwnedShips.map(({ entry, template }) => {
+          {myOwnedShips.map(({ entry, template }, index) => {
             const isPledge = entry.ownership === 'pledge';
             const isEditingNotes =
               editingField?.entryId === entry.id && editingField.field === 'notes';
@@ -445,6 +459,7 @@ export function MyHangarTab({
             return (
               <div
                 key={entry.id}
+                data-tour={index === 0 ? 'hangar-ship-card' : undefined}
                 className="ref-panel flex flex-col overflow-hidden border-[#3B4352]/80 transition hover:border-[#89A7C7]/60"
               >
                 {/* Wireframe Stage with compact $ Pledge toggle + Remove X */}
@@ -459,6 +474,8 @@ export function MyHangarTab({
                   <img
                     src={template.wireframeUrl}
                     alt={template.name}
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-32 w-auto max-w-[94%] object-contain opacity-90"
                   />
 
@@ -737,73 +754,88 @@ export function MyHangarTab({
                   No ships match &ldquo;{browseSearch}&rdquo;.
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                  {browseCatalog.map((tpl) => {
-                    const owned = ownedCountByTemplateId[tpl.id] || 0;
-                    const addedNow = justAddedId === tpl.id;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => handleAddShip(tpl.id)}
-                        className={`group flex flex-col overflow-hidden rounded-[2px] border text-left transition ${
-                          owned > 0
-                            ? 'border-[#9DA938]/70 bg-[#181D1B] hover:border-[#9DA938]'
-                            : 'border-[#262C36] bg-[#14161B] hover:border-[#89A7C7]/70 hover:bg-[#1A1D24]'
-                        }`}
-                      >
-                        <div
-                          className="relative flex h-28 items-center justify-center border-b border-[#222731] bg-[#101216] px-2"
-                          style={{
-                            backgroundImage:
-                              'linear-gradient(to right, rgba(139,146,158,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(139,146,158,0.05) 1px, transparent 1px)',
-                            backgroundSize: '14px 14px',
-                          }}
+                <>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                    {browseCatalog.slice(0, browseLimit).map((tpl) => {
+                      const owned = ownedCountByTemplateId[tpl.id] || 0;
+                      const addedNow = justAddedId === tpl.id;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => handleAddShip(tpl.id)}
+                          className={`group flex flex-col overflow-hidden rounded-[2px] border text-left transition ${
+                            owned > 0
+                              ? 'border-[#9DA938]/70 bg-[#181D1B] hover:border-[#9DA938]'
+                              : 'border-[#262C36] bg-[#14161B] hover:border-[#89A7C7]/70 hover:bg-[#1A1D24]'
+                          }`}
                         >
-                          <img
-                            src={tpl.wireframeUrl}
-                            alt={tpl.name}
-                            className="max-h-24 w-auto max-w-[94%] object-contain opacity-90 transition group-hover:scale-105 group-hover:opacity-100"
-                          />
-                          {owned > 0 && (
-                            <span className="font-mono-tech absolute top-1.5 right-1.5 rounded-[2px] bg-[#9DA938] px-1.5 py-px text-[9px] font-bold text-[#121316]">
-                              ×{owned}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-1 flex-col justify-between p-2">
-                          <div>
-                            <div className="font-mono-tech truncate text-[9px] text-[#8B929E] uppercase">
-                              {tpl.manufacturer}
-                            </div>
-                            <div className="font-display truncate text-xs font-bold tracking-wider text-[#ECEEF2] uppercase">
-                              {tpl.name}
-                            </div>
-                          </div>
                           <div
-                            className={`font-mono-tech mt-2 flex items-center justify-center gap-1 rounded-[2px] py-0.5 text-[9px] font-semibold uppercase ${
-                              addedNow
-                                ? 'bg-[#9DA938] text-[#121316]'
-                                : 'bg-[#222731] text-[#B8C0CC] group-hover:bg-[#9DA938] group-hover:text-[#121316]'
-                            }`}
+                            className="relative flex h-28 items-center justify-center border-b border-[#222731] bg-[#101216] px-2"
+                            style={{
+                              backgroundImage:
+                                'linear-gradient(to right, rgba(139,146,158,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(139,146,158,0.05) 1px, transparent 1px)',
+                              backgroundSize: '14px 14px',
+                            }}
                           >
-                            {addedNow ? (
-                              <>
-                                <Check className="h-3 w-3" />
-                                Added
-                              </>
-                            ) : (
-                              <>
-                                <Plus className="h-3 w-3" />
-                                {owned > 0 ? 'Add Another' : 'Add'}
-                              </>
+                            <img
+                              src={tpl.wireframeUrl}
+                              alt={tpl.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="max-h-24 w-auto max-w-[94%] object-contain opacity-90 transition group-hover:scale-105 group-hover:opacity-100"
+                            />
+                            {owned > 0 && (
+                              <span className="font-mono-tech absolute top-1.5 right-1.5 rounded-[2px] bg-[#9DA938] px-1.5 py-px text-[9px] font-bold text-[#121316]">
+                                ×{owned}
+                              </span>
                             )}
                           </div>
-                        </div>
+                          <div className="flex flex-1 flex-col justify-between p-2">
+                            <div>
+                              <div className="font-mono-tech truncate text-[9px] text-[#8B929E] uppercase">
+                                {tpl.manufacturer}
+                              </div>
+                              <div className="font-display truncate text-xs font-bold tracking-wider text-[#ECEEF2] uppercase">
+                                {tpl.name}
+                              </div>
+                            </div>
+                            <div
+                              className={`font-mono-tech mt-2 flex items-center justify-center gap-1 rounded-[2px] py-0.5 text-[9px] font-semibold uppercase ${
+                                addedNow
+                                  ? 'bg-[#9DA938] text-[#121316]'
+                                  : 'bg-[#222731] text-[#B8C0CC] group-hover:bg-[#9DA938] group-hover:text-[#121316]'
+                              }`}
+                            >
+                              {addedNow ? (
+                                <>
+                                  <Check className="h-3 w-3" />
+                                  Added
+                                </>
+                              ) : (
+                                <>
+                                  <Plus className="h-3 w-3" />
+                                  {owned > 0 ? 'Add Another' : 'Add'}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {browseCatalog.length > browseLimit && (
+                    <div className="mt-4 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setBrowseLimit((prev) => prev + 24)}
+                        className="ref-btn-steel font-mono-tech px-4 py-2 text-[11px] uppercase"
+                      >
+                        Load More ({browseCatalog.length - browseLimit} remaining)
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>

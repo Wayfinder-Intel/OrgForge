@@ -8,6 +8,7 @@ import {
   findOrCreateDiscordUser,
   getWixServerClient,
   mapOrgSummary,
+  parseJsonArray,
   queryAll,
 } from './_lib/wixServer';
 
@@ -21,7 +22,7 @@ export default async function handler(req: Request): Promise<Response> {
     const memberCountByOrg = new Map<string, number>();
     for (const u of userDocs) {
       if (Boolean(u.banned)) continue;
-      const orgIds = Array.isArray(u.orgIds) ? u.orgIds : [];
+      const orgIds = parseJsonArray<string>(u.orgIds, []);
       for (const oid of orgIds) {
         const key = String(oid);
         memberCountByOrg.set(key, (memberCountByOrg.get(key) ?? 0) + 1);
@@ -58,9 +59,7 @@ export default async function handler(req: Request): Promise<Response> {
       allOrgs,
     });
   } catch (err) {
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Failed to load session.' },
-      500,
-    );
+    console.error('[auth-me] Error:', err);
+    return jsonResponse({ error: 'Failed to load session.' }, 500);
   }
 }

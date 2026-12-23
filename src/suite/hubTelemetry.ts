@@ -1,7 +1,5 @@
-import { CARGO_LOCATIONS } from '../cargo/data/cargoLocations';
+import { CARGO_LOCATION_COUNT } from '../cargo/data/cargoLocationCount';
 import { getOrgBoardData, isNetlifyApiMode } from '../data/wixStore';
-import { computeOrgFleetStats, getHangarBootstrap } from '../hangar/data/hangarStore';
-import { loadPlannerState } from '../planner/data/plannerStore';
 import type { PlannerEvent } from '../planner/types/planner';
 import type { ToolTelemetry } from './tools';
 
@@ -66,6 +64,7 @@ async function fetchPlannerEvents(): Promise<PlannerEvent[]> {
     const data = (await res.json()) as { events?: PlannerEvent[] };
     return Array.isArray(data.events) ? data.events : [];
   }
+  const { loadPlannerState } = await import('../planner/data/plannerStore');
   return loadPlannerState().events;
 }
 
@@ -112,6 +111,7 @@ async function fetchPlannerTelemetry(): Promise<ToolTelemetry | null> {
 }
 
 async function fetchHangarTelemetry(orgId: string): Promise<ToolTelemetry | null> {
+  const { computeOrgFleetStats, getHangarBootstrap } = await import('../hangar/data/hangarStore');
   const data = await getHangarBootstrap(orgId);
   const stats = computeOrgFleetStats(data.orgHangars, data.shipTemplates);
 
@@ -157,7 +157,7 @@ export async function fetchHubTelemetry(
     cargo: {
       headline: 'Stanton · Pyro · Nyx 3D routing & local OCR ingest ready',
       stats: [
-        { label: 'Starmap Nodes', value: String(CARGO_LOCATIONS.length), tone: 'olive' },
+        { label: 'Starmap Nodes', value: String(CARGO_LOCATION_COUNT), tone: 'olive' },
         { label: 'Systems', value: '3', tone: 'neutral' },
         { label: 'OCR Engine', value: 'LOCAL', tone: 'orange' },
       ],

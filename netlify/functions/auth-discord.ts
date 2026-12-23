@@ -3,24 +3,23 @@ import {
   OAUTH_STATE_COOKIE_NAME,
   buildCookieHeader,
   getRequestOrigin,
+  isSecureOrigin,
   jsonResponse,
+  sanitizeReturnTo,
 } from './_lib/session';
 
 export default async function handler(req: Request): Promise<Response> {
   const clientId = (process.env.DISCORD_CLIENT_ID || '').trim();
   if (!clientId) {
-    return jsonResponse(
-      { error: 'DISCORD_CLIENT_ID is not configured on this Netlify site.' },
-      500,
-    );
+    console.error('[auth-discord] DISCORD_CLIENT_ID is not configured.');
+    return jsonResponse({ error: 'Authentication service is not configured.' }, 500);
   }
 
   const origin = getRequestOrigin(req);
   const reqUrl = new URL(req.url);
   const pendingInvite = (reqUrl.searchParams.get('invite') || '').trim();
   const rawReturnTo = (reqUrl.searchParams.get('returnTo') || '').trim();
-  const safeReturnTo =
-    rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : '';
+  const safeReturnTo = sanitizeReturnTo(rawReturnTo, origin, '');
   const redirectUri = `${origin}/api/auth/callback`;
   const state = crypto.randomBytes(16).toString('hex');
 
@@ -32,7 +31,7 @@ export default async function handler(req: Request): Promise<Response> {
     state,
   });
 
-  const isHttps = origin.startsWith('https://');
+  const isHttps = isSecureOrigin(origin);
   const headers = new Headers();
   headers.set('Location', `https://discord.com/oauth2/authorize?${params.toString()}`);
   headers.append(

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CircleDollarSign,
@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { ShipTemplate } from '../../planner/types/planner';
 import { aggregateOrgFleetByHull, computeOrgFleetStats } from '../data/hangarStore';
-import type { AggregatedHull, HangarOwnership, PilotHangar } from '../types/hangar';
+import type { HangarOwnership, PilotHangar } from '../types/hangar';
 import {
   buildFleetDiscordText,
   copyOrDownloadFleetCard,
@@ -29,6 +29,7 @@ interface OrgFleetTabProps {
   orgHangars: PilotHangar[];
   shipTemplates: ShipTemplate[];
   onSwitchToMyHangar: () => void;
+  tourFocusStep?: number | null;
 }
 
 export function OrgFleetTab({
@@ -36,14 +37,21 @@ export function OrgFleetTab({
   orgHangars,
   shipTemplates,
   onSwitchToMyHangar,
+  tourFocusStep = null,
 }: OrgFleetTabProps) {
   const [viewMode, setViewMode] = useState<'by-hull' | 'by-pilot' | 'fleet-view'>('by-hull');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [ownershipFilter, setOwnershipFilter] = useState<'all' | HangarOwnership>('all');
-  const [selectedHull, setSelectedHull] = useState<AggregatedHull | null>(null);
+  const [selectedHullId, setSelectedHullId] = useState<string | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [renderingCard, setRenderingCard] = useState(false);
+
+  useEffect(() => {
+    if (tourFocusStep === 5) {
+      setViewMode('by-hull');
+    }
+  }, [tourFocusStep]);
 
   const tplById = useMemo(
     () => new Map(shipTemplates.map((t) => [t.id, t])),
@@ -75,6 +83,14 @@ export function OrgFleetTab({
         ownership: ownershipFilter,
       }),
     [orgHangars, shipTemplates, search, roleFilter, ownershipFilter],
+  );
+
+  const selectedHull = useMemo(
+    () =>
+      selectedHullId
+        ? aggregatedHulls.find((h) => h.template.id === selectedHullId) ?? null
+        : null,
+    [selectedHullId, aggregatedHulls],
   );
 
   const filteredPilots = useMemo(() => {
@@ -184,10 +200,7 @@ export function OrgFleetTab({
   return (
     <div className="flex flex-1 flex-col space-y-4">
       {/* Top Telemetry & Export Banner */}
-      <section
-        data-tour="hangar-org-telemetry"
-        className="relative flex flex-1 flex-col border border-[#525D70]/70 bg-[#17191E]"
-      >
+      <section className="relative flex flex-1 flex-col border border-[#525D70]/70 bg-[#17191E]">
         <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
           <div className="ref-hatch-steel h-3.5 flex-1" />
           <span className="font-display shrink-0 text-lg font-medium tracking-[0.14em] text-[#E6E8EC] uppercase">
@@ -195,9 +208,12 @@ export function OrgFleetTab({
           </span>
         </div>
         <div className="ref-strip min-h-[42px] flex-wrap gap-2 py-1.5">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+          <div
+            data-tour="hangar-org-filters"
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5"
+          >
             <span className="shrink-0">// {orgName.toUpperCase()}</span>
-            <div data-tour="hangar-org-filters" className="relative min-w-[200px] flex-1 max-w-sm">
+            <div className="relative min-w-[200px] flex-1 max-w-sm">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-[#8B929E]" />
               <input
                 type="text"
@@ -272,7 +288,7 @@ export function OrgFleetTab({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div data-tour="hangar-org-export" className="flex items-center gap-2">
             {copyFeedback && (
               <span className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#9DA938]/50 bg-[#9DA938]/15 px-2 py-0.5 text-[10px] text-[#DCE67A]">
                 <Check className="h-3 w-3" />
@@ -304,7 +320,10 @@ export function OrgFleetTab({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 divide-x divide-y divide-[#262C36] bg-[#14161B] sm:grid-cols-5 sm:divide-y-0">
+        <div
+          data-tour="hangar-org-telemetry"
+          className="grid grid-cols-2 divide-x divide-y divide-[#262C36] bg-[#14161B] sm:grid-cols-5 sm:divide-y-0"
+        >
           <div className="px-4 py-3">
             <div className="font-mono-tech text-[9px] tracking-[0.12em] text-[#8B929E] uppercase">
               Total Org Hulls
@@ -353,7 +372,10 @@ export function OrgFleetTab({
         </div>
         {/* Role Filter Pills + Unified Fleet Content */}
         {availableRoles.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-[#242934] px-4 pt-3 pb-1">
+          <div
+            data-tour="hangar-org-roles"
+            className="flex flex-wrap items-center gap-1.5 border-t border-[#242934] px-4 pt-3 pb-1"
+          >
             <span className="font-mono-tech mr-1 text-[9px] tracking-[0.12em] text-[#6E7685] uppercase">
               ROLE:
             </span>
@@ -410,14 +432,17 @@ export function OrgFleetTab({
             No hulls match the current filters.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div
+            data-tour="hangar-org-grid"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          >
             {aggregatedHulls.map((hull) => {
               const uniqueOwners = Array.from(new Set(hull.owners.map((o) => o.username)));
               return (
                 <button
                   key={hull.template.id}
                   type="button"
-                  onClick={() => setSelectedHull(hull)}
+                  onClick={() => setSelectedHullId(hull.template.id)}
                   className="ref-panel group flex flex-col overflow-hidden text-left transition hover:border-[#89A7C7]/70 hover:bg-[#1A1D24]"
                 >
                   {/* Wireframe Stage */}
@@ -432,6 +457,8 @@ export function OrgFleetTab({
                     <img
                       src={hull.template.wireframeUrl}
                       alt={hull.template.name}
+                      loading="lazy"
+                      decoding="async"
                       className="max-h-40 w-auto max-w-[94%] object-contain opacity-90 transition duration-200 group-hover:scale-[1.04] group-hover:opacity-100"
                     />
 
@@ -524,6 +551,8 @@ export function OrgFleetTab({
                         <img
                           src={tpl.wireframeUrl}
                           alt={tpl.name}
+                          loading="lazy"
+                          decoding="async"
                           className="h-8 w-12 shrink-0 object-contain opacity-90"
                         />
                         <div className="min-w-0">
@@ -586,7 +615,7 @@ export function OrgFleetTab({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
-          onClick={() => setSelectedHull(null)}
+          onClick={() => setSelectedHullId(null)}
         >
           <div
             className="ref-panel max-h-[88vh] w-full max-w-lg overflow-hidden shadow-2xl"
@@ -599,7 +628,7 @@ export function OrgFleetTab({
               </span>
               <button
                 type="button"
-                onClick={() => setSelectedHull(null)}
+                onClick={() => setSelectedHullId(null)}
                 className="text-[#B8C0CC] hover:text-white"
               >
                 <X className="h-4 w-4" />
@@ -617,6 +646,8 @@ export function OrgFleetTab({
               <img
                 src={selectedHull.template.wireframeUrl}
                 alt={selectedHull.template.name}
+                loading="lazy"
+                decoding="async"
                 className="max-h-32 w-auto max-w-[85%] object-contain"
               />
             </div>

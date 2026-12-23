@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRightLeft,
   BarChart3,
@@ -69,19 +69,34 @@ export function OrgAdminModal({
   const [webhookInput, setWebhookInput] = useState('');
   const [testingWebhook, setTestingWebhook] = useState(false);
 
+  const loadReqIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadData = useCallback(async () => {
+    const reqId = ++loadReqIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await getOrgManageData(orgId);
+      if (!mountedRef.current || reqId !== loadReqIdRef.current) return;
       setData(res);
       setBioInput(res.org.bio ?? '');
       setLogoInput(res.org.logoUrl ?? '');
       setWebhookInput(res.discordWebhookUrl ?? '');
     } catch (err) {
+      if (!mountedRef.current || reqId !== loadReqIdRef.current) return;
       setError(err instanceof Error ? err.message : 'Failed to load org management data.');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && reqId === loadReqIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [orgId]);
 
@@ -104,23 +119,34 @@ export function OrgAdminModal({
     }
   }
 
-  async function runAction(fn: () => Promise<OrgManageData>, successMsg: string) {
+  async function runAction(
+    fn: () => Promise<OrgManageData>,
+    successMsg: string,
+    syncFields: 'profile' | 'webhook' | 'none' = 'none',
+  ) {
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
       const updated = await fn();
+      if (!mountedRef.current) return;
       setData(updated);
-      setBioInput(updated.org.bio ?? '');
-      setLogoInput(updated.org.logoUrl ?? '');
-      setWebhookInput(updated.discordWebhookUrl ?? '');
+      if (syncFields === 'profile') {
+        setBioInput(updated.org.bio ?? '');
+        setLogoInput(updated.org.logoUrl ?? '');
+      } else if (syncFields === 'webhook') {
+        setWebhookInput(updated.discordWebhookUrl ?? '');
+      }
       setMessage(successMsg);
       setConfirmTransferId(null);
       onOrgUpdated();
     } catch (err) {
+      if (!mountedRef.current) return;
       setError(err instanceof Error ? err.message : 'Org action failed.');
     } finally {
-      setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
   }
 
@@ -136,6 +162,7 @@ export function OrgAdminModal({
       newPasswordInput.trim()
         ? 'Updated org profile and join password.'
         : 'Saved org profile settings.',
+      'profile',
     );
     setNewPasswordInput('');
   }
@@ -147,6 +174,7 @@ export function OrgAdminModal({
       webhookInput.trim()
         ? 'Saved #OrgForge Discord webhook URL! Click "Send Test Message" below to verify.'
         : 'Cleared Discord webhook URL.',
+      'webhook',
     );
   }
 

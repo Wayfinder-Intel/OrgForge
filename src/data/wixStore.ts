@@ -59,10 +59,22 @@ function readLocal<T>(key: string, seed: T): T {
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) {
-      window.localStorage.setItem(key, JSON.stringify(seed));
+      writeLocal(key, seed);
       return structuredClone(seed);
     }
-    return JSON.parse(raw) as T;
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(seed) && !Array.isArray(parsed)) {
+      return structuredClone(seed);
+    }
+    if (
+      seed !== null &&
+      typeof seed === 'object' &&
+      !Array.isArray(seed) &&
+      (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+    ) {
+      return structuredClone(seed);
+    }
+    return parsed as T;
   } catch {
     return structuredClone(seed);
   }
@@ -71,8 +83,8 @@ function readLocal<T>(key: string, seed: T): T {
 function writeLocal<T>(key: string, value: T): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors
+  } catch (err) {
+    console.warn(`[wixStore] Failed to persist localStorage key "${key}":`, err);
   }
 }
 
@@ -92,14 +104,17 @@ function dedupeCatalogById(items: BlueprintItem[]): BlueprintItem[] {
   return Array.from(seen.values());
 }
 
-async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+async function apiFetch<T>(
+  url: string,
+  init?: RequestInit & { signal?: AbortSignal },
+): Promise<T> {
   const res = await fetch(url, {
     credentials: 'include',
+    ...init,
     headers: {
       'Content-Type': 'application/json',
       ...(init?.headers ?? {}),
     },
-    ...init,
   });
 
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -164,9 +179,11 @@ function toPublicOrg(org: LocalOrgRecord, memberCount?: number): OrgSummary {
   };
 }
 
-export async function getAuthSession(): Promise<AuthSession> {
+export async function getAuthSession(options?: {
+  signal?: AbortSignal;
+}): Promise<AuthSession> {
   if (isNetlifyApiMode()) {
-    return apiFetch<AuthSession>('/api/auth/me');
+    return apiFetch<AuthSession>('/api/auth/me', { signal: options?.signal });
   }
 
   const orgs = readLocal<LocalOrgRecord[]>(STORAGE_KEYS.orgs, SEED_ORGS);
@@ -414,7 +431,10 @@ export async function leaveOrg(orgId: string): Promise<OrgUser> {
 // ORG-SCOPED BOARD DATA
 // ============================================================================
 
-export async function getOrgBoardData(orgId: string): Promise<{
+export async function getOrgBoardData(
+  orgId: string,
+  options?: { signal?: AbortSignal },
+): Promise<{
   catalog: BlueprintItem[];
   miners: MinerProfile[];
   orders: CraftingOrder[];
@@ -428,7 +448,7 @@ export async function getOrgBoardData(orgId: string): Promise<{
       orders: CraftingOrder[];
       wishlist: WishlistEntry[];
       crafterScores?: Record<string, number>;
-    }>(`/api/ops?orgId=${encodeURIComponent(orgId)}`);
+    }>(`/api/ops?orgId=${encodeURIComponent(orgId)}`, { signal: options?.signal });
     return { ...res, crafterScores: res.crafterScores ?? {} };
   }
 
@@ -1008,9 +1028,13 @@ export function resetLocalDemoData(): void {
   writeLocal(STORAGE_KEYS.stockpile, {});
 }
 
-export async function getPublicCatalogData(): Promise<BlueprintItem[]> {
+export async function getPublicCatalogData(options?: {
+  signal?: AbortSignal;
+}): Promise<BlueprintItem[]> {
   if (isNetlifyApiMode()) {
-    const res = await apiFetch<{ catalog: BlueprintItem[] }>('/api/ops?public=1');
+    const res = await apiFetch<{ catalog: BlueprintItem[] }>('/api/ops?public=1', {
+      signal: options?.signal,
+    });
     return dedupeCatalogById(res.catalog);
   }
   return getCatalog();
@@ -1115,9 +1139,11 @@ function buildLocalAdminOverview(): AdminOverviewData {
   };
 }
 
-export async function getAdminOverview(): Promise<AdminOverviewData> {
+export async function getAdminOverview(options?: {
+  signal?: AbortSignal;
+}): Promise<AdminOverviewData> {
   if (isNetlifyApiMode()) {
-    return apiFetch<AdminOverviewData>('/api/admin');
+    return apiFetch<AdminOverviewData>('/api/admin', { signal: options?.signal });
   }
   return buildLocalAdminOverview();
 }

@@ -1,44 +1,13 @@
 import {
+  canvasToBlobOrNull,
+  copyOrDownloadBlob,
+  loadImage,
+} from '../../utils/canvasHelpers';
+import {
   computeConcentricFleetLayout,
   type FleetMassShipItem,
 } from '../components/FleetMassView';
 import type { AggregatedHull, OrgFleetStats } from '../types/hangar';
-
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
-
-async function copyOrDownloadBlob(
-  blob: Blob | null,
-  filename: string,
-): Promise<'copied' | 'downloaded' | 'failed'> {
-  if (!blob) return 'failed';
-
-  try {
-    if (navigator.clipboard && 'ClipboardItem' in window) {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      return 'copied';
-    }
-  } catch {
-    // Fall back to download
-  }
-
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-  return 'downloaded';
-}
 
 export function buildFleetDiscordText(
   orgName: string,
@@ -216,9 +185,7 @@ export async function renderFleetCardPng(
   }
   ctx.fillText('ORGFORGE // STAR CITIZEN OPERATIONS SUITE', padX, footerY);
 
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), 'image/png');
-  });
+  return canvasToBlobOrNull(canvas);
 }
 
 export async function renderPersonalCardsPng(
@@ -349,9 +316,7 @@ export async function renderPersonalCardsPng(
   }
   ctx.fillText('ORGFORGE // STAR CITIZEN OPERATIONS SUITE', padX, footerY);
 
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), 'image/png');
-  });
+  return canvasToBlobOrNull(canvas);
 }
 
 export async function renderFleetMassPng(
@@ -492,9 +457,7 @@ export async function renderFleetMassPng(
   ctx.font = '500 10px "JetBrains Mono", monospace';
   ctx.fillText('ORGFORGE // STAR CITIZEN OPERATIONS SUITE', padX, height - 13);
 
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), 'image/png');
-  });
+  return canvasToBlobOrNull(canvas);
 }
 
 export async function copyOrDownloadFleetCard(

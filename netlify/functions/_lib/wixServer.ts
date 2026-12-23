@@ -21,7 +21,23 @@ export const COLLECTIONS = {
   miners: process.env.WIX_COLLECTION_MINERS || 'Miners',
   orders: process.env.WIX_COLLECTION_ORDERS || 'CraftingOrders',
   wishlist: process.env.WIX_COLLECTION_WISHLIST || 'BlueprintWishlist',
+  plannerShips: process.env.WIX_COLLECTION_PLANNER_SHIPS || 'PlannerShips',
+  plannerEvents: process.env.WIX_COLLECTION_PLANNER_EVENTS || 'PlannerEvents',
 } as const;
+
+export type WixInsertRecord = Record<string, unknown>;
+export type WixDocument = Record<string, unknown> & { _id: string };
+type WixClient = ReturnType<typeof getWixServerClient>;
+type WixInsertArg = Parameters<WixClient['items']['insert']>[1];
+type WixBulkArg = Parameters<WixClient['items']['bulkInsert']>[1];
+
+export function toWixInsertRecord<T extends WixInsertRecord>(record: T): WixInsertArg {
+  return record as unknown as WixInsertArg;
+}
+
+export function toWixBulkRecords<T extends WixInsertRecord>(records: T[]): WixBulkArg {
+  return records as unknown as WixBulkArg;
+}
 
 export function getWixServerClient() {
   const apiKey = (process.env.WIX_API_KEY || '').trim();
@@ -45,19 +61,53 @@ export function getWixServerClient() {
   throw new Error('Configure WIX_API_KEY + WIX_SITE_ID (or WIX_CLIENT_ID) in Netlify environment variables.');
 }
 
+const QUERY_PAGE_CAP = 20;
+
 export async function queryAll(
   client: ReturnType<typeof getWixServerClient>,
   collectionId: string,
-): Promise<(Record<string, unknown> & { _id: string })[]> {
+): Promise<WixDocument[]> {
   let page = await client.items.query(collectionId).limit(1000).find();
-  const all = [...(page.items as (Record<string, unknown> & { _id: string })[])];
+  const all = [...(page.items as WixDocument[])];
   let safety = 0;
-  while (page.hasNext() && safety < 20) {
+  while (page.hasNext() && safety < QUERY_PAGE_CAP) {
     page = await page.next();
-    all.push(...(page.items as (Record<string, unknown> & { _id: string })[]));
+    all.push(...(page.items as WixDocument[]));
     safety += 1;
   }
+  if (page.hasNext()) {
+    console.warn(
+      `[wixServer] queryAll hit pagination cap (${QUERY_PAGE_CAP} pages) on collection "${collectionId}"; results may be truncated (loaded ${all.length} items).`,
+    );
+  }
   return all;
+}
+
+export async function queryByField(
+  client: ReturnType<typeof getWixServerClient>,
+  collectionId: string,
+  field: string,
+  value: unknown,
+): Promise<WixDocument[]> {
+  const query = client.items.query(collectionId);
+  if (typeof (query as { eq?: unknown }).eq === 'function') {
+    let page = await query.eq(field, value).limit(1000).find();
+    const all = [...(page.items as WixDocument[])];
+    let safety = 0;
+    while (page.hasNext() && safety < QUERY_PAGE_CAP) {
+      page = await page.next();
+      all.push(...(page.items as WixDocument[]));
+      safety += 1;
+    }
+    if (page.hasNext()) {
+      console.warn(
+        `[wixServer] queryByField(${collectionId}.${field}) hit pagination cap (${QUERY_PAGE_CAP} pages); results may be truncated (loaded ${all.length} items).`,
+      );
+    }
+    return all;
+  }
+  const all = await queryAll(client, collectionId);
+  return all.filter((doc) => doc[field] === value);
 }
 
 export function parseJsonArray<T>(value: unknown, fallback: T[]): T[] {
@@ -163,7 +213,10 @@ export function mapOrder(doc: Record<string, unknown>): CraftingOrder {
   let status: OrderStatus = 'Queued';
   if (rawStatus === 'Delivered') status = 'Delivered';
   else if (rawStatus === 'Crafted') status = 'Crafted';
-  else if (rawStatus === 'Claimed' || ((rawStatus === 'Mining' || rawStatus === 'Crafting') && assignedCrafter)) {
+  else if (
+    rawStatus === 'Claimed' ||
+    ((rawStatus === 'Mining' || rawStatus === 'Crafting') && assignedCrafter)
+  ) {
     status = 'Claimed';
   }
   return {
@@ -209,9 +262,9 @@ export async function findOrCreateDiscordUser(
   discordId: string,
   username: string,
   avatarUrl?: string,
-): Promise<{ doc: Record<string, unknown> & { _id: string }; user: OrgUser; isNew: boolean }> {
-  const allUsers = await queryAll(client, COLLECTIONS.users);
-  const existing = allUsers.find((u) => String(u.discordId ?? '') === discordId);
+): Promise<{ doc: WixDocument; user: OrgUser; isNew: boolean }> {
+  const matchedUsers = await queryByField(client, COLLECTIONS.users, 'discordId', discordId);
+  const existing = matchedUsers.find((u) => String(u.discordId ?? '') === discordId);
   if (existing) {
     const needsProfileUpdate =
       String(existing.username ?? '') !== username ||
@@ -223,22 +276,25 @@ export async function findOrCreateDiscordUser(
         username,
         usernameLower: username.toLowerCase(),
         avatarUrl: avatarUrl ?? '',
-      })) as Record<string, unknown> & { _id: string };
+      })) as WixDocument;
       return { doc: updated, user: mapOrgUser(updated), isNew: false };
     }
     return { doc: existing, user: mapOrgUser(existing), isNew: false };
   }
 
-  const inserted = (await client.items.insert(COLLECTIONS.users, {
-    discordId,
-    username,
-    usernameLower: username.toLowerCase(),
-    avatarUrl: avatarUrl ?? '',
-    orgIds: [],
-    activeOrgId: '',
-    notifications: [],
-    createdAt: new Date().toISOString(),
-  } as never)) as Record<string, unknown> & { _id: string };
+  const inserted = (await client.items.insert(
+    COLLECTIONS.users,
+    toWixInsertRecord({
+      discordId,
+      username,
+      usernameLower: username.toLowerCase(),
+      avatarUrl: avatarUrl ?? '',
+      orgIds: [],
+      activeOrgId: '',
+      notifications: [],
+      createdAt: new Date().toISOString(),
+    }),
+  )) as WixDocument;
   return { doc: inserted, user: mapOrgUser(inserted), isNew: true };
 }
 
@@ -326,10 +382,10 @@ export async function reconcileOrphanedOrgOrders(
     const memberDiscordIds = new Set(activeMembers.map((u) => u.discordId).filter(Boolean));
     const memberUsernames = new Set(activeMembers.map((u) => u.username.trim().toLowerCase()));
 
-    const orgMiners = allMiners.filter(
-      (m) =>
-        (m.discordId && memberDiscordIds.has(m.discordId)) ||
-        memberUsernames.has(m.name.trim().toLowerCase()),
+    const orgMiners = allMiners.filter((m) =>
+      m.discordId
+        ? memberDiscordIds.has(m.discordId)
+        : memberUsernames.has(m.name.trim().toLowerCase()),
     );
 
     const availableBpIds = new Set<string>();
@@ -356,7 +412,8 @@ export async function reconcileOrphanedOrgOrders(
             w.orgId === orgId &&
             w.blueprintId === order.blueprintId &&
             ((order.requesterDiscordId && w.requesterDiscordId === order.requesterDiscordId) ||
-              w.requesterName.trim().toLowerCase() === order.requesterName.trim().toLowerCase()),
+              (!order.requesterDiscordId &&
+                w.requesterName.trim().toLowerCase() === order.requesterName.trim().toLowerCase())),
         );
 
         if (!alreadyWishlisted) {
@@ -365,15 +422,18 @@ export async function reconcileOrphanedOrgOrders(
             ? `${cleanNote} (moved from order — no crafter available)`
             : 'Moved from order — no crafter currently holds this BP';
 
-          const inserted = (await client.items.insert(COLLECTIONS.wishlist, {
-            orgId,
-            blueprintId: order.blueprintId,
-            itemName: order.itemName,
-            requesterName: order.requesterName,
-            requesterDiscordId: order.requesterDiscordId ?? '',
-            note: wishNote,
-            createdAt: now,
-          } as never)) as Record<string, unknown>;
+          const inserted = (await client.items.insert(
+            COLLECTIONS.wishlist,
+            toWixInsertRecord({
+              orgId,
+              blueprintId: order.blueprintId,
+              itemName: order.itemName,
+              requesterName: order.requesterName,
+              requesterDiscordId: order.requesterDiscordId ?? '',
+              note: wishNote,
+              createdAt: now,
+            }),
+          )) as Record<string, unknown>;
           allWishlist.push(mapWishlist(inserted));
         }
 
@@ -396,8 +456,9 @@ export async function reconcileOrphanedOrgOrders(
         const holders = holdersByBp.get(order.blueprintId);
         const crafterStillEligible = Boolean(
           holders &&
-            ((order.assignedCrafterDiscordId && holders.has(order.assignedCrafterDiscordId)) ||
-              holders.has(order.assignedCrafter.trim().toLowerCase())),
+            (order.assignedCrafterDiscordId
+              ? holders.has(order.assignedCrafterDiscordId)
+              : holders.has(order.assignedCrafter.trim().toLowerCase())),
         );
         if (!crafterStillEligible) {
           const rawDoc = orderDocs.find((d) => d._id === order.id);
@@ -457,9 +518,7 @@ export async function sendOrgDiscordWebhook(
 ): Promise<void> {
   if (!orgId) return;
   try {
-    const orgDoc = (await client.items.get(COLLECTIONS.orgs, orgId)) as
-      | (Record<string, unknown> & { _id: string })
-      | null;
+    const orgDoc = (await client.items.get(COLLECTIONS.orgs, orgId)) as WixDocument | null;
     const webhookUrl = String(orgDoc?.discordWebhookUrl ?? '').trim();
     if (!webhookUrl || !isValidDiscordWebhookUrl(webhookUrl)) return;
 
@@ -483,9 +542,7 @@ export async function sendOrgDiscordWebhook(
       body: JSON.stringify({
         username: 'OrgForge',
         ...(content ? { content } : {}),
-        ...(validMentionIds.length > 0
-          ? { allowed_mentions: { users: validMentionIds } }
-          : {}),
+        allowed_mentions: { parse: [], users: validMentionIds },
         embeds: [
           {
             ...embed,

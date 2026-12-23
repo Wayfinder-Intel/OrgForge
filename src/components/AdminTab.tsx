@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Activity,
   Ban,
@@ -54,6 +54,7 @@ import {
   parseCatalogImportText,
   parseCatalogImportWithStats,
 } from '../utils/catalogSync';
+import { formatRelativeTime } from '../utils/timeFormat';
 
 interface AdminTabProps {
   catalog: BlueprintItem[];
@@ -65,20 +66,6 @@ interface AdminTabProps {
 type AdminSection = 'events' | 'users' | 'orgs' | 'recipes' | 'catalog';
 type UserFilter = 'all' | 'active' | 'banned' | 'legacy';
 type EventFilter = 'all' | 'accounts' | 'orders' | 'fulfillment' | 'wishlist' | 'sync';
-
-function formatRelativeTime(iso: string): string {
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return '—';
-  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-  if (diffSec < 60) return 'just now';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDay = Math.floor(diffHr / 24);
-  if (diffDay < 30) return `${diffDay}d ago`;
-  return new Date(ms).toLocaleDateString();
-}
 
 const EVENT_META: Record<
   AdminEventKind,
@@ -173,21 +160,43 @@ export function AdminTab({
   const [syncResult, setSyncResult] = useState<CatalogSyncResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const overviewReqIdRef = useRef(0);
+  const overviewAbortRef = useRef<AbortController | null>(null);
+
   const loadOverview = useCallback(async () => {
+    overviewAbortRef.current?.abort();
+    const controller = new AbortController();
+    overviewAbortRef.current = controller;
+    const reqId = ++overviewReqIdRef.current;
+
     setLoadingOverview(true);
     setAdminError(null);
     try {
-      const data = await getAdminOverview();
+      const data = await getAdminOverview({ signal: controller.signal });
+      if (controller.signal.aborted || reqId !== overviewReqIdRef.current) return;
       setOverview(data);
     } catch (err) {
-      setAdminError(err instanceof Error ? err.message : 'Failed to load admin overview.');
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === 'AbortError')
+      ) {
+        return;
+      }
+      if (reqId === overviewReqIdRef.current) {
+        setAdminError(err instanceof Error ? err.message : 'Failed to load admin overview.');
+      }
     } finally {
-      setLoadingOverview(false);
+      if (reqId === overviewReqIdRef.current) {
+        setLoadingOverview(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadOverview();
+    return () => {
+      overviewAbortRef.current?.abort();
+    };
   }, [loadOverview]);
 
   const orgNameById = useMemo(() => {

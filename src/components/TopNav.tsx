@@ -2,14 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Bookmark,
-  BookmarkCheck,
   BookOpen,
   Building2,
   CheckCheck,
-  CheckCircle2,
   ChevronDown,
-  Hammer,
-  Hand,
   LogIn,
   LogOut,
   Pickaxe,
@@ -17,27 +13,16 @@ import {
   RotateCcw,
   Settings,
   ShoppingBag,
-  ThumbsUp,
   Trash2,
   User,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import { APP_VERSION, GITHUB_FEEDBACK_URL } from './AboutModal';
+import { renderNotifIcon } from './notifIcon';
 import { SuiteSwitcherDropdown } from '../suite/SuiteSwitcherDropdown';
 import type { DashboardMode, OrgSummary, OrgUser, UserNotification } from '../types/ops';
 import type { StoreBackendMode } from '../data/wixStore';
-
-function formatRelativeTime(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'Just now';
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
-}
+import { formatRelativeTime } from '../utils/timeFormat';
 
 interface TopNavProps {
   mode: DashboardMode;
@@ -447,30 +432,7 @@ export function TopNav({
                           NO ACTIVE TRANSMISSIONS.
                         </div>
                       ) : (
-                        notifications.map((n) => {
-                          const Icon =
-                            n.kind === 'order_claimed'
-                              ? Hand
-                              : n.kind === 'order_crafted'
-                                ? Hammer
-                                : n.kind === 'order_delivered'
-                                  ? CheckCircle2
-                                  : n.kind === 'delivery_confirmed'
-                                    ? ThumbsUp
-                                    : n.kind === 'wishlist_unlocked'
-                                      ? BookmarkCheck
-                                      : n.kind === 'order_wishlisted'
-                                        ? Bookmark
-                                        : UserPlus;
-                          const iconTint =
-                            n.kind === 'order_claimed'
-                              ? 'text-[#C86428]'
-                              : n.kind === 'order_crafted' ||
-                                  n.kind === 'order_delivered' ||
-                                  n.kind === 'delivery_confirmed'
-                                ? 'text-[#9DA938]'
-                                : 'text-[#F2A679]';
-                          return (
+                        notifications.map((n) => (
                             <button
                               key={n.id}
                               type="button"
@@ -502,7 +464,7 @@ export function TopNav({
                                 n.read ? 'opacity-60' : 'bg-[#9DA938]/[0.05]'
                               }`}
                             >
-                              <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${iconTint}`} />
+                              {renderNotifIcon(n.kind, 'mt-0.5 shrink-0')}
                               <div className="min-w-0 flex-1">
                                 <p className="text-xs leading-snug text-[#E6E8EC]">{n.message}</p>
                                 <span className="font-mono-tech mt-0.5 block text-[10px] text-[#6E7685]">
@@ -513,8 +475,7 @@ export function TopNav({
                                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[#9DA938]" />
                               )}
                             </button>
-                          );
-                        })
+                          ))
                       )}
                     </div>
                   </div>

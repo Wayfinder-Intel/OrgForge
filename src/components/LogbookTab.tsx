@@ -300,7 +300,10 @@ export function LogbookTab({
 
   return (
     <div className="space-y-4">
-      <div className="relative border border-[#525D70]/70 bg-[#17191E]">
+      <div
+        data-tour="prod-logbook-queue"
+        className="relative border border-[#525D70]/70 bg-[#17191E]"
+      >
 
         {/* Unified Top Header */}
         <div className="px-4 pt-3.5 pb-2">

@@ -121,12 +121,16 @@ function ToolLauncherCard({
               src="/wireframes/f8c-lightning.png"
               alt=""
               aria-hidden="true"
+              loading="lazy"
+              decoding="async"
               className="absolute bottom-1 left-1 h-28 w-auto max-w-[44%] object-contain opacity-80 transition duration-300 group-hover:opacity-100 sm:left-2 sm:h-32"
             />
             {/* Center large flagship */}
             <img
               src={tool.wireframeSrc}
               alt={tool.wireframeAlt}
+              loading="lazy"
+              decoding="async"
               className="relative z-10 -mt-7 max-h-44 w-auto max-w-[88%] scale-[1.15] object-contain opacity-95 transition duration-300 group-hover:opacity-100"
             />
             {/* Right smaller escort ship */}
@@ -134,6 +138,8 @@ function ToolLauncherCard({
               src="/wireframes/gladius.png"
               alt=""
               aria-hidden="true"
+              loading="lazy"
+              decoding="async"
               className="absolute right-1 bottom-1 h-28 w-auto max-w-[42%] object-contain opacity-80 transition duration-300 group-hover:opacity-100 sm:right-2 sm:h-32"
             />
           </div>
@@ -141,6 +147,8 @@ function ToolLauncherCard({
           <img
             src={tool.wireframeSrc}
             alt={tool.wireframeAlt}
+            loading="lazy"
+            decoding="async"
             className={`w-auto object-contain opacity-85 transition duration-300 group-hover:opacity-100 ${
               tool.id === 'production'
                 ? 'max-h-48 max-w-[96%] scale-[1.26] group-hover:scale-[1.3]'
@@ -754,6 +762,8 @@ export function HubPage({ onNavigate }: HubPageProps) {
                     <img
                       src={session.user.avatarUrl}
                       alt={session.user.username}
+                      loading="lazy"
+                      decoding="async"
                       className="h-5 w-5 rounded-full object-cover"
                     />
                   ) : (
@@ -906,6 +916,8 @@ export function HubPage({ onNavigate }: HubPageProps) {
                     <img
                       src={activeOrg.logoUrl}
                       alt={activeOrg.name}
+                      loading="lazy"
+                      decoding="async"
                       className="h-9 w-9 rounded-[2px] border border-[#3B4352] object-cover"
                     />
                   ) : (

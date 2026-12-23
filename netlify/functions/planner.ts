@@ -5,13 +5,20 @@ import type {
   OpType,
   PlannerEvent,
   PlannerUser,
-  ShipPin,
-  ShipRoleTag,
   ShipTemplate,
   TargetRequirement,
 } from '../../src/planner/types/planner';
-import { SEED_SHIP_TEMPLATES } from '../../src/planner/data/seedData';
-import { isAdminDiscordId, jsonResponse, readSessionFromRequest } from './_lib/session';
+import {
+  getRequestOrigin,
+  isAdminDiscordId,
+  jsonResponse,
+  readSessionFromRequest,
+} from './_lib/session';
+import {
+  ARCHITECTS_CONFIG_SHIP_ID,
+  PLANNER_SHIPS_COLLECTION,
+  mergeShipCatalog,
+} from './_lib/ships';
 import {
   COLLECTIONS,
   findOrCreateDiscordUser,
@@ -22,34 +29,64 @@ import {
   pushUserNotifications,
   queryAll,
   sendOrgDiscordWebhook,
+  type WixDocument,
 } from './_lib/wixServer';
 
-const PLANNER_COLLECTIONS = {
-  ships: process.env.WIX_COLLECTION_PLANNER_SHIPS || 'PlannerShips',
-  events: process.env.WIX_COLLECTION_PLANNER_EVENTS || 'PlannerEvents',
-} as const;
+const PLANNER_EVENTS_COLLECTION = COLLECTIONS.plannerEvents;
 
-const ARCHITECTS_CONFIG_SHIP_ID = '__config_architects__';
+const MAX_EVENT_TITLE = 140;
+const MAX_EVENT_LOCATION = 140;
+const MAX_EVENT_DESCRIPTION = 2000;
+const MAX_EVENT_TARGETS = 30;
+const MAX_EVENT_ATTENDEES = 200;
+const MAX_EVENT_SHIPS = 100;
+const MAX_EVENT_SQUADS = 50;
+const MAX_SHIP_NAME = 100;
+const MAX_SHIP_MANUFACTURER = 80;
+const MAX_SHIP_PINS = 64;
+const MAX_SHIP_ROLE_TAGS = 12;
+const MAX_WIREFRAME_URL = 2048;
 
-function mapWixShipDoc(doc: Record<string, unknown>): (ShipTemplate & { _deleted?: boolean }) | null {
-  const shipId = String(doc.shipId ?? '').trim();
-  if (!shipId || shipId === ARCHITECTS_CONFIG_SHIP_ID) return null;
-  return {
-    id: shipId,
-    name: String(doc.name ?? 'Unknown Ship'),
-    manufacturer: String(doc.manufacturer ?? 'Unknown'),
-    roleTags: parseJsonArray<ShipRoleTag>(doc.roleTags, ['Fighter']),
-    wireframeUrl: String(doc.wireframeUrl ?? ''),
-    pins: parseJsonArray<ShipPin>(doc.pins, []),
-    verified: Boolean(doc.verified),
-    defaultCarrierCapacity:
-      doc.defaultCarrierCapacity !== undefined && doc.defaultCarrierCapacity !== null
-        ? Number(doc.defaultCarrierCapacity) || undefined
-        : undefined,
-    sourceFile: doc.sourceFile ? String(doc.sourceFile) : undefined,
-    updatedAt: String(doc.updatedAt ?? doc._updatedDate ?? new Date().toISOString()),
-    _deleted: Boolean(doc.deleted),
-  };
+function isValidWireframeUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (trimmed.length > MAX_WIREFRAME_URL) return false;
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && !trimmed.includes('\\');
+  }
+  return /^https:\/\//i.test(trimmed);
+}
+
+function validateEventBounds(evt: Partial<PlannerEvent>, checkMetadata: boolean): string | null {
+  if (checkMetadata) {
+    const title = String(evt.title ?? '').trim();
+    if (!title || title.length > MAX_EVENT_TITLE) {
+      return `Event title must be between 1 and ${MAX_EVENT_TITLE} characters.`;
+    }
+    if (String(evt.location ?? '').length > MAX_EVENT_LOCATION) {
+      return `Event location must be at most ${MAX_EVENT_LOCATION} characters.`;
+    }
+    if (String(evt.description ?? '').length > MAX_EVENT_DESCRIPTION) {
+      return `Event description must be at most ${MAX_EVENT_DESCRIPTION} characters.`;
+    }
+    const dur = Number(evt.durationMinutes ?? 120);
+    if (!Number.isFinite(dur) || dur < 15 || dur > 1440) {
+      return 'Event duration must be between 15 and 1440 minutes.';
+    }
+    if (Array.isArray(evt.targets) && evt.targets.length > MAX_EVENT_TARGETS) {
+      return `Event targets cannot exceed ${MAX_EVENT_TARGETS} items.`;
+    }
+  }
+  if (Array.isArray(evt.attendees) && evt.attendees.length > MAX_EVENT_ATTENDEES) {
+    return `Event attendees cannot exceed ${MAX_EVENT_ATTENDEES} entries.`;
+  }
+  if (Array.isArray(evt.ships) && evt.ships.length > MAX_EVENT_SHIPS) {
+    return `Event ships cannot exceed ${MAX_EVENT_SHIPS} entries.`;
+  }
+  if (Array.isArray(evt.squads) && evt.squads.length > MAX_EVENT_SQUADS) {
+    return `Event squads cannot exceed ${MAX_EVENT_SQUADS} entries.`;
+  }
+  return null;
 }
 
 function mapWixEventDoc(doc: Record<string, unknown>): PlannerEvent {
@@ -75,44 +112,72 @@ function mapWixEventDoc(doc: Record<string, unknown>): PlannerEvent {
   };
 }
 
-function mergeShipCatalog(shipDocs: (Record<string, unknown> & { _id: string })[]): {
-  shipTemplates: ShipTemplate[];
-  architectUserIds: string[];
-} {
-  let architectUserIds: string[] = [];
-  const overrides = new Map<string, ShipTemplate & { _deleted?: boolean }>();
+function computeDisplacedCrewNotifications(
+  previousShips: EventShip[],
+  nextShips: EventShip[],
+  eventTitle: string,
+  actorDiscordId: string,
+  actorUsername: string,
+): { discordId: string; message: string }[] {
+  const nextShipIds = new Set(nextShips.map((s) => s.id));
+  const nextSeatAssignments = new Set<string>();
 
-  for (const doc of shipDocs) {
-    if (String(doc.shipId ?? '') === ARCHITECTS_CONFIG_SHIP_ID) {
-      architectUserIds = parseJsonArray<string>(doc.architectUserIds, []);
-      continue;
-    }
-    const mapped = mapWixShipDoc(doc);
-    if (mapped) overrides.set(mapped.id, mapped);
-  }
-
-  const merged: ShipTemplate[] = [];
-  const seen = new Set<string>();
-
-  for (const seed of SEED_SHIP_TEMPLATES) {
-    seen.add(seed.id);
-    const ov = overrides.get(seed.id);
-    if (ov?._deleted) continue;
-    if (ov) {
-      const { _deleted: _, ...clean } = ov;
-      merged.push(clean);
-    } else {
-      merged.push(seed);
+  for (const ship of nextShips) {
+    const slots = Array.isArray(ship.slots) ? ship.slots : [];
+    for (const slot of slots) {
+      const assignees = Array.isArray(slot.assignees) ? slot.assignees : [];
+      for (const assignee of assignees) {
+        const dId = String(assignee?.discordId ?? '').trim();
+        if (dId) {
+          nextSeatAssignments.add(`${ship.id}:${slot.id}:${dId}`);
+        }
+      }
     }
   }
 
-  for (const [id, ov] of overrides.entries()) {
-    if (seen.has(id) || ov._deleted) continue;
-    const { _deleted: _, ...clean } = ov;
-    merged.push(clean);
+  const notifications: { discordId: string; message: string }[] = [];
+  const dedupe = new Set<string>();
+
+  for (const ship of previousShips) {
+    const shipLabel = ship.callsign?.trim() || ship.shipTemplateId || 'a ship';
+    const slots = Array.isArray(ship.slots) ? ship.slots : [];
+    for (const slot of slots) {
+      const assignees = Array.isArray(slot.assignees) ? slot.assignees : [];
+      for (const assignee of assignees) {
+        const dId = String(assignee?.discordId ?? '').trim();
+        if (!dId || dId === actorDiscordId) continue;
+        const key = `${ship.id}:${slot.id}:${dId}`;
+        if (nextSeatAssignments.has(key) || dedupe.has(key)) continue;
+        dedupe.add(key);
+
+        const slotLabel = slot.label?.trim() || 'crew seat';
+        const message = !nextShipIds.has(ship.id)
+          ? `Your seat (${slotLabel}) on ${shipLabel} in "${eventTitle}" was removed because the ship was withdrawn by ${actorUsername}.`
+          : `Your seat (${slotLabel}) on ${shipLabel} in "${eventTitle}" was unassigned by ${actorUsername}.`;
+        notifications.push({ discordId: dId, message });
+      }
+    }
   }
 
-  return { shipTemplates: merged, architectUserIds };
+  return notifications;
+}
+
+async function isOrgAdminForEvent(
+  wixClient: ReturnType<typeof getWixServerClient>,
+  orgId: string,
+  discordId: string,
+  userOrgIds: string[],
+): Promise<boolean> {
+  if (!orgId || !discordId || !userOrgIds.includes(orgId)) return false;
+  try {
+    const orgDoc = (await wixClient.items.get(COLLECTIONS.orgs, orgId)) as WixDocument | null;
+    if (!orgDoc) return false;
+    if (String(orgDoc.ownerDiscordId ?? '') === discordId) return true;
+    const adminIds = parseJsonArray<string>(orgDoc.adminDiscordIds, []);
+    return adminIds.includes(discordId);
+  } catch {
+    return false;
+  }
 }
 
 export default async function handler(req: Request): Promise<Response> {
@@ -146,8 +211,8 @@ export default async function handler(req: Request): Promise<Response> {
       const inviteSlug = (url.searchParams.get('event') || '').trim();
 
       const [shipDocs, eventDocs, userDocs] = await Promise.all([
-        queryAll(wixClient, PLANNER_COLLECTIONS.ships),
-        queryAll(wixClient, PLANNER_COLLECTIONS.events),
+        queryAll(wixClient, PLANNER_SHIPS_COLLECTION),
+        queryAll(wixClient, PLANNER_EVENTS_COLLECTION),
         queryAll(wixClient, COLLECTIONS.users),
       ]);
 
@@ -171,14 +236,28 @@ export default async function handler(req: Request): Promise<Response> {
         .map(({ event }) => event)
         .sort((a, b) => Date.parse(a.startTimeUtc) - Date.parse(b.startTimeUtc));
 
+      const callerOrgSet = new Set(user.orgIds);
+      const visibleParticipantIds = new Set<string>();
+      for (const evt of visibleEvents) {
+        if (evt.hostUserId) visibleParticipantIds.add(evt.hostUserId);
+        for (const attendee of evt.attendees) {
+          if (attendee.discordId) visibleParticipantIds.add(attendee.discordId);
+        }
+      }
+
       const allUsers: PlannerUser[] = userDocs
         .map(mapOrgUser)
-        .filter((u) => !u.banned && u.discordId)
+        .filter((u) => {
+          if (u.banned || !u.discordId) return false;
+          if (isAdmin || u.discordId === user.discordId) return true;
+          if (u.orgIds.some((oid) => callerOrgSet.has(oid))) return true;
+          return visibleParticipantIds.has(u.discordId);
+        })
         .map((u) => ({
           id: u.discordId,
           discordId: u.discordId,
           username: u.username,
-          isAdmin: isAdminDiscordId(u.discordId),
+          isAdmin: isAdmin || u.discordId === user.discordId ? isAdminDiscordId(u.discordId) : false,
         }));
 
       const currentUser: PlannerUser = {
@@ -204,7 +283,7 @@ export default async function handler(req: Request): Promise<Response> {
     const body = (await req.json()) as Record<string, unknown>;
     const action = String(body.action ?? '');
     const now = new Date().toISOString();
-    const origin = new URL(req.url).origin;
+    const origin = getRequestOrigin(req);
 
     // Ship & Architect admin/architect actions
     if (
@@ -213,7 +292,7 @@ export default async function handler(req: Request): Promise<Response> {
       action === 'grantArchitect' ||
       action === 'revokeArchitect'
     ) {
-      const shipDocs = await queryAll(wixClient, PLANNER_COLLECTIONS.ships);
+      const shipDocs = await queryAll(wixClient, PLANNER_SHIPS_COLLECTION);
       const { architectUserIds } = mergeShipCatalog(shipDocs);
       const isArchitect = isAdmin || architectUserIds.includes(user.discordId);
 
@@ -237,19 +316,20 @@ export default async function handler(req: Request): Promise<Response> {
           updatedAt: now,
         };
         if (existingCfg) {
-          await wixClient.items.update(PLANNER_COLLECTIONS.ships, {
+          await wixClient.items.update(PLANNER_SHIPS_COLLECTION, {
             ...existingCfg,
+            _id: existingCfg._id,
             ...payload,
           });
         } else {
-          await wixClient.items.insert(PLANNER_COLLECTIONS.ships, payload);
+          await wixClient.items.insert(PLANNER_SHIPS_COLLECTION, payload);
         }
 
         await pushUserNotifications(
           wixClient,
           { discordIds: [targetId] },
           {
-            kind: 'member_joined',
+            kind: 'op_update',
             message:
               action === 'grantArchitect'
                 ? `You have been promoted to Fleet Architect by ${user.username}. You can now edit and verify ship blueprints in Ops Planner.`
@@ -270,40 +350,79 @@ export default async function handler(req: Request): Promise<Response> {
         if (!tpl?.id || !tpl.name) {
           return jsonResponse({ error: 'Invalid ship template.' }, 400);
         }
-        const existing = shipDocs.find((d) => String(d.shipId ?? '') === tpl.id);
+        const shipId = String(tpl.id).trim();
+        const shipName = String(tpl.name).trim();
+        const manufacturer = String(tpl.manufacturer || 'Unknown').trim();
+        const wireframeUrl = String(tpl.wireframeUrl ?? '').trim();
+
+        if (!shipId || shipId === ARCHITECTS_CONFIG_SHIP_ID || shipId.length > 80) {
+          return jsonResponse({ error: 'Invalid ship template ID.' }, 400);
+        }
+        if (!shipName || shipName.length > MAX_SHIP_NAME) {
+          return jsonResponse({ error: `Ship name must be 1..${MAX_SHIP_NAME} characters.` }, 400);
+        }
+        if (manufacturer.length > MAX_SHIP_MANUFACTURER) {
+          return jsonResponse(
+            { error: `Manufacturer must be at most ${MAX_SHIP_MANUFACTURER} characters.` },
+            400,
+          );
+        }
+        if (!isValidWireframeUrl(wireframeUrl)) {
+          return jsonResponse(
+            { error: 'Ship wireframeUrl must be a relative path (/) or an https:// URL.' },
+            400,
+          );
+        }
+        const pins = Array.isArray(tpl.pins) ? tpl.pins : [];
+        if (pins.length > MAX_SHIP_PINS) {
+          return jsonResponse({ error: `Ship pins cannot exceed ${MAX_SHIP_PINS}.` }, 400);
+        }
+        const roleTags = Array.isArray(tpl.roleTags) ? tpl.roleTags : ['Fighter'];
+        if (roleTags.length > MAX_SHIP_ROLE_TAGS) {
+          return jsonResponse({ error: `Ship roleTags cannot exceed ${MAX_SHIP_ROLE_TAGS}.` }, 400);
+        }
+
+        const existing = shipDocs.find((d) => String(d.shipId ?? '') === shipId);
         const record = {
-          shipId: tpl.id,
-          name: tpl.name.trim(),
-          manufacturer: (tpl.manufacturer || 'Unknown').trim(),
-          roleTags: JSON.stringify(tpl.roleTags ?? ['Fighter']),
-          wireframeUrl: tpl.wireframeUrl,
-          pins: JSON.stringify(tpl.pins ?? []),
+          shipId,
+          name: shipName,
+          manufacturer,
+          roleTags: JSON.stringify(roleTags),
+          wireframeUrl,
+          pins: JSON.stringify(pins),
           verified: Boolean(tpl.verified),
-          defaultCarrierCapacity: tpl.defaultCarrierCapacity ?? 0,
-          sourceFile: tpl.sourceFile ?? '',
+          defaultCarrierCapacity: Math.max(0, Math.min(50, Number(tpl.defaultCarrierCapacity ?? 0) || 0)),
+          sourceFile: String(tpl.sourceFile ?? '').slice(0, 120),
           deleted: false,
           updatedAt: now,
         };
         if (existing) {
-          await wixClient.items.update(PLANNER_COLLECTIONS.ships, { ...existing, ...record });
+          await wixClient.items.update(PLANNER_SHIPS_COLLECTION, {
+            ...existing,
+            _id: existing._id,
+            ...record,
+          });
         } else {
-          await wixClient.items.insert(PLANNER_COLLECTIONS.ships, record);
+          await wixClient.items.insert(PLANNER_SHIPS_COLLECTION, record);
         }
         return jsonResponse({ ok: true });
       }
 
       if (action === 'deleteShip') {
         const shipId = String(body.shipId ?? '').trim();
-        if (!shipId) return jsonResponse({ error: 'Missing shipId.' }, 400);
+        if (!shipId || shipId === ARCHITECTS_CONFIG_SHIP_ID) {
+          return jsonResponse({ error: 'Missing or invalid shipId.' }, 400);
+        }
         const existing = shipDocs.find((d) => String(d.shipId ?? '') === shipId);
         if (existing) {
-          await wixClient.items.update(PLANNER_COLLECTIONS.ships, {
+          await wixClient.items.update(PLANNER_SHIPS_COLLECTION, {
             ...existing,
+            _id: existing._id,
             deleted: true,
             updatedAt: now,
           });
         } else {
-          await wixClient.items.insert(PLANNER_COLLECTIONS.ships, {
+          await wixClient.items.insert(PLANNER_SHIPS_COLLECTION, {
             shipId,
             name: shipId,
             deleted: true,
@@ -319,23 +438,28 @@ export default async function handler(req: Request): Promise<Response> {
       const evt = body.event as PlannerEvent | undefined;
       if (!evt?.title) return jsonResponse({ error: 'Missing event title.' }, 400);
 
-      const inserted = await wixClient.items.insert(PLANNER_COLLECTIONS.events, {
-        slug: evt.slug,
-        title: evt.title,
+      const validationError = validateEventBounds(evt, true);
+      if (validationError) {
+        return jsonResponse({ error: validationError }, 400);
+      }
+
+      const inserted = await wixClient.items.insert(PLANNER_EVENTS_COLLECTION, {
+        slug: String(evt.slug ?? '').trim().slice(0, 120),
+        title: evt.title.trim(),
         opType: evt.opType,
-        location: evt.location,
-        description: evt.description,
+        location: String(evt.location ?? '').trim(),
+        description: String(evt.description ?? '').trim(),
         startTimeUtc: evt.startTimeUtc,
-        durationMinutes: evt.durationMinutes,
+        durationMinutes: Math.round(Number(evt.durationMinutes ?? 120)),
         hostUserId: user.discordId,
         hostUsername: user.username,
         orgId: activeOrgId,
         discordNotify: Boolean(evt.discordNotify),
         reminder15Sent: false,
-        targets: JSON.stringify(evt.targets ?? []),
-        attendees: JSON.stringify(evt.attendees ?? []),
-        ships: JSON.stringify(evt.ships ?? []),
-        squads: JSON.stringify(evt.squads ?? []),
+        targets: JSON.stringify(Array.isArray(evt.targets) ? evt.targets : []),
+        attendees: JSON.stringify(Array.isArray(evt.attendees) ? evt.attendees : []),
+        ships: JSON.stringify(Array.isArray(evt.ships) ? evt.ships : []),
+        squads: JSON.stringify(Array.isArray(evt.squads) ? evt.squads : []),
         createdAt: now,
         updatedAt: now,
       });
@@ -380,42 +504,97 @@ export default async function handler(req: Request): Promise<Response> {
       if (!evt?.id) return jsonResponse({ error: 'Missing event id.' }, 400);
 
       const existing = (await wixClient.items.get(
-        PLANNER_COLLECTIONS.events,
+        PLANNER_EVENTS_COLLECTION,
         evt.id,
-      )) as (Record<string, unknown> & { _id: string }) | null;
+      )) as WixDocument | null;
       if (!existing) return jsonResponse({ error: 'Event not found.' }, 404);
 
-      const startTimeChanged = String(existing.startTimeUtc ?? '') !== String(evt.startTimeUtc ?? '');
-      await wixClient.items.update(PLANNER_COLLECTIONS.events, {
+      const existingEvent = mapWixEventDoc(existing);
+      const existingOrgId = String(existing.orgId ?? '').trim();
+
+      const canAccessEvent =
+        isAdmin ||
+        existingEvent.hostUserId === user.discordId ||
+        (Boolean(existingOrgId) && user.orgIds.includes(existingOrgId)) ||
+        existingEvent.attendees.some((a) => a.discordId === user.discordId);
+
+      if (!canAccessEvent) {
+        return jsonResponse({ error: 'You do not have permission to update this operation.' }, 403);
+      }
+
+      const isOrgAdmin =
+        !isAdmin && existingEvent.hostUserId !== user.discordId
+          ? await isOrgAdminForEvent(wixClient, existingOrgId, user.discordId, user.orgIds)
+          : false;
+      const canEditMetadata =
+        isAdmin || existingEvent.hostUserId === user.discordId || isOrgAdmin;
+
+      const validationError = validateEventBounds(evt, canEditMetadata);
+      if (validationError) {
+        return jsonResponse({ error: validationError }, 400);
+      }
+
+      const nextAttendees = Array.isArray(evt.attendees) ? evt.attendees : existingEvent.attendees;
+      const nextShips = Array.isArray(evt.ships) ? evt.ships : existingEvent.ships;
+      const nextSquads = Array.isArray(evt.squads) ? evt.squads : existingEvent.squads;
+
+      const startTimeChanged =
+        canEditMetadata &&
+        String(existing.startTimeUtc ?? '') !== String(evt.startTimeUtc ?? '');
+
+      const metadataFields = canEditMetadata
+        ? {
+            title: evt.title.trim(),
+            opType: evt.opType,
+            location: String(evt.location ?? '').trim(),
+            description: String(evt.description ?? '').trim(),
+            startTimeUtc: evt.startTimeUtc,
+            durationMinutes: Math.round(Number(evt.durationMinutes ?? existingEvent.durationMinutes)),
+            discordNotify: Boolean(evt.discordNotify),
+            reminder15Sent: startTimeChanged ? false : Boolean(existing.reminder15Sent),
+            targets: JSON.stringify(Array.isArray(evt.targets) ? evt.targets : []),
+          }
+        : {
+            title: existing.title,
+            opType: existing.opType,
+            location: existing.location,
+            description: existing.description,
+            startTimeUtc: existing.startTimeUtc,
+            durationMinutes: existing.durationMinutes,
+            discordNotify: existing.discordNotify,
+            reminder15Sent: Boolean(existing.reminder15Sent),
+            targets: existing.targets,
+          };
+
+      await wixClient.items.update(PLANNER_EVENTS_COLLECTION, {
         ...existing,
-        title: evt.title,
-        opType: evt.opType,
-        location: evt.location,
-        description: evt.description,
-        startTimeUtc: evt.startTimeUtc,
-        durationMinutes: evt.durationMinutes,
-        discordNotify: Boolean(evt.discordNotify),
-        reminder15Sent: startTimeChanged ? false : Boolean(existing.reminder15Sent),
-        targets: JSON.stringify(evt.targets ?? []),
-        attendees: JSON.stringify(evt.attendees ?? []),
-        ships: JSON.stringify(evt.ships ?? []),
-        squads: JSON.stringify(evt.squads ?? []),
+        _id: existing._id,
+        ...metadataFields,
+        attendees: JSON.stringify(nextAttendees),
+        ships: JSON.stringify(nextShips),
+        squads: JSON.stringify(nextSquads),
         updatedAt: now,
       });
 
-      const displacedCrew = Array.isArray(body.displacedCrew)
-        ? (body.displacedCrew as { discordId: string; message: string }[])
-        : [];
-      for (const d of displacedCrew) {
-        if (!d.discordId) continue;
+      // Compute displaced-crew notifications SERVER-SIDE by diffing existing ships vs updated ships
+      const eventTitle = canEditMetadata ? evt.title.trim() : existingEvent.title;
+      const displaced = computeDisplacedCrewNotifications(
+        existingEvent.ships,
+        nextShips,
+        eventTitle,
+        user.discordId,
+        user.username,
+      );
+      for (const d of displaced) {
         await pushUserNotifications(
           wixClient,
           { discordIds: [d.discordId] },
           {
-            kind: 'order_claimed',
+            kind: 'planner_displaced',
             message: d.message,
-            orgId: String(existing.orgId ?? activeOrgId) || undefined,
+            orgId: existingOrgId || activeOrgId || undefined,
           },
+          user.discordId,
         );
       }
 
@@ -429,9 +608,9 @@ export default async function handler(req: Request): Promise<Response> {
       if (!eventId) return jsonResponse({ error: 'Missing eventId.' }, 400);
 
       const existing = (await wixClient.items.get(
-        PLANNER_COLLECTIONS.events,
+        PLANNER_EVENTS_COLLECTION,
         eventId,
-      )) as (Record<string, unknown> & { _id: string }) | null;
+      )) as WixDocument | null;
       if (!existing) return jsonResponse({ error: 'Event not found.' }, 404);
 
       if (!isAdmin && String(existing.hostUserId ?? '') !== user.discordId) {
@@ -439,7 +618,7 @@ export default async function handler(req: Request): Promise<Response> {
       }
 
       const evt = mapWixEventDoc(existing);
-      await wixClient.items.remove(PLANNER_COLLECTIONS.events, eventId);
+      await wixClient.items.remove(PLANNER_EVENTS_COLLECTION, eventId);
 
       const eventOrgId = String(existing.orgId ?? activeOrgId);
       const activeAttendees = evt.attendees.filter(
@@ -450,7 +629,7 @@ export default async function handler(req: Request): Promise<Response> {
           wixClient,
           { discordIds: activeAttendees.map((a) => a.discordId).filter(Boolean) },
           {
-            kind: 'order_claimed',
+            kind: 'op_update',
             message: `Operation "${evt.title}" was cancelled by ${user.username}.`,
             orgId: eventOrgId || undefined,
           },
@@ -476,9 +655,6 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: `Unknown planner action: ${action}` }, 400);
   } catch (err) {
     console.error('[planner] Error:', err);
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Internal planner error' },
-      500,
-    );
+    return jsonResponse({ error: 'Internal planner error.' }, 500);
   }
 }

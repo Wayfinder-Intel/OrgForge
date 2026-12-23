@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Columns2,
   Compass,
@@ -323,7 +323,7 @@ function describeRingSegment(
   return `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}`;
 }
 
-function SingleSystemMap({
+const SingleSystemMap = memo(function SingleSystemMap({
   segment,
   completedStops,
   onToggleStop,
@@ -347,8 +347,23 @@ function SingleSystemMap({
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState<{ x: number; y: number } | null>(null);
+  const panRef = useRef(pan);
+  const panGroupRef = useRef<SVGGElement>(null);
+  const draggingRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const dragRafRef = useRef<number | null>(null);
   const mapViewportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    panRef.current = pan;
+  }, [pan]);
+
+  useEffect(() => {
+    return () => {
+      if (dragRafRef.current !== null) {
+        cancelAnimationFrame(dragRafRef.current);
+      }
+    };
+  }, []);
 
   // Non-passive wheel listener on ALL maps (small, large & fullscreen) so zooming never scrolls the page
   useEffect(() => {
@@ -698,9 +713,187 @@ function SingleSystemMap({
     return { project: proj, plottedNodes: nodesWithLabels, routeSamplePts };
   }, [planets, effectiveWaypoints, isClusteredZoom, theme.rotateCwDeg, W, H, PAD, large, interactiveZoom]);
 
-  const star = project(0, 0);
-  const hoveredNode = plottedNodes.find((n) => n.wp.key === hoveredKey) ?? null;
+  const star = useMemo(() => project(0, 0), [project]);
+  const hoveredNode = hoveredKey ? (plottedNodes.find((n) => n.wp.key === hoveredKey) ?? null) : null;
   const markerId = `arrow-${segment.system}-${interactiveZoom ? 'fs' : large ? 'lg' : 'sm'}`;
+
+  // Memoize planetary orbital ring positions and route-collision checks
+  const planetLayouts = useMemo(() => {
+    const pCharW = interactiveZoom ? 7 : large ? 6.4 : 5.8;
+    return planets.map((planet) => {
+      const p = project(planet.x, planet.y);
+      const r = Math.hypot(p.sx - star.sx, p.sy - star.sy);
+      const pBox = {
+        x0: p.sx + 6,
+        y0: p.sy - 8,
+        x1: p.sx + 8 + planet.name.length * pCharW,
+        y1: p.sy + 8,
+      };
+      const labelCollidesWithRoute =
+        routeSamplePts.some(
+          (pt) =>
+            pt.x >= pBox.x0 - 8 &&
+            pt.x <= pBox.x1 + 8 &&
+            pt.y >= pBox.y0 - 8 &&
+            pt.y <= pBox.y1 + 8,
+        ) ||
+        plottedNodes.some((n) => {
+          if (Math.hypot(n.sx - p.sx, n.sy - p.sy) < 42) return true;
+          const nW = n.shortLabel.length * 6.5 + 10;
+          const nx0 =
+            n.labelAnchor === 'start'
+              ? n.labelX - 4
+              : n.labelAnchor === 'end'
+                ? n.labelX - nW
+                : n.labelX - nW / 2;
+          const nx1 = nx0 + nW;
+          const ny0 = n.labelY - 12;
+          const ny1 = n.labelY + 6;
+          return !(pBox.x1 < nx0 || pBox.x0 > nx1 || pBox.y1 < ny0 || pBox.y0 > ny1);
+        });
+      return { planet, sx: p.sx, sy: p.sy, r, labelCollidesWithRoute };
+    });
+  }, [planets, project, star, routeSamplePts, plottedNodes, large, interactiveZoom]);
+
+  // Memoize convex-hull / capsule body enclosures for unclustered surface stop groups
+  const bodyEnclosures = useMemo(() => {
+    const byBody = new Map<string, Array<{ x: number; y: number }>>();
+    for (const n of plottedNodes) {
+      const body =
+        n.wp.stop &&
+        n.wp.stop.location.surface &&
+        !n.wp.kind.startsWith('jump') &&
+        n.wp.kind !== 'cluster'
+          ? n.wp.stop.location.parentBody
+          : undefined;
+      if (!body) continue;
+      const list = byBody.get(body) ?? [];
+      list.push({ x: n.sx, y: n.sy });
+      byBody.set(body, list);
+    }
+    const pad = (interactiveZoom ? 13 : large ? 11.5 : 10.5) + 12;
+    const out: Array<{
+      body: string;
+      pad: number;
+      shape: NonNullable<ReturnType<typeof buildBodyEnclosure>>;
+      topPt: { x: number; y: number };
+    }> = [];
+    for (const [body, pts] of byBody.entries()) {
+      if (pts.length < 2) continue;
+      const shape = buildBodyEnclosure(pts, pad);
+      if (!shape) continue;
+      const topPt = pts.reduce((a, b) => (b.y < a.y ? b : a), pts[0]);
+      out.push({ body, pad, shape, topPt });
+    }
+    return out;
+  }, [plottedNodes, large, interactiveZoom]);
+
+  // Memoize Bezier edge evasion paths between consecutive route waypoints
+  const routeEdges = useMemo(() => {
+    const edgeBaseR = interactiveZoom ? 13 : large ? 11.5 : 10.5;
+    const trimStart = edgeBaseR + 8;
+    const trimEnd = edgeBaseR + 11;
+
+    const edges: Array<
+      | { key: string; short: true; x1: number; y1: number; x2: number; y2: number }
+      | { key: string; short: false; pathD: string; isEmptyLeg: boolean }
+    > = [];
+
+    for (let idx = 1; idx < plottedNodes.length; idx++) {
+      const prev = plottedNodes[idx - 1];
+      const node = plottedNodes[idx];
+      const key = `edge-${prev.wp.key}-${node.wp.key}`;
+      const dx = node.sx - prev.sx;
+      const dy = node.sy - prev.sy;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= trimStart + trimEnd + 4) {
+        edges.push({ key, short: true, x1: prev.sx, y1: prev.sy, x2: node.sx, y2: node.sy });
+        continue;
+      }
+
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const others = plottedNodes.filter(
+        (o) => o.wp.key !== prev.wp.key && o.wp.key !== node.wp.key,
+      );
+      const gentleCurve = Math.min(24, dist * 0.13);
+      const medEvade = Math.max(48, dist * 0.36);
+      const wideEvade = Math.max(76, dist * 0.55);
+
+      const evalQuad = (cx: number, cy: number, t: number) => {
+        const mt = 1 - t;
+        return {
+          x: mt * mt * prev.sx + 2 * mt * t * cx + t * t * node.sx,
+          y: mt * mt * prev.sy + 2 * mt * t * cy + t * t * node.sy,
+        };
+      };
+
+      const evaluateCurve = (sign: number, mag: number) => {
+        const cx = (prev.sx + node.sx) / 2 - uy * mag * sign;
+        const cy = (prev.sy + node.sy) / 2 + ux * mag * sign;
+        const samples = [0.25, 0.5, 0.75].map((t) => evalQuad(cx, cy, t));
+        let minClearance = Infinity;
+        for (const o of others) {
+          for (const pt of samples) {
+            minClearance = Math.min(minClearance, Math.hypot(o.sx - pt.x, o.sy - pt.y));
+          }
+        }
+        return { cx, cy, minClearance };
+      };
+
+      const candidates = [
+        evaluateCurve(1, gentleCurve),
+        evaluateCurve(-1, gentleCurve),
+        evaluateCurve(1, medEvade),
+        evaluateCurve(-1, medEvade),
+        evaluateCurve(1, wideEvade),
+        evaluateCurve(-1, wideEvade),
+      ];
+      const chosen =
+        candidates.find((c) => c.minClearance >= 34) ??
+        candidates.sort((a, b) => b.minClearance - a.minClearance)[0];
+
+      const depDx = chosen.cx - prev.sx;
+      const depDy = chosen.cy - prev.sy;
+      const depLen = Math.hypot(depDx, depDy) || 1;
+      const x1 = prev.sx + (depDx / depLen) * trimStart;
+      const y1 = prev.sy + (depDy / depLen) * trimStart;
+
+      const arrDx = node.sx - chosen.cx;
+      const arrDy = node.sy - chosen.cy;
+      const arrLen = Math.hypot(arrDx, arrDy) || 1;
+      const x2 = node.sx - (arrDx / arrLen) * trimEnd;
+      const y2 = node.sy - (arrDy / arrLen) * trimEnd;
+
+      const pathD = `M ${x1} ${y1} Q ${chosen.cx} ${chosen.cy} ${x2} ${y2}`;
+      const holdOnLeg =
+        prev.wp.kind === 'start'
+          ? 0
+          : prev.wp.kind === 'cluster' && prev.wp.clusteredStops?.length
+            ? prev.wp.clusteredStops[prev.wp.clusteredStops.length - 1].holdAfterScu
+            : (prev.wp.stop?.holdAfterScu ?? 0);
+
+      edges.push({ key, short: false, pathD, isEmptyLeg: holdOnLeg <= 0 });
+    }
+
+    return edges;
+  }, [plottedNodes, large, interactiveZoom]);
+
+  const formatTransform = (x: number, y: number, z: number) =>
+    z !== 1 || x !== 0 || y !== 0
+      ? `translate(${W / 2 + x}, ${H / 2 + y}) scale(${z}) translate(${-W / 2}, ${-H / 2})`
+      : undefined;
+
+  const finishDrag = () => {
+    if (!draggingRef.current) return;
+    if (dragRafRef.current !== null) {
+      cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
+    draggingRef.current = null;
+    setPan({ x: panRef.current.x, y: panRef.current.y });
+  };
 
   // Locations referenced by the currently hovered contract (works for both active & toggled-OFF contracts!)
   const hoveredContractLocIds = useMemo(() => {
@@ -778,15 +971,33 @@ function SingleSystemMap({
         ref={mapViewportRef}
         className="relative cursor-grab overflow-hidden active:cursor-grabbing"
         onMouseDown={(e) => {
-          setDragging({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+          draggingRef.current = {
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: panRef.current.x,
+            origY: panRef.current.y,
+          };
         }}
         onMouseMove={(e) => {
-          if (dragging) {
-            setPan({ x: e.clientX - dragging.x, y: e.clientY - dragging.y });
+          const d = draggingRef.current;
+          if (!d) return;
+          panRef.current = {
+            x: d.origX + (e.clientX - d.startX),
+            y: d.origY + (e.clientY - d.startY),
+          };
+          if (dragRafRef.current === null) {
+            dragRafRef.current = requestAnimationFrame(() => {
+              dragRafRef.current = null;
+              const g = panGroupRef.current;
+              if (!g) return;
+              const nextTransform = formatTransform(panRef.current.x, panRef.current.y, zoom);
+              if (nextTransform) g.setAttribute('transform', nextTransform);
+              else g.removeAttribute('transform');
+            });
           }
         }}
-        onMouseUp={() => setDragging(null)}
-        onMouseLeave={() => setDragging(null)}
+        onMouseUp={finishDrag}
+        onMouseLeave={finishDrag}
       >
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -817,13 +1028,7 @@ function SingleSystemMap({
             </marker>
           </defs>
 
-          <g
-            transform={
-              zoom !== 1 || pan.x !== 0 || pan.y !== 0
-                ? `translate(${W / 2 + pan.x}, ${H / 2 + pan.y}) scale(${zoom}) translate(${-W / 2}, ${-H / 2})`
-                : undefined
-            }
-          >
+          <g ref={panGroupRef} transform={formatTransform(pan.x, pan.y, zoom)}>
             {/* Subtle radar grid */}
             <line
               x1={0}
@@ -843,244 +1048,102 @@ function SingleSystemMap({
             />
 
             {/* Planetary orbital rings around Star (fade out any planet label that overlaps route elements) */}
-            {planets.map((planet) => {
-              const p = project(planet.x, planet.y);
-              const r = Math.hypot(p.sx - star.sx, p.sy - star.sy);
-              const pCharW = interactiveZoom ? 7 : large ? 6.4 : 5.8;
-              const pBox = {
-                x0: p.sx + 6,
-                y0: p.sy - 8,
-                x1: p.sx + 8 + planet.name.length * pCharW,
-                y1: p.sy + 8,
-              };
-              const labelCollidesWithRoute =
-                routeSamplePts.some(
-                  (pt) =>
-                    pt.x >= pBox.x0 - 8 &&
-                    pt.x <= pBox.x1 + 8 &&
-                    pt.y >= pBox.y0 - 8 &&
-                    pt.y <= pBox.y1 + 8,
-                ) ||
-                plottedNodes.some((n) => {
-                // Near any stop circle/halo
-                if (Math.hypot(n.sx - p.sx, n.sy - p.sy) < 42) return true;
-                // Overlaps any stop label box
-                const nW = n.shortLabel.length * 6.5 + 10;
-                const nx0 =
-                  n.labelAnchor === 'start'
-                    ? n.labelX - 4
-                    : n.labelAnchor === 'end'
-                      ? n.labelX - nW
-                      : n.labelX - nW / 2;
-                const nx1 = nx0 + nW;
-                const ny0 = n.labelY - 12;
-                const ny1 = n.labelY + 6;
-                return !(pBox.x1 < nx0 || pBox.x0 > nx1 || pBox.y1 < ny0 || pBox.y0 > ny1);
-              });
-
-              return (
-                <g key={planet.name}>
-                  <circle
-                    cx={star.sx}
-                    cy={star.sy}
-                    r={r}
-                    fill="none"
-                    stroke={theme.ringColor}
-                    strokeWidth="1"
-                    strokeDasharray="3 5"
-                  />
-                  <circle
-                    cx={p.sx}
-                    cy={p.sy}
-                    r={large || interactiveZoom ? 3.8 : 3.2}
-                    fill="#252C3A"
-                    stroke="#4B5568"
-                    strokeWidth="1"
-                    opacity={labelCollidesWithRoute ? 0.35 : 0.7}
-                  />
-                  {!labelCollidesWithRoute && (
-                    <text
-                      x={p.sx + 8}
-                      y={p.sy + 3.5}
-                      fill="#5A6375"
-                      fontSize={interactiveZoom ? '11' : large ? '10' : '9'}
-                      fontFamily="JetBrains Mono, monospace"
-                    >
-                      {planet.name}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
+            {planetLayouts.map(({ planet, sx, sy, r, labelCollidesWithRoute }) => (
+              <g key={planet.name}>
+                <circle
+                  cx={star.sx}
+                  cy={star.sy}
+                  r={r}
+                  fill="none"
+                  stroke={theme.ringColor}
+                  strokeWidth="1"
+                  strokeDasharray="3 5"
+                />
+                <circle
+                  cx={sx}
+                  cy={sy}
+                  r={large || interactiveZoom ? 3.8 : 3.2}
+                  fill="#252C3A"
+                  stroke="#4B5568"
+                  strokeWidth="1"
+                  opacity={labelCollidesWithRoute ? 0.35 : 0.7}
+                />
+                {!labelCollidesWithRoute && (
+                  <text
+                    x={sx + 8}
+                    y={sy + 3.5}
+                    fill="#5A6375"
+                    fontSize={interactiveZoom ? '11' : large ? '10' : '9'}
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    {planet.name}
+                  </text>
+                )}
+              </g>
+            ))}
 
             {/* Central Star */}
             <circle cx={star.sx} cy={star.sy} r={10} fill={theme.starColor} opacity={0.14} />
             <circle cx={star.sx} cy={star.sy} r={4.5} fill={theme.starColor} />
 
             {/* Subtle grey rounded enclosures grouping 2+ unclustered SURFACE stops on the same planet/moon */}
-            {(() => {
-              const byBody = new Map<string, Array<{ x: number; y: number }>>();
-              for (const n of plottedNodes) {
-                const body =
-                  n.wp.stop &&
-                  n.wp.stop.location.surface &&
-                  !n.wp.kind.startsWith('jump') &&
-                  n.wp.kind !== 'cluster'
-                    ? n.wp.stop.location.parentBody
-                    : undefined;
-                if (!body) continue;
-                const list = byBody.get(body) ?? [];
-                list.push({ x: n.sx, y: n.sy });
-                byBody.set(body, list);
-              }
-              const pad = (interactiveZoom ? 13 : large ? 11.5 : 10.5) + 12;
-              return [...byBody.entries()]
-                .filter(([, pts]) => pts.length >= 2)
-                .map(([body, pts]) => {
-                  const shape = buildBodyEnclosure(pts, pad);
-                  if (!shape) return null;
-                  const topPt = pts.reduce((a, b) => (b.y < a.y ? b : a), pts[0]);
-                  return (
-                    <g key={`body-group-${body}`}>
-                      {shape.kind === 'rect' ? (
-                        <rect
-                          x={shape.x}
-                          y={shape.y}
-                          width={shape.w}
-                          height={shape.h}
-                          rx={shape.rx}
-                          ry={shape.rx}
-                          transform={`rotate(${shape.deg} ${shape.cx} ${shape.cy})`}
-                          fill="rgba(139, 146, 158, 0.08)"
-                          stroke="rgba(139, 146, 158, 0.36)"
-                          strokeWidth="1.25"
-                          strokeDasharray="4 3"
-                        />
-                      ) : (
-                        <path
-                          d={shape.d}
-                          fill="rgba(139, 146, 158, 0.08)"
-                          stroke="rgba(139, 146, 158, 0.36)"
-                          strokeWidth="1.25"
-                          strokeDasharray="4 3"
-                        />
-                      )}
-                      <text
-                        x={topPt.x}
-                        y={topPt.y - pad - 4}
-                        textAnchor="middle"
-                        fill="#7C8596"
-                        fontSize="8.5"
-                        fontFamily="JetBrains Mono, monospace"
-                      >
-                        {body.toUpperCase()}
-                      </text>
-                    </g>
-                  );
-                });
-            })()}
+            {bodyEnclosures.map(({ body, pad, shape, topPt }) => (
+              <g key={`body-group-${body}`}>
+                {shape.kind === 'rect' ? (
+                  <rect
+                    x={shape.x}
+                    y={shape.y}
+                    width={shape.w}
+                    height={shape.h}
+                    rx={shape.rx}
+                    ry={shape.rx}
+                    transform={`rotate(${shape.deg} ${shape.cx} ${shape.cy})`}
+                    fill="rgba(139, 146, 158, 0.08)"
+                    stroke="rgba(139, 146, 158, 0.36)"
+                    strokeWidth="1.25"
+                    strokeDasharray="4 3"
+                  />
+                ) : (
+                  <path
+                    d={shape.d}
+                    fill="rgba(139, 146, 158, 0.08)"
+                    stroke="rgba(139, 146, 158, 0.36)"
+                    strokeWidth="1.25"
+                    strokeDasharray="4 3"
+                  />
+                )}
+                <text
+                  x={topPt.x}
+                  y={topPt.y - pad - 4}
+                  textAnchor="middle"
+                  fill="#7C8596"
+                  fontSize="8.5"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {body.toUpperCase()}
+                </text>
+              </g>
+            ))}
 
             {/* Directed route polylines (curves bow away from any intervening dots!) */}
-            {plottedNodes.map((node, idx) => {
-              if (idx === 0) return null;
-              const prev = plottedNodes[idx - 1];
-              const dx = node.sx - prev.sx;
-              const dy = node.sy - prev.sy;
-              const dist = Math.hypot(dx, dy);
-              const edgeBaseR = interactiveZoom ? 13 : large ? 11.5 : 10.5;
-              const trimStart = edgeBaseR + 8;
-              const trimEnd = edgeBaseR + 11;
-              if (dist <= trimStart + trimEnd + 4) {
-                return (
-                  <line
-                    key={`edge-${prev.wp.key}-${node.wp.key}`}
-                    x1={prev.sx}
-                    y1={prev.sy}
-                    x2={node.sx}
-                    y2={node.sy}
-                    stroke="#9DA938"
-                    strokeWidth="1.6"
-                    strokeDasharray="3 3"
-                    opacity={0.7}
-                  />
-                );
-              }
-
-              const ux = dx / dist;
-              const uy = dy / dist;
-
-              // Compute control point relative to dot CENTERS, then trim start & end along the true
-              // Bezier tangent rays (prev -> C and C -> node) so every arrowhead points DEAD-CENTER into its dot!
-              const others = plottedNodes.filter(
-                (o) => o.wp.key !== prev.wp.key && o.wp.key !== node.wp.key,
-              );
-              const gentleCurve = Math.min(24, dist * 0.13);
-              const medEvade = Math.max(48, dist * 0.36);
-              const wideEvade = Math.max(76, dist * 0.55);
-
-              const evalQuad = (cx: number, cy: number, t: number) => {
-                const mt = 1 - t;
-                return {
-                  x: mt * mt * prev.sx + 2 * mt * t * cx + t * t * node.sx,
-                  y: mt * mt * prev.sy + 2 * mt * t * cy + t * t * node.sy,
-                };
-              };
-
-              const evaluateCurve = (sign: number, mag: number) => {
-                const cx = (prev.sx + node.sx) / 2 - uy * mag * sign;
-                const cy = (prev.sy + node.sy) / 2 + ux * mag * sign;
-                const samples = [0.25, 0.5, 0.75].map((t) => evalQuad(cx, cy, t));
-                let minClearance = Infinity;
-                for (const o of others) {
-                  for (const pt of samples) {
-                    minClearance = Math.min(minClearance, Math.hypot(o.sx - pt.x, o.sy - pt.y));
-                  }
-                }
-                return { cx, cy, mid: samples[1], minClearance };
-              };
-
-              const candidates = [
-                evaluateCurve(1, gentleCurve),
-                evaluateCurve(-1, gentleCurve),
-                evaluateCurve(1, medEvade),
-                evaluateCurve(-1, medEvade),
-                evaluateCurve(1, wideEvade),
-                evaluateCurve(-1, wideEvade),
-              ];
-              const chosen =
-                candidates.find((c) => c.minClearance >= 34) ??
-                candidates.sort((a, b) => b.minClearance - a.minClearance)[0];
-
-              // Trim departure along (prev -> C) and arrival along (C -> node) so the arrowhead aligns radially with node's center!
-              const depDx = chosen.cx - prev.sx;
-              const depDy = chosen.cy - prev.sy;
-              const depLen = Math.hypot(depDx, depDy) || 1;
-              const x1 = prev.sx + (depDx / depLen) * trimStart;
-              const y1 = prev.sy + (depDy / depLen) * trimStart;
-
-              const arrDx = node.sx - chosen.cx;
-              const arrDy = node.sy - chosen.cy;
-              const arrLen = Math.hypot(arrDx, arrDy) || 1;
-              const x2 = node.sx - (arrDx / arrLen) * trimEnd;
-              const y2 = node.sy - (arrDy / arrLen) * trimEnd;
-
-              const pathD = `M ${x1} ${y1} Q ${chosen.cx} ${chosen.cy} ${x2} ${y2}`;
-
-              // Dotted = deadhead (0 SCU onboard while flying this leg); Solid = carrying cargo (> 0 SCU).
-              // Applies consistently to normal legs AND Jump Gate legs!
-              const holdOnLeg =
-                prev.wp.kind === 'start'
-                  ? 0
-                  : prev.wp.kind === 'cluster' && prev.wp.clusteredStops?.length
-                    ? prev.wp.clusteredStops[prev.wp.clusteredStops.length - 1].holdAfterScu
-                    : (prev.wp.stop?.holdAfterScu ?? 0);
-              const isEmptyLeg = holdOnLeg <= 0;
-
-              return (
-                <g key={`edge-${prev.wp.key}-${node.wp.key}`}>
+            {routeEdges.map((edge) =>
+              edge.short ? (
+                <line
+                  key={edge.key}
+                  x1={edge.x1}
+                  y1={edge.y1}
+                  x2={edge.x2}
+                  y2={edge.y2}
+                  stroke="#9DA938"
+                  strokeWidth="1.6"
+                  strokeDasharray="3 3"
+                  opacity={0.7}
+                />
+              ) : (
+                <g key={edge.key}>
                   {/* Dark cartographic casing so the route line always separates cleanly from rings/pills */}
                   <path
-                    d={pathD}
+                    d={edge.pathD}
                     fill="none"
                     stroke="#0E1015"
                     strokeWidth={interactiveZoom ? '4.6' : '4'}
@@ -1088,17 +1151,17 @@ function SingleSystemMap({
                     opacity={0.85}
                   />
                   <path
-                    d={pathD}
+                    d={edge.pathD}
                     fill="none"
-                    stroke={isEmptyLeg ? '#8B929E' : '#9DA938'}
+                    stroke={edge.isEmptyLeg ? '#8B929E' : '#9DA938'}
                     strokeWidth={interactiveZoom ? '2' : '1.75'}
-                    strokeDasharray={isEmptyLeg ? '5 4' : undefined}
-                    opacity={isEmptyLeg ? 0.72 : 0.92}
+                    strokeDasharray={edge.isEmptyLeg ? '5 4' : undefined}
+                    opacity={edge.isEmptyLeg ? 0.72 : 0.92}
                     markerEnd={`url(#${markerId})`}
                   />
                 </g>
-              );
-            })}
+              ),
+            )}
 
             {/* Waypoint nodes */}
             {plottedNodes.map((node) => {
@@ -1386,7 +1449,7 @@ function SingleSystemMap({
       </div>
     </div>
   );
-}
+});
 
 export function SystemRouteMap({
   route,
