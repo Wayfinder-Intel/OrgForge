@@ -1,4 +1,4 @@
-import { CalendarRange, Hammer, LayoutGrid, Route, Warehouse } from 'lucide-react';
+import { CalendarRange, Gem, Hammer, LayoutGrid, Route, Warehouse } from 'lucide-react';
 import { ORGFORGE_TOOLS, TOOL_ACCENT_STYLES, type ToolIconName } from './tools';
 
 export function ToolIcon({
@@ -17,11 +17,13 @@ export function ToolIcon({
       return <Warehouse className={className} />;
     case 'route':
       return <Route className={className} />;
+    case 'gem':
+      return <Gem className={className} />;
   }
 }
 
 interface SuiteSwitcherDropdownProps {
-  activeToolId: 'hub' | 'production' | 'planner' | 'hangar' | 'cargo';
+  activeToolId: 'hub' | 'production' | 'planner' | 'hangar' | 'cargo' | 'vault';
   onNavigate: (path: string) => void;
   onClose: () => void;
 }

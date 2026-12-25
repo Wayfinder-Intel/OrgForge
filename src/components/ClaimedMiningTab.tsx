@@ -28,6 +28,19 @@ import { ComponentWireframe, resolveWireframeImage } from './ComponentWireframe'
 import { CrafterRankBadge } from './CrafterRankBadge';
 import { ManifestCardModal, type ManifestCardModalData } from './ManifestCardModal';
 import { StatusBadge, StatusPipeline } from './StatusPipeline';
+import { formatShortQuantity } from '../vault/data/materialsCatalog';
+import { loadVaultState, saveVaultState } from '../vault/data/vaultStore';
+import type {
+  CraftRequirementInput,
+  DeductionStrategy,
+  VaultHistoryEntry,
+  VaultLot,
+} from '../vault/types/vault';
+import {
+  applyDeductionPlan,
+  getVaultMaterialCoverage,
+  planCraftDeduction,
+} from '../vault/utils/vaultLedger';
 
 const PICKUP_STATION_PRESETS = [
   'Seraphim',
@@ -134,8 +147,18 @@ export function ClaimedMiningTab({
   const [craftingPromptOrderId, setCraftingPromptOrderId] = useState<string | null>(null);
   const [pickupInput, setPickupInput] = useState('');
   const [crafterNoteInput, setCrafterNoteInput] = useState('');
+  const [vaultDeductMode, setVaultDeductMode] = useState<'skip' | DeductionStrategy>('optimal');
+  const [vaultLots, setVaultLots] = useState<VaultLot[]>([]);
+  const [vaultHistory, setVaultHistory] = useState<VaultHistoryEntry[]>([]);
   const [hangarKeys, setHangarKeys] = useState<Set<string>>(() => readHangarKeys());
   const [locationModal, setLocationModal] = useState<MineralLocationInfo | null>(null);
+
+  useEffect(() => {
+    void loadVaultState().then(({ state }) => {
+      setVaultLots(state.lots);
+      setVaultHistory(state.history);
+    });
+  }, []);
 
   function toggleHangarKey(key: string) {
     setHangarKeys((prev) => {
@@ -240,15 +263,64 @@ export function ClaimedMiningTab({
     [miningBillRows],
   );
 
+  function buildVaultRequirementsForOrder(order: CraftingOrder): CraftRequirementInput[] {
+    const bp = catalogById.get(order.blueprintId);
+    if (!bp) return [];
+    const bill = computeMiningBill([order], [bp], {});
+    return bill.map((row) => ({
+      material: row.material,
+      unit: row.materialType === 'gem' ? 'units' : 'cSCU',
+      amount:
+        row.materialType === 'gem'
+          ? Math.max(1, Math.round(row.requiredAmount))
+          : Math.max(1, Math.round(row.requiredAmount * 100)),
+      qualityTier: row.qualityBucket === 'high' ? 'High-Q' : 'Low-Q',
+    }));
+  }
+
   async function handleStatusChange(
     orderId: string,
     status: OrderStatus,
-    meta?: { pickupLocation?: string; crafterNote?: string },
+    meta?: { pickupLocation?: string; crafterNote?: string; deductStrategy?: 'skip' | DeductionStrategy },
   ) {
     setBusyOrderId(orderId);
     setActionError(null);
     try {
-      await onUpdateOrderStatus(orderId, status, undefined, meta);
+      await onUpdateOrderStatus(orderId, status, undefined, {
+        pickupLocation: meta?.pickupLocation,
+        crafterNote: meta?.crafterNote,
+      });
+
+      // Optionally auto-deduct consumed materials from the pilot's personal Material Vault
+      if (status === 'Crafted' && meta?.deductStrategy && meta.deductStrategy !== 'skip' && vaultLots.length > 0) {
+        const order = orders.find((o) => o.id === orderId);
+        if (order) {
+          const reqs = buildVaultRequirementsForOrder(order);
+          const plan = planCraftDeduction(vaultLots, reqs, meta.deductStrategy);
+          if (plan.allocations.length > 0) {
+            const nowIso = new Date().toISOString();
+            const nextLots = applyDeductionPlan(vaultLots, plan.allocations, nowIso);
+            const entry: VaultHistoryEntry = {
+              id: `vh-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+              kind: 'craft',
+              summary: `Crafted ${order.quantity}× ${order.itemName} (Crafter Log · ${meta.deductStrategy})`,
+              itemName: order.itemName,
+              deltas: plan.allocations.map((a) => ({
+                material: a.material,
+                unit: a.unit,
+                quality: a.quality,
+                delta: -a.deductAmount,
+              })),
+              createdAt: nowIso,
+            };
+            const nextHistory = [entry, ...vaultHistory];
+            setVaultLots(nextLots);
+            setVaultHistory(nextHistory);
+            void saveVaultState(nextLots, nextHistory);
+          }
+        }
+      }
+
       if (craftingPromptOrderId === orderId) {
         setCraftingPromptOrderId(null);
         setPickupInput('');
@@ -486,6 +558,11 @@ export function ClaimedMiningTab({
     const isOre = row.materialType === 'ore';
     const displayStockValue =
       isOre && useCscu ? Math.round(row.stockpileAmount * 100) : row.stockpileAmount;
+    const vaultCov = getVaultMaterialCoverage(vaultLots, row.material);
+    const neededRaw = isOre ? Math.round(row.requiredAmount * 100) : Math.round(row.requiredAmount);
+    const vaultAvailForTier =
+      row.qualityBucket === 'high' ? vaultCov.highQAvailable : vaultCov.totalAvailable;
+    const vaultCoversNeed = vaultAvailForTier >= neededRaw && neededRaw > 0;
 
     return (
       <div
@@ -544,6 +621,19 @@ export function ClaimedMiningTab({
             {isInHangar && (
               <span className="font-mono-tech rounded-[2px] bg-[#9DA938] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#121316] uppercase">
                 IN HANGAR
+              </span>
+            )}
+            {vaultCov.totalAvailable > 0 && (
+              <span
+                title={`Personal Material Vault: ${formatShortQuantity(vaultCov.totalAvailable, vaultCov.unit)} total${vaultCov.highQAvailable > 0 ? ` · ${formatShortQuantity(vaultCov.highQAvailable, vaultCov.unit)} at 800+q` : ''}${vaultCov.locations.length > 0 ? ` (${vaultCov.locations.join(', ')})` : ''}`}
+                className={`font-mono-tech rounded-[2px] border px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                  vaultCoversNeed
+                    ? 'border-[#9DA938]/70 bg-[#9DA938]/15 text-[#DCE67A]'
+                    : 'border-[#525D70] bg-[#1C2028] text-[#B8C0CC]'
+                }`}
+              >
+                VAULT: {formatShortQuantity(vaultCov.totalAvailable, vaultCov.unit)}
+                {vaultCov.bestQuality > 0 ? ` (${vaultCov.bestQuality}q)` : ''}
               </span>
             )}
           </div>
@@ -884,6 +974,64 @@ export function ClaimedMiningTab({
                                   className="ref-input px-2.5 py-1.5 text-xs placeholder:text-[#5F6673]"
                                 />
                               </div>
+                              {vaultLots.length > 0 && (() => {
+                                const previewPlan =
+                                  vaultDeductMode === 'skip'
+                                    ? null
+                                    : planCraftDeduction(
+                                        vaultLots,
+                                        buildVaultRequirementsForOrder(order),
+                                        vaultDeductMode,
+                                      );
+                                return (
+                                  <div className="space-y-1.5 rounded-[2px] border border-[#2B323E] bg-[#121316] p-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                      <span className="font-mono-tech text-[9px] font-bold tracking-wider text-[#8B929E] uppercase">
+                                        MATERIAL VAULT AUTO-DEDUCT:
+                                      </span>
+                                      <div className="inline-flex border border-[#3B4352] bg-[#17191E]">
+                                        {(
+                                          [
+                                            { id: 'optimal', label: 'OPTIMAL (BEST CORE / WORST SHELL)' },
+                                            { id: 'best', label: 'BEST Q' },
+                                            { id: 'worst', label: 'WORST Q' },
+                                            { id: 'skip', label: 'SKIP' },
+                                          ] as const
+                                        ).map((opt) => (
+                                          <button
+                                            key={opt.id}
+                                            type="button"
+                                            onClick={() => setVaultDeductMode(opt.id)}
+                                            className={`font-mono-tech px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase ${
+                                              vaultDeductMode === opt.id
+                                                ? 'bg-[#9DA938] text-[#121316]'
+                                                : 'text-[#8B929E] hover:text-white'
+                                            }`}
+                                          >
+                                            {opt.label}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                    {previewPlan && previewPlan.allocations.length > 0 && (
+                                      <div className="font-mono-tech text-[10px] text-[#DCE67A]">
+                                        Will deduct:{' '}
+                                        {previewPlan.allocations
+                                          .map(
+                                            (a) =>
+                                              `−${formatShortQuantity(a.deductAmount, a.unit)} ${a.material} (${a.quality}q)`,
+                                          )
+                                          .join(' · ')}
+                                      </div>
+                                    )}
+                                    {previewPlan && previewPlan.allocations.length === 0 && (
+                                      <div className="font-mono-tech text-[10px] text-[#6E7685]">
+                                        No matching lots in your Material Vault.
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                               <div className="flex items-center justify-end gap-2">
                                 <button
                                   type="button"
@@ -899,6 +1047,7 @@ export function ClaimedMiningTab({
                                     void handleStatusChange(order.id, 'Crafted', {
                                       pickupLocation: pickupInput,
                                       crafterNote: crafterNoteInput,
+                                      deductStrategy: vaultDeductMode,
                                     })
                                   }
                                   className="ref-btn-olive font-mono-tech px-3 py-1 text-[10px] tracking-wider uppercase disabled:opacity-50"

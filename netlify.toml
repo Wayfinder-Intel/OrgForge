@@ -55,6 +55,16 @@
   status = 200
 
 [[redirects]]
+  from = "/api/vault"
+  to = "/.netlify/functions/vault"
+  status = 200
+
+[[redirects]]
+  from = "/api/vault-scan"
+  to = "/.netlify/functions/vault-scan"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

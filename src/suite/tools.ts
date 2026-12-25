@@ -1,9 +1,9 @@
 export type ToolAccent = 'olive' | 'orange' | 'steel';
 
-export type ToolIconName = 'hammer' | 'calendar-range' | 'warehouse' | 'route';
+export type ToolIconName = 'hammer' | 'calendar-range' | 'warehouse' | 'route' | 'gem';
 
 export interface OrgForgeTool {
-  id: 'production' | 'planner' | 'hangar' | 'cargo';
+  id: 'production' | 'planner' | 'hangar' | 'cargo' | 'vault';
   code: string;
   moduleTag: string;
   name: string;
@@ -109,6 +109,26 @@ export const ORGFORGE_TOOLS: OrgForgeTool[] = [
     wireframeSrc: '/wireframes/scu-box.png',
     wireframeAlt: '1 SCU Star Citizen cargo container wireframe',
     ctaLabel: 'Open Cargo Planner',
+  },
+  {
+    id: 'vault',
+    code: 'MOD-05',
+    moduleTag: 'REFINERY & CRAFTING STOCKPILE',
+    name: 'Material Vault',
+    path: '/vault',
+    accent: 'orange',
+    icon: 'gem',
+    shortDescription: 'Refinery Vision scan, mineral lots & craft deductions',
+    tagline:
+      'Track your personal refined materials, gems & salvage by quality — paste Refinery or Fabrication Kiosk screenshots to auto-add or deduct lots.',
+    highlights: [
+      'Auto-detects Completed Refinery Orders (+ Add) & Fabrication Kiosk crafts (− Deduct) via Ctrl+V',
+      'Handles multi-card screens, vertical & horizontal scroll stitching, and duplicate-order checks',
+      'Links directly to Production Center to show vaulted stock & auto-mark crafted orders',
+    ],
+    wireframeSrc: '/wireframes/golem-ore-pod.png',
+    wireframeAlt: 'Star Citizen refined mineral ore pod wireframe',
+    ctaLabel: 'Open Material Vault',
   },
 ];
 

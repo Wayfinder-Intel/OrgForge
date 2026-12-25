@@ -488,11 +488,13 @@ export function HubPage({ onNavigate }: HubPageProps) {
 
   const showTelemetry = Boolean(session.user && !session.user.banned && activeOrgId);
   const gridColsClass =
-    ORGFORGE_TOOLS.length >= 4
-      ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-4'
-      : ORGFORGE_TOOLS.length === 3
-        ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
-        : 'grid-cols-1 lg:grid-cols-2';
+    ORGFORGE_TOOLS.length >= 5
+      ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5'
+      : ORGFORGE_TOOLS.length >= 4
+        ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-4'
+        : ORGFORGE_TOOLS.length === 3
+          ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+          : 'grid-cols-1 lg:grid-cols-2';
 
   return (
     <div className="flex min-h-screen flex-col text-[#E6E8EC]">

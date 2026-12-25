@@ -9,8 +9,9 @@ const HangarApp = lazy(() => import('./hangar/HangarApp').then((m) => ({ default
 const PlannerApp = lazy(() =>
   import('./planner/PlannerApp').then((m) => ({ default: m.PlannerApp })),
 );
+const VaultApp = lazy(() => import('./vault/VaultApp').then((m) => ({ default: m.VaultApp })));
 
-type ActiveRoute = 'hub' | 'production' | 'planner' | 'hangar' | 'cargo';
+type ActiveRoute = 'hub' | 'production' | 'planner' | 'hangar' | 'cargo' | 'vault';
 
 function RouteLoadingFallback() {
   return (
@@ -37,6 +38,7 @@ function resolveRoute(pathname: string): ActiveRoute {
   if (pathname.startsWith('/production')) return 'production';
   if (pathname.startsWith('/hangar') || pathname.startsWith('/hanger')) return 'hangar';
   if (pathname.startsWith('/cargo')) return 'cargo';
+  if (pathname.startsWith('/vault')) return 'vault';
   return 'hub';
 }
 
@@ -68,6 +70,8 @@ function OrgForgeRouter() {
       document.title = 'OrgForge // Hangar';
     } else if (activeRoute === 'cargo') {
       document.title = 'OrgForge // Cargo Route Planner';
+    } else if (activeRoute === 'vault') {
+      document.title = 'OrgForge // Material Vault';
     } else {
       document.title = 'OrgForge // Suite Hub';
     }
@@ -101,6 +105,14 @@ function OrgForgeRouter() {
     return (
       <Suspense fallback={<RouteLoadingFallback />}>
         <CargoApp onNavigate={navigate} />
+      </Suspense>
+    );
+  }
+
+  if (activeRoute === 'vault') {
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <VaultApp onNavigate={navigate} />
       </Suspense>
     );
   }

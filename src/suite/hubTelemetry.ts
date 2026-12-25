@@ -1,6 +1,7 @@
 import { CARGO_LOCATION_COUNT } from '../cargo/data/cargoLocationCount';
 import { getOrgBoardData, isNetlifyApiMode } from '../data/wixStore';
 import type { PlannerEvent } from '../planner/types/planner';
+import { loadVaultState } from '../vault/data/vaultStore';
 import type { ToolTelemetry } from './tools';
 
 function formatRelativeCountdown(iso: string): string {
@@ -141,13 +142,51 @@ async function fetchHangarTelemetry(orgId: string): Promise<ToolTelemetry | null
   return { headline, stats: statsRow };
 }
 
+async function fetchVaultTelemetry(): Promise<ToolTelemetry | null> {
+  const { state } = await loadVaultState();
+  const totalOreCscu = state.lots
+    .filter((l) => l.unit === 'cSCU')
+    .reduce((sum, l) => sum + l.quantity, 0);
+  const highQCscu = state.lots
+    .filter((l) => l.unit === 'cSCU' && l.quality >= 800)
+    .reduce((sum, l) => sum + l.quantity, 0);
+  const gemUnits = state.lots
+    .filter((l) => l.unit === 'units')
+    .reduce((sum, l) => sum + l.quantity, 0);
+
+  return {
+    headline:
+      state.lots.length > 0
+        ? `${state.lots.length} tracked mineral lot${state.lots.length === 1 ? '' : 's'} ready for crafting`
+        : 'Paste a Refinery or Fabricator screenshot to start tracking',
+    stats: [
+      {
+        label: 'Refined Mats',
+        value: `${(totalOreCscu / 100).toFixed(1)} SCU`,
+        tone: totalOreCscu > 0 ? 'olive' : 'neutral',
+      },
+      {
+        label: '800+Q Refined',
+        value: `${(highQCscu / 100).toFixed(1)} SCU`,
+        tone: highQCscu > 0 ? 'orange' : 'neutral',
+      },
+      {
+        label: 'Gem Units',
+        value: String(gemUnits),
+        tone: 'neutral',
+      },
+    ],
+  };
+}
+
 export async function fetchHubTelemetry(
   orgId: string,
 ): Promise<Record<string, ToolTelemetry | null>> {
-  const [prodResult, plannerResult, hangarResult] = await Promise.allSettled([
+  const [prodResult, plannerResult, hangarResult, vaultResult] = await Promise.allSettled([
     fetchProductionTelemetry(orgId),
     fetchPlannerTelemetry(),
     fetchHangarTelemetry(orgId),
+    fetchVaultTelemetry(),
   ]);
 
   return {
@@ -162,5 +201,6 @@ export async function fetchHubTelemetry(
         { label: 'OCR Engine', value: 'LOCAL', tone: 'orange' },
       ],
     },
+    vault: vaultResult.status === 'fulfilled' ? vaultResult.value : null,
   };
 }
