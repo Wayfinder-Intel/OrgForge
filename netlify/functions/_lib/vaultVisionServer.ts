@@ -191,7 +191,13 @@ async function callGeminiVisionModel(
     throw new Error(`Gemini API (${model}) returned an empty response.`);
   }
 
-  return JSON.parse(rawJson) as RawVisionPayload;
+  const cleaned = rawJson
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  return JSON.parse(cleaned) as RawVisionPayload;
 }
 
 /**

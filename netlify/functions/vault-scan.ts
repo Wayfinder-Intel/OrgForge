@@ -84,10 +84,19 @@ export default async function handler(req: Request): Promise<Response> {
     });
   } catch (err) {
     console.error('[api/vault-scan] Error:', err);
-    const msg =
-      err instanceof Error && err.message.includes('GEMINI_API_KEY')
-        ? 'Screenshot scanning is not configured on this server (missing GEMINI_API_KEY).'
-        : 'Screenshot scan failed. Please try again.';
+    const rawMsg = err instanceof Error ? err.message : '';
+    let msg = 'Screenshot scan failed. Please try again.';
+    if (rawMsg.includes('GEMINI_API_KEY')) {
+      msg = 'Screenshot scanning is not configured on this server (missing GEMINI_API_KEY).';
+    } else if (rawMsg.includes('HTTP 429')) {
+      msg = 'Gemini API rate limit / quota reached (HTTP 429). Wait a moment or check Google AI Studio billing.';
+    } else if (rawMsg.includes('HTTP 400') || rawMsg.includes('HTTP 401') || rawMsg.includes('HTTP 403')) {
+      msg = `Gemini API rejected the request (${rawMsg.slice(0, 140)}). Check GEMINI_API_KEY in Netlify.`;
+    } else if (rawMsg.includes('HTTP 404') || rawMsg.includes('HTTP 500') || rawMsg.includes('HTTP 503')) {
+      msg = `Gemini Vision service error (${rawMsg.slice(0, 120)}). Please try again.`;
+    } else if (rawMsg) {
+      msg = `Screenshot scan failed: ${rawMsg.slice(0, 140)}`;
+    }
     return jsonResponse({ error: msg }, 500);
   }
 }
