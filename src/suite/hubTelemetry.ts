@@ -194,11 +194,11 @@ export async function fetchHubTelemetry(
     planner: plannerResult.status === 'fulfilled' ? plannerResult.value : null,
     hangar: hangarResult.status === 'fulfilled' ? hangarResult.value : null,
     cargo: {
-      headline: 'Stanton · Pyro · Nyx 3D routing & local OCR ingest ready',
+      headline: 'Stanton · Pyro · Nyx 3D routing & Gemini Vision contract ingest',
       stats: [
         { label: 'Starmap Nodes', value: String(CARGO_LOCATION_COUNT), tone: 'olive' },
         { label: 'Systems', value: '3', tone: 'neutral' },
-        { label: 'OCR Engine', value: 'LOCAL', tone: 'orange' },
+        { label: 'Vision AI', value: 'FLASH', tone: 'orange' },
       ],
     },
     vault: vaultResult.status === 'fulfilled' ? vaultResult.value : null,

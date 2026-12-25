@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { shouldEscalateCargoToFlash } from '../../netlify/functions/_lib/cargoVisionServer';
 import { CARGO_SHIP_CATALOG, lookupCargoSpecForShipName } from '../cargo/data/cargoShips';
 import { buildSampleContracts } from '../cargo/data/sampleContracts';
 import {
   extractContractMeta,
   mergeIncomingContract,
+  normalizeCargoVisionPayload,
   parseObjectivesLines,
 } from '../cargo/utils/contractOcr';
 import { matchCargoLocation } from '../cargo/utils/locationMatcher';
@@ -289,5 +291,55 @@ describe('Cargo Route Planner MVP', () => {
     expect(lookupCargoSpecForShipName('Aegis Gladius')).toBeNull();
     expect(lookupCargoSpecForShipName('Cyclone TR')).toBeNull();
     expect(lookupCargoSpecForShipName('Drake Cutlass Steel')).toBeNull();
+  });
+
+  it('normalizes Gemini Vision cargo payloads and escalates empty/incomplete scans to Flash', () => {
+    const cleanPayload = {
+      title: 'Med. Distance Covalex Delivery Stanton',
+      contractor: 'Covalex Independent Contractors',
+      rewardAuec: 70250,
+      maxContainerScu: 1,
+      isHandCarryBox: false,
+      legs: [
+        {
+          commodity: '[!] Revenant Tree Pollen',
+          flagged: true,
+          origin: "Jackson's Swap",
+          destination: "Shallow Fields Station at Crusader's L4 Lagrange point",
+          scu: 48,
+          deliveredScu: 0,
+        },
+        {
+          commodity: 'Medical Supplies',
+          origin: '',
+          destination: 'ARC-L2 Lively Pathway Station',
+          scu: 0,
+          deliveredScu: 0,
+        },
+      ],
+    };
+    expect(shouldEscalateCargoToFlash(cleanPayload)).toBe(false);
+    expect(shouldEscalateCargoToFlash({ title: 'Test', legs: [] })).toBe(true);
+    expect(
+      shouldEscalateCargoToFlash({
+        title: '',
+        legs: [{ commodity: 'Iron', origin: 'Levski', destination: 'Orison', scu: 12 }],
+      }),
+    ).toBe(true);
+
+    const contract = normalizeCargoVisionPayload(cleanPayload);
+    expect(contract.title).toBe('Med. Distance Covalex Delivery Stanton');
+    expect(contract.rewardAuec).toBe(70250);
+    expect(contract.legs).toHaveLength(2);
+    expect(contract.legs[0]).toMatchObject({
+      commodity: 'Revenant Tree Pollen',
+      flagged: true,
+      scu: 48,
+    });
+    expect(contract.legs[0].originId).toBeTruthy();
+    expect(contract.legs[0].destId).toBeTruthy();
+    // Second leg inherits single known origin and maxContainerScu fallback (1 SCU)
+    expect(contract.legs[1].originId).toBe(contract.legs[0].originId);
+    expect(contract.legs[1].scu).toBe(1);
   });
 });

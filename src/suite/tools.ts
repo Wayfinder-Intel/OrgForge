@@ -98,11 +98,11 @@ export const ORGFORGE_TOOLS: OrgForgeTool[] = [
     path: '/cargo',
     accent: 'olive',
     icon: 'route',
-    shortDescription: 'OCR contract ingest & multi-drop routing',
+    shortDescription: 'Gemini Vision contract ingest & multi-drop routing',
     tagline:
       'Paste Star Citizen hauling contract screenshots, pick a hull from My Hangar, and generate an optimal multi-drop interstellar route.',
     highlights: [
-      'Client-side Ctrl+V screenshot OCR for MobiGlas hauling & delivery contracts',
+      'Ctrl+V Gemini Flash-Lite Vision ingest for MobiGlas hauling & delivery contracts',
       'Per-system Stanton, Pyro & Nyx starmaps with color-coded multi-contract halos',
       'My Hangar ship capacity, max-crate & orbital-only checks + No Mix hold protection',
     ],

@@ -1,4 +1,7 @@
-import type { PSM as TesseractPSM, Worker } from 'tesseract.js';
+import type {
+  CargoVisionScanOutput,
+  RawCargoVisionPayload,
+} from '../../../netlify/functions/_lib/cargoVisionServer';
 import type { CargoContract, CargoLeg } from '../types/cargo';
 import { matchCargoLocation } from './locationMatcher';
 
@@ -13,73 +16,30 @@ export interface ContractOcrResult {
   rawText: string;
   confidence: number;
   elapsedMs: number;
+  modelUsed?: string;
+  escalated?: boolean;
 }
 
-const OCR_IDLE_TIMEOUT_MS = 60_000;
+const MAX_DIMENSION_PX = 2560;
+const MAX_RAW_BYTES_FOR_DIRECT_UPLOAD = 2_400_000;
 
-let cachedWorkerPromise: Promise<{ worker: Worker; PSM: typeof TesseractPSM }> | null = null;
-let activeProgressCb: ((u: OcrProgressUpdate) => void) | null = null;
-let idleTerminateTimer: ReturnType<typeof setTimeout> | null = null;
-let scanQueue: Promise<unknown> = Promise.resolve();
-
-function clearIdleTimer() {
-  if (idleTerminateTimer !== null) {
-    clearTimeout(idleTerminateTimer);
-    idleTerminateTimer = null;
-  }
-}
-
-function scheduleIdleTerminate() {
-  clearIdleTimer();
-  idleTerminateTimer = setTimeout(() => {
-    idleTerminateTimer = null;
-    void terminateOcrWorker();
-  }, OCR_IDLE_TIMEOUT_MS);
-}
-
+/** Kept as a no-op for backwards compatibility after replacing Tesseract with Gemini Vision */
 export async function terminateOcrWorker(): Promise<void> {
-  clearIdleTimer();
-  const pending = cachedWorkerPromise;
-  cachedWorkerPromise = null;
-  if (!pending) return;
-  try {
-    const { worker } = await pending;
-    await worker.terminate();
-  } catch {
-    // Ignore errors from a worker that failed to initialize or already terminated
-  }
+  // No local worker to terminate
 }
 
-async function getOcrWorker(): Promise<{ worker: Worker; PSM: typeof TesseractPSM }> {
-  if (!cachedWorkerPromise) {
-    activeProgressCb?.({
-      stage: 'loading',
-      percent: 10,
-      message: 'Initializing local Tesseract OCR engine (first run downloads ~4MB lang pack)...',
-    });
-    cachedWorkerPromise = (async () => {
-      const { createWorker, PSM } = await import('tesseract.js');
-      const worker = await createWorker('eng', 1, {
-        logger: (m) => {
-          if (m.status === 'loading language traineddata' || m.status === 'recognizing text') {
-            activeProgressCb?.({
-              stage: m.status === 'recognizing text' ? 'pass1' : 'loading',
-              percent: Math.min(95, Math.round((m.progress || 0) * 100)),
-              message:
-                m.status === 'recognizing text'
-                  ? 'Reading contract text...'
-                  : 'Loading OCR language model...',
-            });
-          }
-        },
-      });
-      return { worker, PSM };
-    })().catch((err) => {
-      cachedWorkerPromise = null;
-      throw err;
-    });
-  }
-  return cachedWorkerPromise;
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const idx = result.indexOf(',');
+      if (idx === -1) reject(new Error('Failed to encode screenshot.'));
+      else resolve(result.slice(idx + 1));
+    };
+    reader.onerror = () => reject(new Error('Failed to read screenshot.'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 function loadImageElement(blob: Blob): Promise<HTMLImageElement> {
@@ -98,80 +58,136 @@ function loadImageElement(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
-/**
- * Renders a region of the image onto an offscreen canvas, converts to high-contrast
- * black-on-white grayscale (which Tesseract 5 LSTM reads best on dark MobiGlas panels).
- */
-function preprocessRegionToCanvas(
-  img: HTMLImageElement,
-  region?: { x: number; y: number; w: number; h: number },
-  scale = 1,
-): HTMLCanvasElement {
-  const sx = region ? Math.max(0, Math.floor(region.x)) : 0;
-  const sy = region ? Math.max(0, Math.floor(region.y)) : 0;
-  const sw = region ? Math.min(img.naturalWidth - sx, Math.ceil(region.w)) : img.naturalWidth;
-  const sh = region ? Math.min(img.naturalHeight - sy, Math.ceil(region.h)) : img.naturalHeight;
+async function prepareCargoImageForVision(
+  blob: Blob,
+): Promise<{ imageBase64: string; mimeType: 'image/jpeg' | 'image/png' | 'image/webp' }> {
+  const type = blob.type.toLowerCase();
+  if (
+    blob.size <= MAX_RAW_BYTES_FOR_DIRECT_UPLOAD &&
+    (type === 'image/png' || type === 'image/jpeg' || type === 'image/webp')
+  ) {
+    const imageBase64 = await blobToBase64(blob);
+    return { imageBase64, mimeType: type };
+  }
+
+  const img = await loadImageElement(blob);
+  const scale =
+    img.naturalWidth > MAX_DIMENSION_PX ? MAX_DIMENSION_PX / img.naturalWidth : 1;
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
 
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(sw * scale));
-  canvas.height = Math.max(1, Math.round(sh * scale));
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return canvas;
-
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not initialize image canvas.');
+  }
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, w, h);
 
-  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const d = imgData.data;
-
-  // Compute min/max luminance for normalization
-  let minL = 255;
-  let maxL = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    if (lum < minL) minL = lum;
-    if (lum > maxL) maxL = lum;
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1) {
+    throw new Error('Failed to encode screenshot.');
   }
-  const range = Math.max(1, maxL - minL);
-
-  // Normalize, invert (white MobiGlas text -> crisp black text on white), gentle contrast boost
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    const norm = ((lum - minL) / range) * 255;
-    const inv = 255 - norm;
-    const boosted = Math.max(0, Math.min(255, inv * 1.35 - 35));
-    d[i] = boosted;
-    d[i + 1] = boosted;
-    d[i + 2] = boosted;
-    d[i + 3] = 255;
-  }
-
-  ctx.putImageData(imgData, 0, 0);
-  return canvas;
+  return {
+    imageBase64: dataUrl.slice(commaIdx + 1),
+    mimeType: 'image/jpeg',
+  };
 }
 
-interface OcrWordBox {
-  text: string;
-  bbox: { x0: number; y0: number; x1: number; y1: number };
-}
+/**
+ * Normalizes a Gemini Vision payload into a CargoContract with fuzzy-matched
+ * Stanton/Pyro/Nyx starmap locations and confidence scores.
+ */
+export function normalizeCargoVisionPayload(payload: RawCargoVisionPayload): CargoContract {
+  const rawLegs = Array.isArray(payload.legs) ? payload.legs : [];
+  const maxContainerScu =
+    typeof payload.maxContainerScu === 'number' &&
+    Number.isFinite(payload.maxContainerScu) &&
+    payload.maxContainerScu > 0
+      ? payload.maxContainerScu
+      : null;
+  const isHandCarryBox = Boolean(payload.isHandCarryBox);
 
-function flattenWords(blocks: unknown): OcrWordBox[] {
-  const out: OcrWordBox[] = [];
-  if (!Array.isArray(blocks)) return out;
-  for (const block of blocks) {
-    const paragraphs = (block as { paragraphs?: unknown[] })?.paragraphs ?? [];
-    for (const para of paragraphs) {
-      const lines = (para as { lines?: unknown[] })?.lines ?? [];
-      for (const line of lines) {
-        const words = (line as { words?: OcrWordBox[] })?.words ?? [];
-        for (const word of words) {
-          if (word?.text?.trim() && word.bbox) out.push(word);
+  const legs: CargoLeg[] = [];
+  for (let i = 0; i < rawLegs.length; i++) {
+    const r = rawLegs[i];
+    const commodity = String(r?.commodity ?? '')
+      .replace(/^\[\s*!\s*\]\s*/, '')
+      .trim();
+    if (!commodity) continue;
+
+    const originRaw = String(r?.origin ?? '').trim();
+    const destRaw = String(r?.destination ?? '').trim();
+    const originMatch = originRaw ? matchCargoLocation(originRaw) : null;
+    const destMatch = destRaw ? matchCargoLocation(destRaw) : null;
+
+    let scu =
+      typeof r?.scu === 'number' && Number.isFinite(r.scu) && r.scu > 0 ? r.scu : 0;
+    if (scu <= 0) {
+      if (maxContainerScu && maxContainerScu > 0) scu = maxContainerScu;
+      else if (isHandCarryBox) scu = 0.125;
+    }
+
+    const deliveredScu =
+      typeof r?.deliveredScu === 'number' && Number.isFinite(r.deliveredScu) && r.deliveredScu >= 0
+        ? r.deliveredScu
+        : 0;
+
+    legs.push({
+      id: `leg-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+      commodity,
+      flagged: Boolean(r?.flagged) || /^\[\s*!\s*\]/.test(String(r?.commodity ?? '')),
+      originId: originMatch?.location.id ?? null,
+      originRaw,
+      originConfidence: originMatch?.score ?? 0,
+      destId: destMatch?.location.id ?? null,
+      destRaw,
+      destConfidence: destMatch?.score ?? 0,
+      scu,
+      deliveredScu,
+    });
+  }
+
+  // If all legs with a known origin share the same origin, backfill any scrolled leg missing origin
+  const knownOriginIds = [...new Set(legs.map((l) => l.originId).filter(Boolean))];
+  if (knownOriginIds.length === 1) {
+    const donor = legs.find((l) => l.originId);
+    if (donor) {
+      for (const leg of legs) {
+        if (!leg.originId) {
+          leg.originId = donor.originId;
+          leg.originRaw = donor.originRaw;
+          leg.originConfidence = donor.originConfidence;
         }
       }
     }
   }
-  return out;
+
+  const contractor = payload.contractor?.trim() || undefined;
+  const title =
+    payload.title?.trim() ||
+    (contractor ? `${contractor} Haul` : 'Imported Hauling Contract');
+  const rewardAuec =
+    typeof payload.rewardAuec === 'number' &&
+    Number.isFinite(payload.rewardAuec) &&
+    payload.rewardAuec > 0
+      ? Math.round(payload.rewardAuec)
+      : null;
+
+  return {
+    id: `ctr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title,
+    contractor,
+    rewardAuec,
+    maxContainerScu,
+    source: 'ocr',
+    legs,
+    createdAt: new Date().toISOString(),
+  };
 }
 
 const DELIVER_VERB = '(?:D[aeo]l[il1]ver|Drop\\s*off|Transport|Bring)';
@@ -409,143 +425,80 @@ export function extractContractMeta(fullText: string): {
   return { title, contractor, rewardAuec, maxContainerScu, isHandCarryBox };
 }
 
-async function runContractOcrScan(
+/**
+ * Scans a Star Citizen MobiGlas contract screenshot using `/api/cargo-scan`
+ * (Gemini 3.5 Flash-Lite with automatic escalation to Gemini 3.5 Flash).
+ */
+export async function scanContractScreenshot(
   imageBlob: Blob,
   onProgress?: (u: OcrProgressUpdate) => void,
 ): Promise<ContractOcrResult> {
   const t0 = performance.now();
-  clearIdleTimer();
-  activeProgressCb = onProgress ?? null;
+  onProgress?.({ stage: 'loading', percent: 15, message: 'Preparing screenshot...' });
+  const { imageBase64, mimeType } = await prepareCargoImageForVision(imageBlob);
 
-  let pass1Canvas: HTMLCanvasElement | null = null;
-  let pass2Canvas: HTMLCanvasElement | null = null;
+  onProgress?.({
+    stage: 'pass1',
+    percent: 45,
+    message: 'Analyzing contract with Gemini Vision (Flash-Lite → Flash auto-verify)...',
+  });
 
-  try {
-    const img = await loadImageElement(imageBlob);
-    const { worker, PSM } = await getOcrWorker();
+  const res = await fetch('/api/cargo-scan', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageBase64, mimeType }),
+  });
 
-    onProgress?.({ stage: 'pass1', percent: 25, message: 'Pass 1/2: Locating contract details & objectives...' });
-    const pass1Scale = img.naturalWidth < 1600 ? 1.4 : 1;
-    pass1Canvas = preprocessRegionToCanvas(img, undefined, pass1Scale);
+  const body = (await res.json().catch(() => ({}))) as Partial<CargoVisionScanOutput> & {
+    error?: string;
+  };
 
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
-    const pass1 = await worker.recognize(pass1Canvas, {}, { blocks: true });
-    const fullText = pass1.data.text || '';
-    const meta = extractContractMeta(fullText);
-
-    // Locate PRIMARY OBJECTIVES header in pass 1
-    const words = flattenWords(pass1.data.blocks);
-    let objHeader: { x0: number; y1: number } | null = null;
-    let acceptY: number | null = null;
-
-    for (let i = 0; i < words.length; i++) {
-      const t = words[i].text.trim().toUpperCase();
-      const next = words[i + 1]?.text?.trim().toUpperCase() ?? '';
-      if (t === 'PRIMARY' && next.startsWith('OBJECT')) {
-        objHeader = {
-          x0: words[i].bbox.x0 / pass1Scale,
-          y1: words[i].bbox.y1 / pass1Scale,
-        };
-      }
-      if (t === 'ACCEPT' && next.startsWith('OFFER')) {
-        acceptY = words[i].bbox.y0 / pass1Scale;
-      }
-    }
-
-    let legs: CargoLeg[] = [];
-    let combinedRawText = fullText;
-    let finalConfidence = pass1.data.confidence || 0;
-
-    if (objHeader) {
-      onProgress?.({ stage: 'pass2', percent: 65, message: 'Pass 2/2: Reading Primary Objectives column...' });
-      const cropX = Math.max(0, objHeader.x0 - 32);
-      const cropY = Math.max(0, objHeader.y1 - 4);
-      const cropW = img.naturalWidth - cropX;
-      const cropH = (acceptY ? Math.max(120, acceptY - cropY - 8) : img.naturalHeight - cropY);
-
-      pass2Canvas = preprocessRegionToCanvas(
-        img,
-        { x: cropX, y: cropY, w: cropW, h: cropH },
-        1.75,
-      );
-      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-      const pass2 = await worker.recognize(pass2Canvas);
-      const objText = pass2.data.text || '';
-      combinedRawText = `${fullText}\n\n--- PRIMARY OBJECTIVES (PASS 2) ---\n${objText}`;
-      finalConfidence = Math.round(((pass1.data.confidence || 0) + (pass2.data.confidence || 0)) / 2);
-      legs = parseObjectivesLines(objText.split(/\r?\n/));
-    }
-
-    // Fallback to pass 1 full text if pass 2 found nothing
-    if (legs.length === 0) {
-      legs = parseObjectivesLines(fullText.split(/\r?\n/));
-    }
-
-    // Delivery & Courier contracts omit SCU counts on PRIMARY OBJECTIVES and state box size
-    // in DETAILS (e.g. "can carry 1 SCU cargo containers", "lift up to .25 SCU boxes"), or are
-    // hand-carry package/blackbox missions (1/8 SCU = 0.125 SCU).
-    if (meta.maxContainerScu && meta.maxContainerScu > 0) {
-      for (const leg of legs) {
-        if (leg.scu <= 0) {
-          leg.scu = meta.maxContainerScu;
-        }
-      }
-    } else if (meta.isHandCarryBox) {
-      for (const leg of legs) {
-        if (leg.scu <= 0) {
-          leg.scu = 0.125;
-        }
-      }
-    }
-
-    onProgress?.({ stage: 'parsing', percent: 100, message: 'Done' });
-
-    const contract: CargoContract = {
-      id: `ctr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: meta.title,
-      contractor: meta.contractor,
-      rewardAuec: meta.rewardAuec,
-      maxContainerScu: meta.maxContainerScu,
-      source: 'ocr',
-      legs,
-      createdAt: new Date().toISOString(),
-    };
-
-    return {
-      contract,
-      rawText: combinedRawText,
-      confidence: finalConfidence,
-      elapsedMs: Math.round(performance.now() - t0),
-    };
-  } finally {
-    if (pass1Canvas) {
-      pass1Canvas.width = 0;
-      pass1Canvas.height = 0;
-    }
-    if (pass2Canvas) {
-      pass2Canvas.width = 0;
-      pass2Canvas.height = 0;
-    }
-    activeProgressCb = null;
-    if (cachedWorkerPromise) {
-      scheduleIdleTerminate();
-    }
+  if (!res.ok) {
+    throw new Error(body.error || `Contract scan failed (HTTP ${res.status}).`);
   }
-}
 
-/**
- * Runs 2-pass client-side OCR on a Star Citizen contract screenshot:
- * Pass 1: Full screenshot -> Reward, Max Crate SCU, Title, and "PRIMARY OBJECTIVES" bounding box.
- * Pass 2: Cropped single-column PSM-6 pass on the PRIMARY OBJECTIVES panel for crisp wrapped lines.
- * Serialized through a promise queue mutex so concurrent calls never collide on worker state.
- */
-export function scanContractScreenshot(
-  imageBlob: Blob,
-  onProgress?: (u: OcrProgressUpdate) => void,
-): Promise<ContractOcrResult> {
-  const next = scanQueue.then(() => runContractOcrScan(imageBlob, onProgress));
-  scanQueue = next.catch(() => {});
-  return next;
+  if (!body.payload) {
+    throw new Error('Vision scanner returned an empty response.');
+  }
+
+  onProgress?.({ stage: 'parsing', percent: 90, message: 'Matching Stanton / Pyro / Nyx locations...' });
+  const contract = normalizeCargoVisionPayload(body.payload);
+
+  // Compute an overall match confidence score (0-100) from resolved origin/dest matches
+  const matchScores: number[] = [];
+  for (const leg of contract.legs) {
+    if (leg.originRaw) matchScores.push(leg.originConfidence);
+    if (leg.destRaw) matchScores.push(leg.destConfidence);
+  }
+  const avgConfidence =
+    matchScores.length > 0
+      ? Math.round((matchScores.reduce((s, v) => s + v, 0) / matchScores.length) * 100)
+      : contract.legs.length > 0
+        ? 95
+        : 0;
+
+  onProgress?.({ stage: 'parsing', percent: 100, message: 'Done' });
+
+  const modelLabel = body.modelUsed || 'gemini-3.5-flash-lite';
+  const rawText = JSON.stringify(
+    {
+      model: modelLabel,
+      escalated: Boolean(body.escalated),
+      ...body.payload,
+    },
+    null,
+    2,
+  );
+
+  return {
+    contract,
+    rawText,
+    confidence: avgConfidence,
+    elapsedMs: Number(body.elapsedMs) || Math.round(performance.now() - t0),
+    modelUsed: modelLabel,
+    escalated: Boolean(body.escalated),
+  };
 }
 
 function legSignature(leg: CargoLeg): string {

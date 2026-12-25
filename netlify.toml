@@ -65,6 +65,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/cargo-scan"
+  to = "/.netlify/functions/cargo-scan"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

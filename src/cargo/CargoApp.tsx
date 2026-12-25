@@ -912,7 +912,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
           {/* 02. Screenshot OCR Ingest */}
           <div data-tour="cargo-ingest" className="ref-panel overflow-hidden">
             <div className="ref-strip">
-              <span>// 02. CONTRACT INGEST (LOCAL OCR)</span>
+              <span>// 02. CONTRACT INGEST (GEMINI VISION)</span>
               <span className="text-[10px] text-[#DCE67A]">CTRL+V ANYWHERE</span>
             </div>
 
@@ -1002,7 +1002,7 @@ export function CargoApp({ onNavigate }: CargoAppProps) {
                       onClick={() => setShowRawOcr((v) => !v)}
                       className="text-[#89A7C7] hover:underline"
                     >
-                      {showRawOcr ? 'Hide Raw OCR' : 'Inspect Raw OCR'}
+                      {showRawOcr ? 'Hide Vision JSON' : 'Inspect Vision JSON'}
                     </button>
                   </div>
                   {lastOcrMeta.mergeNote && (
